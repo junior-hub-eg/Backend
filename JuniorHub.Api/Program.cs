@@ -10,6 +10,11 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+var prodSettings = Path.Combine(builder.Environment.ContentRootPath, "appsettings.Production.json");
+if (File.Exists(prodSettings))
+{
+    builder.Configuration.AddJsonFile(prodSettings, optional: true, reloadOnChange: false);
+}
 builder.Services.AddDbContext<AuthDbContext>(o => o.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddIdentityCore<AppUser>(o =>
 {
@@ -58,7 +63,20 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? ["http://localhost:3000", "http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
-    await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Database.EnsureCreatedAsync();
+{
+    var dbLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        dbLogger.LogInformation("Ensuring database is created (Environment={Env})...", app.Environment.EnvironmentName);
+        var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var created = await db.Database.EnsureCreatedAsync();
+        dbLogger.LogInformation("Database ensure completed (wasCreated={WasCreated}).", created);
+    }
+    catch (Exception ex)
+    {
+        dbLogger.LogError(ex, "FATAL: Failed to ensure database created. Connection string may be invalid or SQL Server unreachable. The app will start but auth endpoints will fail until DB is fixed.");
+    }
+}
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -68,7 +86,45 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/", () => Results.Ok(new { name = "Junior Hub Auth API", version = "1.0", routes = new[] { "POST /api/auth/register", "POST /api/auth/login", "GET /api/auth/me" } }));
+app.MapGet("/", () => Results.Ok(new { name = "Junior Hub Auth API", version = "1.0", routes = new[] { "GET /health", "GET /health/db", "POST /api/auth/register", "POST /api/auth/login", "GET /api/auth/me" } }));
+
+app.MapGet("/health", (IWebHostEnvironment env, IConfiguration config) =>
+{
+    var cs = config.GetConnectionString("DefaultConnection") ?? "";
+    var maskedCs = cs.Length == 0 ? "(missing)" : Regex.Replace(cs, @"Password=([^;]+)", "Password=***", RegexOptions.IgnoreCase);
+    return Results.Ok(new
+    {
+        environment = env.EnvironmentName,
+        contentRoot = env.ContentRootPath,
+        connectionString = maskedCs,
+        allowedOrigins = config.GetSection("AllowedOrigins").Get<string[]>() ?? Array.Empty<string>(),
+        jwtIssuer = config["Jwt:Issuer"],
+        jwtAudience = config["Jwt:Audience"],
+        jwtKeyConfigured = !string.IsNullOrEmpty(config["Jwt:Key"]) && !config["Jwt:Key"]!.Contains("DEV_ONLY")
+    });
+});
+
+app.MapGet("/health/db", async (AuthDbContext db) =>
+{
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync();
+        var tablesCount = 0;
+        if (canConnect)
+        {
+            try
+            {
+                tablesCount = db.Model.GetEntityTypes().Count();
+            }
+            catch { }
+        }
+        return Results.Ok(new { ok = canConnect, registeredEntityTypes = tablesCount, message = canConnect ? "Database connection OK" : "Cannot connect to database" });
+    }
+    catch (Exception ex)
+    {
+        return Results.Json(new { ok = false, error = ex.GetType().Name, message = ex.Message }, statusCode: 503);
+    }
+});
 
 app.MapPost("/api/auth/register", async (RegisterRequest req, UserManager<AppUser> users, RoleManager<IdentityRole<Guid>> roles) =>
 {

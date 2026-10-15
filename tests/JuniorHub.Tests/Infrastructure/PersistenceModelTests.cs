@@ -1,0 +1,117 @@
+using JuniorHub.Domain.Common;
+using JuniorHub.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace JuniorHub.Tests.Infrastructure;
+
+/// <summary>Checks the EF Core model against JH-DCS without needing a database.</summary>
+public sealed class PersistenceModelTests : IDisposable
+{
+    private readonly JuniorHubDbContext _db = new(
+        new DbContextOptionsBuilder<JuniorHubDbContext>().UseSqlServer("Server=unused;Database=unused").Options);
+
+    private IModel Model => _db.Model;
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void Every_domain_entity_is_mapped()
+    {
+        var domainEntities = typeof(global::JuniorHub.Domain.AssemblyReference).Assembly.GetTypes()
+            .Where(t => t is { IsClass: true, IsAbstract: false } && t.IsSubclassOf(typeof(Entity)))
+            .ToHashSet();
+
+        var mapped = Model.GetEntityTypes().Select(e => e.ClrType).ToHashSet();
+
+        Assert.Equal(34, domainEntities.Count);
+        Assert.Subset(mapped, domainEntities);
+        Assert.Equal(domainEntities.Count, mapped.Count);
+    }
+
+    [Fact]
+    public void The_migrations_match_the_model()
+    {
+        // Fails when an entity or configuration changes without a new migration.
+        Assert.False(_db.Database.HasPendingModelChanges(), "Run: dotnet ef migrations add <Name> --project src/JuniorHub.Infrastructure --startup-project src/JuniorHub.Api --output-dir Persistence/Migrations");
+    }
+
+    public static TheoryData<string, string[], string?> UniqueIndexes => new()
+    {
+        { "Users", ["Email"], null },                                       // DR-01
+        { "StudentTracks", ["StudentId"], "[Status] = N'Active'" },         // DR-02
+        { "MentorAssignments", ["StudentId"], "[EndedUtc] IS NULL" },       // DR-03
+        { "XpTransactions", ["StudentId", "Reason", "SourceId"], null },    // DR-04
+        { "JobApplications", ["StudentId", "JobPostingId"], null },         // DR-05
+        { "DiscoveryRecommendations", ["InterviewId", "Rank"], null },      // DR-06
+        { "DiscoveryAnswers", ["InterviewId", "OrderIndex"], null },        // DR-07
+        { "Sprints", ["SquadId"], "[Status] = N'Active'" },                 // DR-09
+        { "SquadMembers", ["StudentId"], null },                            // DR-10
+        { "Students", ["StudentRef"], null },
+        { "Tracks", ["Code"], null },
+        { "Badges", ["Code"], null },
+        { "TrackVideoViews", ["StudentId", "TrackVideoId"], null },
+        { "LessonProgress", ["StudentId", "LessonId"], null },
+        { "StudentBadges", ["StudentId", "BadgeId"], null },
+        { "SimulationCertificates", ["CertificateCode"], null },
+    };
+
+    [Theory]
+    [MemberData(nameof(UniqueIndexes))]
+    public void Data_rules_are_enforced_by_unique_indexes(string table, string[] columns, string? filter)
+    {
+        var entity = Model.GetEntityTypes().Single(e => e.GetTableName() == table);
+        var index = entity.GetIndexes().SingleOrDefault(i => i.Properties.Select(p => p.GetColumnName()).SequenceEqual(columns));
+
+        Assert.NotNull(index);
+        Assert.True(index.IsUnique, $"{table}({string.Join(", ", columns)}) must be unique.");
+        Assert.Equal(filter, index.GetFilter());
+    }
+
+    [Fact]
+    public void Nothing_is_deleted_by_cascade()
+    {
+        var cascading = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys())
+            .Where(fk => fk.DeleteBehavior != DeleteBehavior.Restrict)
+            .Select(fk => $"{fk.DeclaringEntityType.ClrType.Name} -> {fk.PrincipalEntityType.ClrType.Name}");
+
+        Assert.Empty(cascading);
+    }
+
+    [Fact]
+    public void Enums_are_stored_as_text_of_at_most_30_characters()
+    {
+        var enumProperties = Model.GetEntityTypes().SelectMany(e => e.GetProperties())
+            .Where(p => (Nullable.GetUnderlyingType(p.ClrType) ?? p.ClrType).IsEnum)
+            .ToList();
+
+        Assert.NotEmpty(enumProperties);
+        Assert.All(enumProperties, p =>
+        {
+            Assert.Equal(typeof(string), p.GetProviderClrType());
+            Assert.Equal(30, p.GetMaxLength());
+        });
+    }
+
+    [Fact]
+    public void No_column_can_hold_audio()
+    {
+        // BR-05, DR-08
+        var audioColumns = Model.GetEntityTypes().SelectMany(e => e.GetProperties())
+            .Where(p => p.Name.Contains("Audio", StringComparison.OrdinalIgnoreCase) || p.ClrType == typeof(byte[]))
+            .Select(p => $"{p.DeclaringType.ClrType.Name}.{p.Name}");
+
+        Assert.Empty(audioColumns);
+    }
+
+    [Fact]
+    public void Ids_are_generated_by_the_application()
+    {
+        var generated = Model.GetEntityTypes()
+            .Select(e => e.FindPrimaryKey()!.Properties.Single())
+            .Where(p => p.ValueGenerated != ValueGenerated.Never)
+            .Select(p => p.DeclaringType.ClrType.Name);
+
+        Assert.Empty(generated);
+    }
+}

@@ -28,5 +28,21 @@ The Domain is organised by the JH-DCS modules: `People` (M1), `Tracks` and `Disc
 ```bash
 dotnet build
 dotnet test
+dotnet user-secrets set "ConnectionStrings:JuniorHub" "<SQL Server connection string>" --project src/JuniorHub.Api
 dotnet run --project src/JuniorHub.Api
 ```
+
+## Database
+
+SQL Server through EF Core. The schema follows JH-DCS; the data rules DR-01 to DR-10 are unique
+and filtered unique indexes. Nothing cascades on delete.
+
+```bash
+# After changing an entity or a configuration:
+dotnet ef migrations add <Name> --project src/JuniorHub.Infrastructure --startup-project src/JuniorHub.Api --output-dir Persistence/Migrations
+
+# Apply to a database:
+dotnet ef database update --project src/JuniorHub.Infrastructure --startup-project src/JuniorHub.Api --connection "<connection string>"
+```
+
+`dotnet test` fails if the model changed without a migration.

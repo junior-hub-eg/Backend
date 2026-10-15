@@ -1,0 +1,55 @@
+using JuniorHub.Domain.People;
+using JuniorHub.Domain.Tracks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace JuniorHub.Infrastructure.Persistence.Configurations;
+
+// M1 School and people (JH-DCS §4.1)
+
+internal sealed class SchoolConfiguration : IEntityTypeConfiguration<School>
+{
+    public void Configure(EntityTypeBuilder<School> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(150);
+        builder.Property(x => x.City).HasMaxLength(80);
+    }
+}
+
+internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
+{
+    public void Configure(EntityTypeBuilder<User> builder)
+    {
+        builder.Property(x => x.Email).HasMaxLength(256);
+        builder.Property(x => x.FullName).HasMaxLength(150);
+
+        // DR-01
+        builder.HasIndex(x => x.Email).IsUnique();
+    }
+}
+
+internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
+{
+    public void Configure(EntityTypeBuilder<Student> builder)
+    {
+        builder.Property(x => x.ClassName).HasMaxLength(10);
+        builder.Property(x => x.PhotoUrl).HasMaxLength(500);
+
+        // Student.Id is the same value as User.Id.
+        builder.HasOne(x => x.User).WithOne().HasForeignKey<Student>(x => x.Id);
+        builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
+        builder.HasOne(x => x.ActiveTrack).WithMany().HasForeignKey(x => x.ActiveTrackId);
+
+        // BR-15: the only identifier sent to the AI service.
+        builder.HasIndex(x => x.StudentRef).IsUnique();
+    }
+}
+
+internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
+{
+    public void Configure(EntityTypeBuilder<Parent> builder)
+    {
+        builder.Property(x => x.FullName).HasMaxLength(150);
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
+    }
+}

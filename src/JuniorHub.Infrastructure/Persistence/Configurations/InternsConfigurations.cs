@@ -1,0 +1,56 @@
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace JuniorHub.Infrastructure.Persistence.Configurations;
+
+// M5 Interns (JH-DCS §4.5)
+
+internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
+{
+    public void Configure(EntityTypeBuilder<Squad> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(60);
+        builder.Property(x => x.ProjectTitle).HasMaxLength(120);
+        builder.Property(x => x.ProjectDescription).HasMaxLength(1000);
+
+        builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
+        builder.HasMany(x => x.Members).WithOne(x => x.Squad).HasForeignKey(x => x.SquadId);
+        builder.HasMany(x => x.Sprints).WithOne().HasForeignKey(x => x.SquadId);
+    }
+}
+
+internal sealed class SquadMemberConfiguration : IEntityTypeConfiguration<SquadMember>
+{
+    public void Configure(EntityTypeBuilder<SquadMember> builder)
+    {
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
+
+        // DR-10: a student is in one squad.
+        builder.HasIndex(x => x.StudentId).IsUnique();
+    }
+}
+
+internal sealed class SprintConfiguration : IEntityTypeConfiguration<Sprint>
+{
+    public void Configure(EntityTypeBuilder<Sprint> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(60);
+        builder.HasMany(x => x.Tasks).WithOne().HasForeignKey(x => x.SprintId);
+
+        // DR-09: one active sprint per squad.
+        builder.HasIndex(x => x.SquadId).IsUnique()
+            .HasFilter($"[{nameof(Sprint.Status)}] = N'{SprintStatus.Active}'");
+    }
+}
+
+internal sealed class SquadTaskConfiguration : IEntityTypeConfiguration<SquadTask>
+{
+    public void Configure(EntityTypeBuilder<SquadTask> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(150);
+        builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeStudentId);
+    }
+}

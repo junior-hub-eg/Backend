@@ -1,6 +1,8 @@
 using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
 using JuniorHub.Infrastructure.Persistence;
 using JuniorHub.Infrastructure.Security;
+using JuniorHub.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,11 +22,16 @@ public static class DependencyInjection
         services.AddDbContext<JuniorHubDbContext>(options => options.UseSqlServer(
             configuration.GetConnectionString(ConnectionStringName)
                 ?? throw new InvalidOperationException(
-                    $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets.")));
+                    $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets."),
+            sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", JuniorHubDbContext.Schema)));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<JuniorHubDbContext>());
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton(TimeProvider.System);
+
+        services.Configure<XpOptions>(configuration.GetSection(XpOptions.SectionName));
+        services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
+        services.AddScoped<IDemoDataService, DemoDataService>();
 
         return services;
     }

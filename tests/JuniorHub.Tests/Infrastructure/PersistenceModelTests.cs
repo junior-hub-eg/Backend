@@ -30,6 +30,14 @@ public sealed class PersistenceModelTests : IDisposable
     }
 
     [Fact]
+    public void Every_table_is_in_the_jh_schema_away_from_the_prototype_tables()
+    {
+        // The database is shared with the first prototype API, whose dbo tables have the same names.
+        var outside = Model.GetEntityTypes().Where(e => e.GetSchema() != "jh").Select(e => e.GetTableName());
+        Assert.Empty(outside);
+    }
+
+    [Fact]
     public void The_migrations_match_the_model()
     {
         // Fails when an entity or configuration changes without a new migration.

@@ -11,8 +11,12 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "jh");
+
             migrationBuilder.CreateTable(
                 name: "Badges",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -28,6 +32,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "SchoolLessons",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -43,6 +48,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Schools",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -58,6 +64,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Tracks",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -76,6 +83,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Users",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -96,6 +104,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Squads",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -110,6 +119,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Squads_Schools_SchoolId",
                         column: x => x.SchoolId,
+                        principalSchema: "jh",
                         principalTable: "Schools",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -117,6 +127,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "JobPostings",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -135,6 +146,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_JobPostings_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -142,6 +154,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Mentors",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -163,6 +176,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Mentors_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -170,6 +184,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Modules",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -183,6 +198,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Modules_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -190,6 +206,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "TrackQuizQuestions",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -206,6 +223,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_TrackQuizQuestions_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -213,6 +231,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "TrackVideos",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -229,6 +248,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_TrackVideos_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -236,6 +256,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Students",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -255,18 +276,21 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Students_Schools_SchoolId",
                         column: x => x.SchoolId,
+                        principalSchema: "jh",
                         principalTable: "Schools",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_Students_Tracks_ActiveTrackId",
                         column: x => x.ActiveTrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_Students_Users_Id",
                         column: x => x.Id,
+                        principalSchema: "jh",
                         principalTable: "Users",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -274,6 +298,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Sprints",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -289,6 +314,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Sprints_Squads_SquadId",
                         column: x => x.SquadId,
+                        principalSchema: "jh",
                         principalTable: "Squads",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -296,6 +322,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "RecruitmentQuestions",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -312,6 +339,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_RecruitmentQuestions_JobPostings_JobPostingId",
                         column: x => x.JobPostingId,
+                        principalSchema: "jh",
                         principalTable: "JobPostings",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -319,6 +347,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Lessons",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -338,6 +367,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Lessons_Modules_ModuleId",
                         column: x => x.ModuleId,
+                        principalSchema: "jh",
                         principalTable: "Modules",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -345,6 +375,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "ActivityEvents",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -361,12 +392,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_ActivityEvents_Schools_SchoolId",
                         column: x => x.SchoolId,
+                        principalSchema: "jh",
                         principalTable: "Schools",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_ActivityEvents_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -374,6 +407,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "DiscoveryInterviews",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -394,6 +428,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_DiscoveryInterviews_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -401,6 +436,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "JobApplications",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -415,12 +451,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_JobApplications_JobPostings_JobPostingId",
                         column: x => x.JobPostingId,
+                        principalSchema: "jh",
                         principalTable: "JobPostings",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_JobApplications_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -428,6 +466,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "MentorAssignments",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -442,12 +481,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_MentorAssignments_Mentors_MentorId",
                         column: x => x.MentorId,
+                        principalSchema: "jh",
                         principalTable: "Mentors",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_MentorAssignments_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -455,6 +496,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "Parents",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -468,6 +510,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_Parents_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -475,6 +518,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "SquadMembers",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -489,12 +533,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_SquadMembers_Squads_SquadId",
                         column: x => x.SquadId,
+                        principalSchema: "jh",
                         principalTable: "Squads",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_SquadMembers_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -502,6 +548,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "StudentBadges",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -515,12 +562,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_StudentBadges_Badges_BadgeId",
                         column: x => x.BadgeId,
+                        principalSchema: "jh",
                         principalTable: "Badges",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_StudentBadges_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -528,6 +577,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "StudentTracks",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -544,12 +594,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_StudentTracks_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_StudentTracks_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -557,6 +609,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "TrackQuizAttempts",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -574,12 +627,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_TrackQuizAttempts_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_TrackQuizAttempts_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -587,6 +642,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "TrackVideoViews",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -601,12 +657,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_TrackVideoViews_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_TrackVideoViews_TrackVideos_TrackVideoId",
                         column: x => x.TrackVideoId,
+                        principalSchema: "jh",
                         principalTable: "TrackVideos",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -614,6 +672,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "XpTransactions",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -629,6 +688,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_XpTransactions_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -636,6 +696,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "SquadTasks",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -655,12 +716,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_SquadTasks_Sprints_SprintId",
                         column: x => x.SprintId,
+                        principalSchema: "jh",
                         principalTable: "Sprints",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_SquadTasks_Students_AssigneeStudentId",
                         column: x => x.AssigneeStudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -668,6 +731,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "LessonLinks",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -685,18 +749,21 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_LessonLinks_Badges_BadgeId",
                         column: x => x.BadgeId,
+                        principalSchema: "jh",
                         principalTable: "Badges",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_LessonLinks_Lessons_LessonId",
                         column: x => x.LessonId,
+                        principalSchema: "jh",
                         principalTable: "Lessons",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_LessonLinks_SchoolLessons_SchoolLessonId",
                         column: x => x.SchoolLessonId,
+                        principalSchema: "jh",
                         principalTable: "SchoolLessons",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -704,6 +771,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "LessonProgress",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -723,12 +791,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_LessonProgress_Lessons_LessonId",
                         column: x => x.LessonId,
+                        principalSchema: "jh",
                         principalTable: "Lessons",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_LessonProgress_Students_StudentId",
                         column: x => x.StudentId,
+                        principalSchema: "jh",
                         principalTable: "Students",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -736,6 +806,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "LessonQuestions",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -753,6 +824,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_LessonQuestions_Lessons_LessonId",
                         column: x => x.LessonId,
+                        principalSchema: "jh",
                         principalTable: "Lessons",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -760,6 +832,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "DiscoveryAnswers",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -778,6 +851,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_DiscoveryAnswers_DiscoveryInterviews_InterviewId",
                         column: x => x.InterviewId,
+                        principalSchema: "jh",
                         principalTable: "DiscoveryInterviews",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -785,6 +859,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "DiscoveryRecommendations",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -800,12 +875,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_DiscoveryRecommendations_DiscoveryInterviews_InterviewId",
                         column: x => x.InterviewId,
+                        principalSchema: "jh",
                         principalTable: "DiscoveryInterviews",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_DiscoveryRecommendations_Tracks_TrackId",
                         column: x => x.TrackId,
+                        principalSchema: "jh",
                         principalTable: "Tracks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -813,6 +890,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "SimulationAttempts",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -829,6 +907,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_SimulationAttempts_JobApplications_JobApplicationId",
                         column: x => x.JobApplicationId,
+                        principalSchema: "jh",
                         principalTable: "JobApplications",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -836,6 +915,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "SimulationCertificates",
+                schema: "jh",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -849,6 +929,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_SimulationCertificates_SimulationAttempts_SimulationAttemptId",
                         column: x => x.SimulationAttemptId,
+                        principalSchema: "jh",
                         principalTable: "SimulationAttempts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
@@ -856,102 +937,121 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_ActivityEvents_SchoolId_CreatedUtc",
+                schema: "jh",
                 table: "ActivityEvents",
                 columns: new[] { "SchoolId", "CreatedUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_ActivityEvents_StudentId_CreatedUtc",
+                schema: "jh",
                 table: "ActivityEvents",
                 columns: new[] { "StudentId", "CreatedUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Badges_Code",
+                schema: "jh",
                 table: "Badges",
                 column: "Code",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_DiscoveryAnswers_InterviewId_OrderIndex",
+                schema: "jh",
                 table: "DiscoveryAnswers",
                 columns: new[] { "InterviewId", "OrderIndex" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_DiscoveryInterviews_StudentId",
+                schema: "jh",
                 table: "DiscoveryInterviews",
                 column: "StudentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_DiscoveryRecommendations_InterviewId_Rank",
+                schema: "jh",
                 table: "DiscoveryRecommendations",
                 columns: new[] { "InterviewId", "Rank" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_DiscoveryRecommendations_TrackId",
+                schema: "jh",
                 table: "DiscoveryRecommendations",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_JobApplications_JobPostingId",
+                schema: "jh",
                 table: "JobApplications",
                 column: "JobPostingId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_JobApplications_StudentId_JobPostingId",
+                schema: "jh",
                 table: "JobApplications",
                 columns: new[] { "StudentId", "JobPostingId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_JobPostings_TrackId",
+                schema: "jh",
                 table: "JobPostings",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_LessonLinks_BadgeId",
+                schema: "jh",
                 table: "LessonLinks",
                 column: "BadgeId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_LessonLinks_LessonId_SchoolLessonId",
+                schema: "jh",
                 table: "LessonLinks",
                 columns: new[] { "LessonId", "SchoolLessonId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_LessonLinks_SchoolLessonId",
+                schema: "jh",
                 table: "LessonLinks",
                 column: "SchoolLessonId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_LessonProgress_LessonId",
+                schema: "jh",
                 table: "LessonProgress",
                 column: "LessonId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_LessonProgress_StudentId_LessonId",
+                schema: "jh",
                 table: "LessonProgress",
                 columns: new[] { "StudentId", "LessonId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_LessonQuestions_LessonId",
+                schema: "jh",
                 table: "LessonQuestions",
                 column: "LessonId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Lessons_ModuleId",
+                schema: "jh",
                 table: "Lessons",
                 column: "ModuleId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MentorAssignments_MentorId",
+                schema: "jh",
                 table: "MentorAssignments",
                 column: "MentorId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_MentorAssignments_StudentId",
+                schema: "jh",
                 table: "MentorAssignments",
                 column: "StudentId",
                 unique: true,
@@ -959,44 +1059,52 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_Mentors_TrackId",
+                schema: "jh",
                 table: "Mentors",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Modules_TrackId",
+                schema: "jh",
                 table: "Modules",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Parents_StudentId",
+                schema: "jh",
                 table: "Parents",
                 column: "StudentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RecruitmentQuestions_JobPostingId",
+                schema: "jh",
                 table: "RecruitmentQuestions",
                 column: "JobPostingId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SimulationAttempts_JobApplicationId_AttemptNo",
+                schema: "jh",
                 table: "SimulationAttempts",
                 columns: new[] { "JobApplicationId", "AttemptNo" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_SimulationCertificates_CertificateCode",
+                schema: "jh",
                 table: "SimulationCertificates",
                 column: "CertificateCode",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_SimulationCertificates_SimulationAttemptId",
+                schema: "jh",
                 table: "SimulationCertificates",
                 column: "SimulationAttemptId",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Sprints_SquadId",
+                schema: "jh",
                 table: "Sprints",
                 column: "SquadId",
                 unique: true,
@@ -1004,59 +1112,70 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_SquadMembers_SquadId",
+                schema: "jh",
                 table: "SquadMembers",
                 column: "SquadId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SquadMembers_StudentId",
+                schema: "jh",
                 table: "SquadMembers",
                 column: "StudentId",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Squads_SchoolId",
+                schema: "jh",
                 table: "Squads",
                 column: "SchoolId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SquadTasks_AssigneeStudentId",
+                schema: "jh",
                 table: "SquadTasks",
                 column: "AssigneeStudentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SquadTasks_SprintId",
+                schema: "jh",
                 table: "SquadTasks",
                 column: "SprintId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_StudentBadges_BadgeId",
+                schema: "jh",
                 table: "StudentBadges",
                 column: "BadgeId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_StudentBadges_StudentId_BadgeId",
+                schema: "jh",
                 table: "StudentBadges",
                 columns: new[] { "StudentId", "BadgeId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Students_ActiveTrackId",
+                schema: "jh",
                 table: "Students",
                 column: "ActiveTrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Students_SchoolId",
+                schema: "jh",
                 table: "Students",
                 column: "SchoolId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Students_StudentRef",
+                schema: "jh",
                 table: "Students",
                 column: "StudentRef",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_StudentTracks_StudentId",
+                schema: "jh",
                 table: "StudentTracks",
                 column: "StudentId",
                 unique: true,
@@ -1064,54 +1183,64 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_StudentTracks_TrackId",
+                schema: "jh",
                 table: "StudentTracks",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrackQuizAttempts_StudentId",
+                schema: "jh",
                 table: "TrackQuizAttempts",
                 column: "StudentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrackQuizAttempts_TrackId",
+                schema: "jh",
                 table: "TrackQuizAttempts",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrackQuizQuestions_TrackId",
+                schema: "jh",
                 table: "TrackQuizQuestions",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tracks_Code",
+                schema: "jh",
                 table: "Tracks",
                 column: "Code",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrackVideos_TrackId",
+                schema: "jh",
                 table: "TrackVideos",
                 column: "TrackId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrackVideoViews_StudentId_TrackVideoId",
+                schema: "jh",
                 table: "TrackVideoViews",
                 columns: new[] { "StudentId", "TrackVideoId" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrackVideoViews_TrackVideoId",
+                schema: "jh",
                 table: "TrackVideoViews",
                 column: "TrackVideoId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_Email",
+                schema: "jh",
                 table: "Users",
                 column: "Email",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_XpTransactions_StudentId_Reason_SourceId",
+                schema: "jh",
                 table: "XpTransactions",
                 columns: new[] { "StudentId", "Reason", "SourceId" },
                 unique: true);
@@ -1121,106 +1250,140 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ActivityEvents");
+                name: "ActivityEvents",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "DiscoveryAnswers");
+                name: "DiscoveryAnswers",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "DiscoveryRecommendations");
+                name: "DiscoveryRecommendations",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "LessonLinks");
+                name: "LessonLinks",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "LessonProgress");
+                name: "LessonProgress",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "LessonQuestions");
+                name: "LessonQuestions",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "MentorAssignments");
+                name: "MentorAssignments",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Parents");
+                name: "Parents",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "RecruitmentQuestions");
+                name: "RecruitmentQuestions",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "SimulationCertificates");
+                name: "SimulationCertificates",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "SquadMembers");
+                name: "SquadMembers",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "SquadTasks");
+                name: "SquadTasks",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "StudentBadges");
+                name: "StudentBadges",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "StudentTracks");
+                name: "StudentTracks",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "TrackQuizAttempts");
+                name: "TrackQuizAttempts",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "TrackQuizQuestions");
+                name: "TrackQuizQuestions",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "TrackVideoViews");
+                name: "TrackVideoViews",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "XpTransactions");
+                name: "XpTransactions",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "DiscoveryInterviews");
+                name: "DiscoveryInterviews",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "SchoolLessons");
+                name: "SchoolLessons",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Lessons");
+                name: "Lessons",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Mentors");
+                name: "Mentors",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "SimulationAttempts");
+                name: "SimulationAttempts",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Sprints");
+                name: "Sprints",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Badges");
+                name: "Badges",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "TrackVideos");
+                name: "TrackVideos",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Modules");
+                name: "Modules",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "JobApplications");
+                name: "JobApplications",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Squads");
+                name: "Squads",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "JobPostings");
+                name: "JobPostings",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Students");
+                name: "Students",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Schools");
+                name: "Schools",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Tracks");
+                name: "Tracks",
+                schema: "jh");
 
             migrationBuilder.DropTable(
-                name: "Users");
+                name: "Users",
+                schema: "jh");
         }
     }
 }

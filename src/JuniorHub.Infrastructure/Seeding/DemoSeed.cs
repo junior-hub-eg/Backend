@@ -1,0 +1,64 @@
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Discovery;
+using JuniorHub.Domain.Interns;
+using JuniorHub.Domain.Learning;
+using JuniorHub.Domain.Mentorship;
+using JuniorHub.Domain.People;
+using JuniorHub.Domain.Recruitment;
+using JuniorHub.Domain.Tracks;
+
+namespace JuniorHub.Infrastructure.Seeding;
+
+/// <summary>Every row of the demo seed, built in memory by <see cref="DemoSeedBuilder"/> before it is saved.</summary>
+internal sealed class DemoSeed
+{
+    public Guid SchoolId { get; set; }
+    public Guid DemoStudentId { get; set; }
+    public Guid DemoSquadId { get; set; }
+
+    // Content
+    public List<School> Schools { get; } = [];
+    public List<Track> Tracks { get; } = [];
+    public List<TrackVideo> TrackVideos { get; } = [];
+    public List<TrackQuizQuestion> TrackQuizQuestions { get; } = [];
+    public List<Module> Modules { get; } = [];
+    public List<Lesson> Lessons { get; } = [];
+    public List<LessonQuestion> LessonQuestions { get; } = [];
+    public List<SchoolLesson> SchoolLessons { get; } = [];
+    public List<Badge> Badges { get; } = [];
+    public List<LessonLink> LessonLinks { get; } = [];
+    public List<Mentor> Mentors { get; } = [];
+    public List<JobPosting> JobPostings { get; } = [];
+    public List<RecruitmentQuestion> RecruitmentQuestions { get; } = [];
+
+    // People and squads
+    public List<User> Users { get; } = [];
+    public List<Student> Students { get; } = [];
+    public List<Parent> Parents { get; } = [];
+    public List<Squad> Squads { get; } = [];
+    public List<SquadMember> SquadMembers { get; } = [];
+    public List<Sprint> Sprints { get; } = [];
+    public List<SquadTask> SquadTasks { get; } = [];
+
+    // Earlier activity of the other students, so the views do not open empty
+    public List<DiscoveryInterview> DiscoveryInterviews { get; } = [];
+    public List<StudentTrack> StudentTracks { get; } = [];
+    public List<TrackVideoView> TrackVideoViews { get; } = [];
+    public List<TrackQuizAttempt> TrackQuizAttempts { get; } = [];
+    public List<LessonProgress> LessonProgress { get; } = [];
+    public List<StudentBadge> StudentBadges { get; } = [];
+    public List<MentorAssignment> MentorAssignments { get; } = [];
+    public List<XpTransaction> XpTransactions { get; } = [];
+    public List<ActivityEvent> ActivityEvents { get; } = [];
+
+    /// <summary>All rows, including the children owned by aggregates (interview answers and recommendations).</summary>
+    public IEnumerable<object> All() =>
+        new IEnumerable<object>[]
+        {
+            Schools, Tracks, TrackVideos, TrackQuizQuestions, Modules, Lessons, LessonQuestions, SchoolLessons, Badges,
+            LessonLinks, Mentors, JobPostings, RecruitmentQuestions, Users, Students, Parents, Squads, SquadMembers,
+            Sprints, SquadTasks, DiscoveryInterviews, DiscoveryInterviews.SelectMany(i => i.Answers),
+            DiscoveryInterviews.SelectMany(i => i.Recommendations), StudentTracks, TrackVideoViews, TrackQuizAttempts,
+            LessonProgress, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,
+        }.SelectMany(rows => rows);
+}

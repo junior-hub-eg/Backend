@@ -46,3 +46,26 @@ dotnet ef database update --project src/JuniorHub.Infrastructure --startup-proje
 ```
 
 `dotnet test` fails if the model changed without a migration.
+
+## Demo data
+
+```bash
+dotnet user-secrets set "Seed:StudentPassword" "<demo password>" --project src/JuniorHub.Api
+dotnet run --project src/JuniorHub.Api -- seed
+```
+
+`seed` brings the schema up to date and loads the demo data into an empty database; running it
+again changes nothing. `dotnet run --project src/JuniorHub.Api -- reset` deletes everything and loads
+it again; run it before every rehearsal.
+
+The database is shared with the first prototype API: every table of this API is in the `jh` schema,
+and nothing here reads, changes or deletes the prototype's `dbo` tables.
+
+The content is JSON in `src/JuniorHub.Infrastructure/Seeding/Content/` (school and students, tracks
+with videos and quizzes, lessons and school links, mentors, squads, practice jobs), so Product can edit
+it without touching code. `dotnet test` checks it against JH-DCS §9 and the database model.
+
+- Every seeded student logs in as `firstname.lastname@juniorhub.demo` with the seed password.
+  The demo student is `mohammed.yasser@juniorhub.demo` and starts with no track and no mentor.
+- Video, poster and photo URLs (`/media/...`) are placeholders until the videos are recorded and
+  storage is decided (OQ-01).

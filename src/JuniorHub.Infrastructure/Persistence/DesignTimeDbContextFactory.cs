@@ -10,5 +10,7 @@ namespace JuniorHub.Infrastructure.Persistence;
 internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<JuniorHubDbContext>
 {
     public JuniorHubDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<JuniorHubDbContext>().UseSqlServer().Options);
+        new(new DbContextOptionsBuilder<JuniorHubDbContext>()
+            .UseSqlServer(sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", JuniorHubDbContext.Schema))
+            .Options);
 }

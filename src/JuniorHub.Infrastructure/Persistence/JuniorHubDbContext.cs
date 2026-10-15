@@ -16,6 +16,12 @@ namespace JuniorHub.Infrastructure.Persistence;
 /// <summary>The SQL Server database of the demo (JH-DCS). One table per entity.</summary>
 public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> options) : DbContext(options), IUnitOfWork
 {
+    /// <summary>
+    /// All tables, including the migrations history, live in this schema. The database is shared with the
+    /// first prototype API (dbo schema), whose tables have the same names but different columns.
+    /// </summary>
+    public const string Schema = "jh";
+
     // M1 School and people
     public DbSet<School> Schools => Set<School>();
     public DbSet<User> Users => Set<User>();
@@ -76,6 +82,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(JuniorHubDbContext).Assembly);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

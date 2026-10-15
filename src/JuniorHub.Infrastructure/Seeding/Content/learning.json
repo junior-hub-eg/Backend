@@ -1,0 +1,85 @@
+{
+  "modules": [
+    {
+      "key": "frontend-m1", "trackCode": "FRONTEND", "title": "Module 1: Thinking in code",
+      "lessons": [
+        {
+          "key": "variables", "title": "Variables", "concept": "variables",
+          "videoUrl": "/media/lessons/variables.mp4", "durationSeconds": 240,
+          "tryItStarterCode": "let x = 4;\nconsole.log(3 * x + 2);",
+          "tryItExpectedOutput": "14",
+          "questions": [
+            { "prompt": "In maths, x = 4. What is 3x + 2?", "options": ["12", "14", "34"], "correctOptionIndex": 1, "helpIfWrong": "Replace x with 4: 3 × 4 + 2 = 12 + 2 = 14.", "isSchoolLinked": true },
+            { "prompt": "What does let x = 4; do in JavaScript?", "options": ["Stores the value 4 in a box called x", "Prints 4 on the screen", "Asks the user for a number"], "correctOptionIndex": 0, "helpIfWrong": "A variable is a named box that holds a value, just like x in algebra.", "isSchoolLinked": false },
+            { "prompt": "After let x = 4; x = 10; what is x?", "options": ["4", "14", "10"], "correctOptionIndex": 2, "helpIfWrong": "Giving a variable a new value replaces the old one.", "isSchoolLinked": false }
+          ],
+          "link": {
+            "subject": "Math", "grade": 9, "unit": "Algebra", "title": "Substituting values in expressions",
+            "cardHeadline": "You saw this at school",
+            "schoolExample": "If x = 4, then 3x + 2 = 3 × 4 + 2 = 14",
+            "bridgeText": "In code, a variable is the same as x in algebra: a name that holds a value you can use in a calculation.",
+            "graphSpec": null,
+            "badge": { "code": "LINK_MATH_VARIABLES", "name": "Linked to Math · Variables", "iconKey": "badge-math" }
+          }
+        },
+        {
+          "key": "functions", "title": "Functions", "concept": "functions",
+          "videoUrl": "/media/lessons/functions.mp4", "durationSeconds": 270,
+          "tryItStarterCode": "function f(x) {\n  return 2 * x + 3;\n}\n\nconsole.log(f(5));",
+          "tryItExpectedOutput": "13",
+          "questions": [
+            { "prompt": "f(x) = 2x + 3. What is f(5)?", "options": ["10", "13", "25"], "correctOptionIndex": 1, "helpIfWrong": "Replace x with 5: 2 × 5 + 3 = 13.", "isSchoolLinked": true },
+            { "prompt": "In function f(x) { return 2 * x + 3; }, what does return do?", "options": ["Gives back the answer of the function", "Deletes the function", "Starts the function again"], "correctOptionIndex": 0, "helpIfWrong": "return sends the result back, like the value of f(x) in maths.", "isSchoolLinked": false },
+            { "prompt": "What does console.log(f(0)) print for f(x) = 2x + 3?", "options": ["0", "2", "3"], "correctOptionIndex": 2, "helpIfWrong": "f(0) = 2 × 0 + 3 = 3. It is where the line crosses the y-axis.", "isSchoolLinked": true }
+          ],
+          "link": {
+            "subject": "Math", "grade": 9, "unit": "Algebra", "title": "Linear functions",
+            "cardHeadline": "You saw this at school",
+            "schoolExample": "f(x) = 2x + 3, so f(5) = 13",
+            "bridgeText": "A function in code works like f(x) in maths: you give it an input and it returns an output.",
+            "graphSpec": { "equation": "2*x+3", "xRange": [-2, 8], "yRange": [-2, 20], "xLabel": "x", "yLabel": "f(x)", "point": [5, 13] },
+            "badge": { "code": "LINK_MATH_FUNCTIONS", "name": "Linked to Math · Functions", "iconKey": "badge-math" }
+          }
+        },
+        {
+          "key": "conditions", "title": "Conditions", "concept": "conditions",
+          "videoUrl": "/media/lessons/conditions.mp4", "durationSeconds": 255,
+          "tryItStarterCode": "let x = 4;\n\nif (2 * x + 3 > 10) {\n  console.log(\"yes\");\n} else {\n  console.log(\"no\");\n}",
+          "tryItExpectedOutput": "yes",
+          "questions": [
+            { "prompt": "Is 2x + 3 > 10 true when x = 4?", "options": ["Yes, because 11 > 10", "No, because 11 < 10", "Yes, because 8 > 10"], "correctOptionIndex": 0, "helpIfWrong": "2 × 4 + 3 = 11, and 11 is greater than 10.", "isSchoolLinked": true },
+            { "prompt": "When does the else part of an if run?", "options": ["Always", "When the condition is false", "When the condition is true"], "correctOptionIndex": 1, "helpIfWrong": "if runs when the condition is true; else runs when it is false.", "isSchoolLinked": false },
+            { "prompt": "With x = 3, what does the Try it code print?", "options": ["yes", "nothing", "no"], "correctOptionIndex": 2, "helpIfWrong": "2 × 3 + 3 = 9, and 9 is not greater than 10, so else runs.", "isSchoolLinked": true }
+          ],
+          "link": {
+            "subject": "Math", "grade": 9, "unit": "Algebra", "title": "Inequalities",
+            "cardHeadline": "You saw this at school",
+            "schoolExample": "Is 2x + 3 > 10 when x = 4? 2 × 4 + 3 = 11, and 11 > 10, so yes",
+            "bridgeText": "An if in code checks an inequality, just like at school, and then chooses what to do.",
+            "graphSpec": null,
+            "badge": { "code": "LINK_MATH_INEQUALITIES", "name": "Linked to Math · Inequalities", "iconKey": "badge-math" }
+          }
+        },
+        {
+          "key": "functions-two-inputs", "title": "Functions with two inputs", "concept": "functions",
+          "videoUrl": "/media/lessons/functions-two-inputs.mp4", "durationSeconds": 260,
+          "tryItStarterCode": "function speed(distance, time) {\n  return distance / time;\n}\n\nconsole.log(speed(120, 2));",
+          "tryItExpectedOutput": "60",
+          "questions": [
+            { "prompt": "A car travels 120 km in 2 hours. What is its speed?", "options": ["240 km/h", "60 km/h", "122 km/h"], "correctOptionIndex": 1, "helpIfWrong": "Speed = distance ÷ time = 120 ÷ 2 = 60 km/h.", "isSchoolLinked": true },
+            { "prompt": "How many inputs does speed(distance, time) take?", "options": ["One", "Three", "Two"], "correctOptionIndex": 2, "helpIfWrong": "Each name between the brackets is one input: distance and time.", "isSchoolLinked": false },
+            { "prompt": "What does speed(90, 3) return?", "options": ["30", "270", "93"], "correctOptionIndex": 0, "helpIfWrong": "90 ÷ 3 = 30.", "isSchoolLinked": true }
+          ],
+          "link": {
+            "subject": "Science", "grade": 9, "unit": "Motion", "title": "Speed, distance and time",
+            "cardHeadline": "You saw this at school",
+            "schoolExample": "speed = distance ÷ time, so 120 km in 2 h = 60 km/h",
+            "bridgeText": "A function can take two inputs, like distance and time, and return one answer: the speed.",
+            "graphSpec": { "equation": "60*x", "xRange": [0, 4], "yRange": [0, 260], "xLabel": "time (h)", "yLabel": "distance (km)", "point": [2, 120] },
+            "badge": { "code": "LINK_SCIENCE_SPEED", "name": "Linked to Science · Speed", "iconKey": "badge-science" }
+          }
+        }
+      ]
+    }
+  ]
+}

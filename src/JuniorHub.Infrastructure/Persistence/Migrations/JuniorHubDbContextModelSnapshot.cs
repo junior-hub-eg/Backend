@@ -17,6 +17,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("jh")
                 .HasAnnotation("ProductVersion", "9.0.10")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
@@ -55,7 +56,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StudentId", "CreatedUtc");
 
-                    b.ToTable("ActivityEvents");
+                    b.ToTable("ActivityEvents", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Discovery.DiscoveryAnswer", b =>
@@ -98,7 +99,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("InterviewId", "OrderIndex")
                         .IsUnique();
 
-                    b.ToTable("DiscoveryAnswers");
+                    b.ToTable("DiscoveryAnswers", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Discovery.DiscoveryInterview", b =>
@@ -148,7 +149,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StudentId");
 
-                    b.ToTable("DiscoveryInterviews");
+                    b.ToTable("DiscoveryInterviews", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Discovery.DiscoveryRecommendation", b =>
@@ -180,7 +181,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("InterviewId", "Rank")
                         .IsUnique();
 
-                    b.ToTable("DiscoveryRecommendations");
+                    b.ToTable("DiscoveryRecommendations", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.Sprint", b =>
@@ -213,7 +214,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[Status] = N'Active'");
 
-                    b.ToTable("Sprints");
+                    b.ToTable("Sprints", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.Squad", b =>
@@ -243,7 +244,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SchoolId");
 
-                    b.ToTable("Squads");
+                    b.ToTable("Squads", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.SquadMember", b =>
@@ -272,7 +273,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId")
                         .IsUnique();
 
-                    b.ToTable("SquadMembers");
+                    b.ToTable("SquadMembers", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.SquadTask", b =>
@@ -318,7 +319,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SprintId");
 
-                    b.ToTable("SquadTasks");
+                    b.ToTable("SquadTasks", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.Badge", b =>
@@ -351,7 +352,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Badges");
+                    b.ToTable("Badges", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.Lesson", b =>
@@ -400,7 +401,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ModuleId");
 
-                    b.ToTable("Lessons");
+                    b.ToTable("Lessons", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.LessonLink", b =>
@@ -444,7 +445,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("LessonId", "SchoolLessonId")
                         .IsUnique();
 
-                    b.ToTable("LessonLinks");
+                    b.ToTable("LessonLinks", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.LessonProgress", b =>
@@ -488,7 +489,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId", "LessonId")
                         .IsUnique();
 
-                    b.ToTable("LessonProgress");
+                    b.ToTable("LessonProgress", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.LessonQuestion", b =>
@@ -526,7 +527,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LessonId");
 
-                    b.ToTable("LessonQuestions");
+                    b.ToTable("LessonQuestions", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.Module", b =>
@@ -549,7 +550,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("Modules");
+                    b.ToTable("Modules", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.SchoolLesson", b =>
@@ -577,7 +578,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SchoolLessons");
+                    b.ToTable("SchoolLessons", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.StudentBadge", b =>
@@ -601,7 +602,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId", "BadgeId")
                         .IsUnique();
 
-                    b.ToTable("StudentBadges");
+                    b.ToTable("StudentBadges", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Learning.XpTransaction", b =>
@@ -631,7 +632,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId", "Reason", "SourceId")
                         .IsUnique();
 
-                    b.ToTable("XpTransactions");
+                    b.ToTable("XpTransactions", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Mentorship.Mentor", b =>
@@ -691,7 +692,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("Mentors");
+                    b.ToTable("Mentors", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorAssignment", b =>
@@ -719,7 +720,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[EndedUtc] IS NULL");
 
-                    b.ToTable("MentorAssignments");
+                    b.ToTable("MentorAssignments", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.People.Parent", b =>
@@ -744,7 +745,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StudentId");
 
-                    b.ToTable("Parents");
+                    b.ToTable("Parents", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.People.School", b =>
@@ -771,7 +772,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Schools");
+                    b.ToTable("Schools", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.People.Student", b =>
@@ -818,7 +819,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentRef")
                         .IsUnique();
 
-                    b.ToTable("Students");
+                    b.ToTable("Students", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.People.User", b =>
@@ -865,7 +866,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Recruitment.JobApplication", b =>
@@ -894,7 +895,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId", "JobPostingId")
                         .IsUnique();
 
-                    b.ToTable("JobApplications");
+                    b.ToTable("JobApplications", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Recruitment.JobPosting", b =>
@@ -940,7 +941,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("JobPostings");
+                    b.ToTable("JobPostings", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Recruitment.RecruitmentQuestion", b =>
@@ -975,7 +976,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("JobPostingId");
 
-                    b.ToTable("RecruitmentQuestions");
+                    b.ToTable("RecruitmentQuestions", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Recruitment.SimulationAttempt", b =>
@@ -1008,7 +1009,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("JobApplicationId", "AttemptNo")
                         .IsUnique();
 
-                    b.ToTable("SimulationAttempts");
+                    b.ToTable("SimulationAttempts", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Recruitment.SimulationCertificate", b =>
@@ -1035,7 +1036,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("SimulationAttemptId")
                         .IsUnique();
 
-                    b.ToTable("SimulationCertificates");
+                    b.ToTable("SimulationCertificates", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.StudentTrack", b =>
@@ -1073,7 +1074,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("StudentTracks");
+                    b.ToTable("StudentTracks", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.Track", b =>
@@ -1117,7 +1118,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Tracks");
+                    b.ToTable("Tracks", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackQuizAttempt", b =>
@@ -1154,7 +1155,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("TrackQuizAttempts");
+                    b.ToTable("TrackQuizAttempts", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackQuizQuestion", b =>
@@ -1189,7 +1190,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("TrackQuizQuestions");
+                    b.ToTable("TrackQuizQuestions", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackVideo", b =>
@@ -1224,7 +1225,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.ToTable("TrackVideos");
+                    b.ToTable("TrackVideos", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackVideoView", b =>
@@ -1251,7 +1252,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId", "TrackVideoId")
                         .IsUnique();
 
-                    b.ToTable("TrackVideoViews");
+                    b.ToTable("TrackVideoViews", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Activity.ActivityEvent", b =>

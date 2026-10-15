@@ -1,0 +1,42 @@
+{
+  "disclaimer": "Practice only. These are not real jobs.",
+  "commonQuestions": [
+    { "prompt": "Your team gives you a big task. What do you do first?", "options": ["Start coding straight away", "Break it into small steps and plan them", "Wait for someone else to start"], "correctOptionIndex": 1, "feedback": "Breaking big work into small steps makes it easier to plan and finish." },
+    { "prompt": "A teammate comments on your work and suggests a change. How do you respond?", "options": ["Read it, ask questions if needed and improve the work", "Ignore it", "Delete your work"], "correctOptionIndex": 0, "feedback": "Good team members welcome feedback and use it to improve." },
+    { "prompt": "You find a mistake in your own work after you shared it. What do you do?", "options": ["Hide it", "Blame the team", "Tell the team, fix it and explain what changed"], "correctOptionIndex": 2, "feedback": "Being open about mistakes builds trust and gets them fixed faster." }
+  ],
+  "jobs": [
+    {
+      "key": "pixel-lane-frontend", "companyName": "Pixel Lane Studio", "role": "Junior Frontend Developer", "trackCode": "FRONTEND", "level": "Beginner",
+      "skills": "HTML, CSS, JavaScript", "description": "Pixel Lane Studio builds websites for local shops. In this practice role you would turn designs into web pages and fix small layout problems.",
+      "questions": [
+        { "prompt": "A button looks right on a laptop but is cut off on a phone. What do you check first?", "options": ["The page layout on small screens", "The database", "The company logo"], "correctOptionIndex": 0, "feedback": "Layout problems on phones usually come from styles that do not adapt to small screens." },
+        { "prompt": "What does this code print? let a = 3; console.log(a * 2);", "options": ["32", "6", "a2"], "correctOptionIndex": 1, "feedback": "a holds 3, so a * 2 is 6." }
+      ]
+    },
+    {
+      "key": "bright-canvas-uiux", "companyName": "Bright Canvas Design", "role": "Junior UI/UX Designer", "trackCode": "UIUX", "level": "Beginner",
+      "skills": "Sketching, Figma, Colour and layout", "description": "Bright Canvas Design creates apps for schools. In this practice role you would sketch screens and test them with students.",
+      "questions": [
+        { "prompt": "Students cannot find the Submit button. What is the best fix?", "options": ["Make it bigger and place it where people expect it", "Hide it in a menu", "Change the font only"], "correctOptionIndex": 0, "feedback": "Important actions should be easy to see and in a familiar place." },
+        { "prompt": "Why test a design with real users?", "options": ["It is a rule", "To see where people get confused", "To make the design slower"], "correctOptionIndex": 1, "feedback": "Watching real users shows problems designers do not notice themselves." }
+      ]
+    },
+    {
+      "key": "nile-numbers-data", "companyName": "Nile Numbers", "role": "Junior Data Analyst", "trackCode": "DATA", "level": "Beginner",
+      "skills": "Spreadsheets, Charts, Basic statistics", "description": "Nile Numbers helps small businesses understand their sales. In this practice role you would clean data and make simple charts.",
+      "questions": [
+        { "prompt": "Which chart best shows sales over 12 months?", "options": ["A pie chart", "A line chart", "A single number"], "correctOptionIndex": 1, "feedback": "Line charts show how a value changes over time." },
+        { "prompt": "Sales were 10, 20 and 30. What is the average?", "options": ["60", "30", "20"], "correctOptionIndex": 2, "feedback": "(10 + 20 + 30) ÷ 3 = 20." }
+      ]
+    },
+    {
+      "key": "careful-code-testing", "companyName": "Careful Code Lab", "role": "Junior Software Tester", "trackCode": "TESTING", "level": "Intermediate",
+      "skills": "Attention to detail, Writing test cases, Bug reports", "description": "Careful Code Lab tests apps before they are released. In this practice role you would find bugs and write clear reports.",
+      "questions": [
+        { "prompt": "An age field accepts the value -5. What do you do?", "options": ["Report it as a bug with the steps to repeat it", "Nothing, it is fine", "Fix the code yourself without telling anyone"], "correctOptionIndex": 0, "feedback": "Ages cannot be negative, so this is a bug worth a clear report." },
+        { "prompt": "Which is the most useful bug report title?", "options": ["It is broken", "Login fails when the password has a space", "Help"], "correctOptionIndex": 1, "feedback": "A good title says what fails and when." }
+      ]
+    }
+  ]
+}

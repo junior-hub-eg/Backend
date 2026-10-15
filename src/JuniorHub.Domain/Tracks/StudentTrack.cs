@@ -1,0 +1,37 @@
+using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
+
+namespace JuniorHub.Domain.Tracks;
+
+/// <summary>
+/// A track a student has chosen. Rows are never deleted, so they form the history of switches.
+/// At most one Active row per student (BR-08, DR-02).
+/// </summary>
+public sealed class StudentTrack : Entity
+{
+    private StudentTrack() { }
+
+    public StudentTrack(Guid studentId, Guid trackId, TrackChoiceSource source, DateTime selectedUtc)
+    {
+        StudentId = studentId;
+        TrackId = trackId;
+        Source = source;
+        Status = StudentTrackStatus.Active;
+        SelectedUtc = selectedUtc;
+    }
+
+    public Guid StudentId { get; private set; }
+    public Guid TrackId { get; private set; }
+    public Track Track { get; private set; } = null!;
+    public StudentTrackStatus Status { get; private set; }
+    public TrackChoiceSource Source { get; private set; }
+    public DateTime SelectedUtc { get; private set; }
+    public DateTime? EndedUtc { get; private set; }
+
+    public void End(DateTime nowUtc)
+    {
+        if (Status == StudentTrackStatus.Inactive) throw new DomainException("TRACK_NOT_ACTIVE", "This track is not the active one.");
+        Status = StudentTrackStatus.Inactive;
+        EndedUtc = nowUtc;
+    }
+}

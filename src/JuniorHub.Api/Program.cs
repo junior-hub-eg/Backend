@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using JuniorHub.Api.Demo;
 using JuniorHub.Api.Http;
 using JuniorHub.Application;
 using JuniorHub.Application.Abstractions;
@@ -64,6 +65,7 @@ builder.Services.AddControllers()
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ExceptionHandler>();
 builder.Services.AddAuthRateLimits(builder.Configuration);
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 
 // The fixed demo email code must never reach Production.
 if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration[$"{OneTimeCodeOptions.SectionName}:DemoCode"]))
@@ -91,6 +93,15 @@ if (args.Contains("seed") || args.Contains("reset"))
         app.Logger.LogInformation(loaded ? "Demo data loaded." : "The database already has data; nothing was loaded.");
     }
     return;
+}
+
+// On a host where no command can be run (MonsterASP), demo mode prepares the database at start-up:
+// pending migrations, then the seed if the database is empty.
+if (app.Services.GetRequiredService<IOptions<DemoOptions>>().Value is { Enabled: true, PrepareDatabaseOnStartup: true })
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var loaded = await scope.ServiceProvider.GetRequiredService<IDemoDataService>().SeedAsync();
+    app.Logger.LogInformation(loaded ? "Database prepared and demo data loaded." : "Database prepared; existing data kept.");
 }
 
 app.UseExceptionHandler();

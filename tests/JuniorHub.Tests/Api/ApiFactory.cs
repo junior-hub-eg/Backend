@@ -25,6 +25,11 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// <summary>High by default so tests are not slowed by the limit; <see cref="LowRateLimitApiFactory"/> tests it.</summary>
     protected virtual int AuthPerMinute => 10_000;
 
+    /// <summary>Extra settings for a test class, applied after the defaults.</summary>
+    protected virtual void ConfigureTestServices(IServiceCollection services) { }
+
+    protected virtual IEnumerable<KeyValuePair<string, string>> ExtraSettings => [];
+
     private readonly string _databaseName = $"jh-tests-{Guid.NewGuid()}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -35,12 +40,14 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-that-is-long-enough-1234567890");
         builder.UseSetting("OneTimeCodes:DemoCode", DemoCode);
         builder.UseSetting("RateLimiting:AuthPerMinute", AuthPerMinute.ToString());
+        foreach (var (key, value) in ExtraSettings) builder.UseSetting(key, value);
 
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<JuniorHubDbContext>>();
             services.RemoveAll(typeof(IDbContextOptionsConfiguration<JuniorHubDbContext>));
             services.AddDbContext<JuniorHubDbContext>(o => o.UseInMemoryDatabase(_databaseName));
+            ConfigureTestServices(services);
         });
     }
 

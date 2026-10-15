@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+Properties/PublishProfiles/
+appsettings.Local.json
+secrets.json

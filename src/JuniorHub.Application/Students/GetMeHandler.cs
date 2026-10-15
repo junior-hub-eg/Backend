@@ -16,7 +16,7 @@ public sealed class GetMeHandler(ICurrentStudent currentStudent, IStudentReposit
             student.User.FullName,
             Names.FirstName(student.User.FullName),
             student.User.Email,
-            new SchoolSummary(student.SchoolId, student.School.Name),
+            student.School is { } school ? new SchoolSummary(school.Id, school.Name) : null,
             student.Grade,
             student.ClassName,
             student.PhotoUrl,
@@ -26,7 +26,7 @@ public sealed class GetMeHandler(ICurrentStudent currentStudent, IStudentReposit
 }
 
 public sealed record MeResponse(
-    Guid Id, string FullName, string FirstName, string Email, SchoolSummary School, int Grade, string ClassName,
+    Guid Id, string FullName, string FirstName, string Email, SchoolSummary? School, int? Grade, string? ClassName,
     string? PhotoUrl, int TotalXp, int StreakDays);
 
 public sealed record SchoolSummary(Guid Id, string Name);

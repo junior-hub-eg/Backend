@@ -22,6 +22,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.Property(x => x.Email).HasMaxLength(256);
         builder.Property(x => x.FullName).HasMaxLength(150);
+        builder.Property(x => x.Phone).HasMaxLength(20);
 
         // DR-01
         builder.HasIndex(x => x.Email).IsUnique();
@@ -42,6 +43,18 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
 
         // BR-15: the only identifier sent to the AI service.
         builder.HasIndex(x => x.StudentRef).IsUnique();
+    }
+}
+
+internal sealed class ActivationInviteConfiguration : IEntityTypeConfiguration<ActivationInvite>
+{
+    public void Configure(EntityTypeBuilder<ActivationInvite> builder)
+    {
+        builder.Property(x => x.Code).HasMaxLength(ActivationInvite.CodeLength);
+        builder.Property(x => x.LinkToken).HasMaxLength(100);
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => x.LinkToken).IsUnique();
     }
 }
 

@@ -36,10 +36,15 @@ internal sealed record SeedContent(
     }
 }
 
-internal sealed record SchoolFile(SchoolContent School, string DemoStudentEmail, List<StudentContent> Students);
+internal sealed record SchoolFile(
+    SchoolContent School, string DemoStudentEmail, List<StudentContent> Students,
+    List<PendingStudentContent> PendingStudents, int ActivationDaysValid);
 internal sealed record SchoolContent(string Key, string Name, string? City, Country Country);
 internal sealed record StudentContent(string FullName, string ClassName, ParentContent Parent);
 internal sealed record ParentContent(string FullName, ParentRelation Relation);
+
+/// <summary>A student the school has registered who has not activated the account yet.</summary>
+internal sealed record PendingStudentContent(string FullName, string ClassName, string ActivationCode, ParentContent Parent);
 
 internal sealed record TracksFile(List<TrackContent> Tracks);
 internal sealed record TrackContent(

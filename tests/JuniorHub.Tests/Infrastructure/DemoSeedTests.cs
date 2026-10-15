@@ -28,7 +28,9 @@ public sealed class DemoSeedTests : IDisposable
     public void Seed_matches_the_content_list_of_the_data_schema()
     {
         Assert.Single(_seed.Schools);
-        Assert.Equal(24, _seed.Students.Count);
+        Assert.Equal(24, _seed.Users.Count(u => u.IsActive));
+        Assert.Equal(27, _seed.Students.Count);
+        Assert.Equal(3, _seed.ActivationInvites.Count);
         Assert.Equal(_seed.Students.Count, _seed.Parents.Count);
         Assert.Equal(8, _seed.Tracks.Count);
         Assert.All(_seed.Tracks, t => Assert.InRange(_seed.TrackVideos.Count(v => v.TrackId == t.Id), 1, 2));
@@ -67,6 +69,20 @@ public sealed class DemoSeedTests : IDisposable
         Assert.All(_seed.LessonQuestions, q => Assert.InRange(q.CorrectOptionIndex, 0, q.Options.Count - 1));
         Assert.All(_seed.RecruitmentQuestions, q => Assert.InRange(q.CorrectOptionIndex, 0, q.Options.Count - 1));
         Assert.All(_seed.TrackQuizQuestions, q => Assert.InRange(q.Options.Count, 2, 4));
+    }
+
+    [Fact]
+    public void Students_waiting_for_activation_have_no_password_and_no_activity()
+    {
+        foreach (var invite in _seed.ActivationInvites)
+        {
+            var user = _seed.Users.Single(u => u.Id == invite.StudentId);
+            Assert.Equal(UserStatus.PendingActivation, user.Status);
+            Assert.Null(user.PasswordHash);
+            Assert.True(invite.ExpiresUtc > Now);
+            Assert.DoesNotContain(_seed.XpTransactions, x => x.StudentId == user.Id);
+            Assert.DoesNotContain(_seed.SquadMembers, m => m.StudentId == user.Id);
+        }
     }
 
     [Fact]

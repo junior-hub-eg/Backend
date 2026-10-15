@@ -32,6 +32,7 @@ internal sealed class DemoSeedBuilder
     private readonly List<Fact> _facts = [];
     private readonly Dictionary<Guid, List<DateTime>> _activeTimes = [];
     private readonly Dictionary<string, Student> _studentsByName = [];
+    private readonly List<Student> _activeStudents = [];
     private readonly Dictionary<string, Track> _tracksByCode = [];
     private readonly List<(Lesson Lesson, Badge? Badge)> _lessons = [];
 
@@ -47,6 +48,7 @@ internal sealed class DemoSeedBuilder
     {
         var builder = new DemoSeedBuilder(content, xp, passwordHash, nowUtc);
         builder.AddSchoolAndStudents();
+        builder.AddPendingStudents();
         builder.AddTracks();
         builder.AddLearning();
         builder.AddMentors();
@@ -86,6 +88,7 @@ internal sealed class DemoSeedBuilder
             var student = new Student(id, school.Id, SeededGrade, s.ClassName, SeedIds.For("student-ref", email));
             _seed.Students.Add(student);
             _studentsByName.Add(s.FullName, student);
+            _activeStudents.Add(student);
 
             _seed.Parents.Add(new Parent
             {
@@ -99,6 +102,37 @@ internal sealed class DemoSeedBuilder
         _seed.DemoStudentId = _seed.Users.SingleOrDefault(u => u.Email == User.NormalizeEmail(content.DemoStudentEmail))?.Id
             ?? throw new InvalidOperationException($"The demo student {content.DemoStudentEmail} is not in school.json.");
     }
+
+    /// <summary>
+    /// Students the school registered who have not activated yet, each with an activation code and link,
+    /// so the activation pages can be shown in the demo.
+    /// </summary>
+    private void AddPendingStudents()
+    {
+        var content = _content.School;
+        foreach (var s in content.PendingStudents)
+        {
+            var email = EmailFor(s.FullName);
+            var id = SeedIds.For("student", email);
+
+            _seed.Users.Add(User.CreateForSchool(id, email, s.FullName, _now.AddDays(-7)));
+            _seed.Students.Add(new Student(id, _seed.SchoolId, SeededGrade, s.ClassName, SeedIds.For("student-ref", email)));
+            _seed.Parents.Add(new Parent
+            {
+                Id = SeedIds.For("parent", email),
+                StudentId = id,
+                FullName = s.Parent.FullName,
+                Relation = s.Parent.Relation,
+            });
+            _seed.ActivationInvites.Add(new ActivationInvite(id, s.ActivationCode, ActivationLinkToken(email), _now.AddDays(content.ActivationDaysValid))
+            {
+                Id = SeedIds.For("activation-invite", email),
+            });
+        }
+    }
+
+    /// <summary>The token at the end of the seeded activation link. Stable across resets, so a printed link keeps working.</summary>
+    public static string ActivationLinkToken(string email) => SeedIds.For("activation-link", email).ToString("N");
 
     // M2 ------------------------------------------------------------------------------------------
 
@@ -383,7 +417,7 @@ internal sealed class DemoSeedBuilder
 
     private void AddOtherStudentsHistory()
     {
-        var others = _seed.Students.Where(s => s.Id != _seed.DemoStudentId).ToList();
+        var others = _activeStudents.Where(s => s.Id != _seed.DemoStudentId).ToList();
         foreach (var (student, i) in others.Select((s, i) => (s, i)))
         {
             var code = TrackPattern[i % TrackPattern.Length];

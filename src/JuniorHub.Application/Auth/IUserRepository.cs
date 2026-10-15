@@ -8,4 +8,6 @@ public interface IUserRepository
     Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken);
 
     Task<User?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    void Add(User user);
 }

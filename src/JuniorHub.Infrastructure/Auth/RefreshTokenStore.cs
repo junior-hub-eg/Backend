@@ -39,6 +39,12 @@ internal sealed class RefreshTokenStore(JuniorHubDbContext db, IOptions<JwtOptio
         if (await FindAsync(token, cancellationToken) is { RevokedUtc: null } stored) stored.RevokedUtc = nowUtc;
     }
 
+    public async Task RevokeAllAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var active = await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedUtc == null).ToListAsync(cancellationToken);
+        foreach (var token in active) token.RevokedUtc = nowUtc;
+    }
+
     private Task<StoredRefreshToken?> FindAsync(string token, CancellationToken cancellationToken)
     {
         var hash = Hash(token);

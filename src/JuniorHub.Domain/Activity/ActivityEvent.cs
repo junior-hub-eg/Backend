@@ -9,7 +9,7 @@ public sealed class ActivityEvent : Entity
 {
     private ActivityEvent() { }
 
-    public ActivityEvent(Guid studentId, Guid schoolId, ActivityType type, string text, Guid? relatedId, DateTime createdUtc)
+    public ActivityEvent(Guid studentId, Guid? schoolId, ActivityType type, string text, Guid? relatedId, DateTime createdUtc)
     {
         if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Display text is required.", nameof(text));
 
@@ -24,8 +24,8 @@ public sealed class ActivityEvent : Entity
     public Guid StudentId { get; private set; }
     public Student Student { get; private set; } = null!;
 
-    /// <summary>Copy of the student's school, for fast school queries.</summary>
-    public Guid SchoolId { get; private set; }
+    /// <summary>Copy of the student's school, for fast school queries. Empty for independent students.</summary>
+    public Guid? SchoolId { get; private set; }
     public ActivityType Type { get; private set; }
 
     /// <summary>Display line, for example "Passed the lesson Functions".</summary>

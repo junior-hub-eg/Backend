@@ -9,9 +9,12 @@ internal static class ApiTestExtensions
     public static Task<HttpResponseMessage> LoginAsync(this HttpClient client, string email, string password, bool rememberMe = false) =>
         client.PostAsJsonAsync("/api/v1/auth/login", new { email, password, rememberMe });
 
-    public static async Task<string> LoginForTokenAsync(this HttpClient client, string email = ApiFactory.DemoEmail)
+    public static Task<HttpResponseMessage> PostJsonAsync(this HttpClient client, string path, object body) =>
+        client.PostAsJsonAsync(path, body);
+
+    public static async Task<string> LoginForTokenAsync(this HttpClient client, string email = ApiFactory.DemoEmail, string password = ApiFactory.Password)
     {
-        var response = await client.LoginAsync(email, ApiFactory.Password);
+        var response = await client.LoginAsync(email, password);
         response.EnsureSuccessStatusCode();
         return (await response.JsonAsync()).GetProperty("accessToken").GetString()!;
     }

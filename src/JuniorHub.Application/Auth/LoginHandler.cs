@@ -2,6 +2,7 @@ using FluentValidation;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
 using JuniorHub.Application.Students;
+using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.People;
 
 namespace JuniorHub.Application.Auth;
@@ -23,7 +24,7 @@ public sealed class LoginHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         var user = await users.FindByEmailAsync(request.Email!, cancellationToken);
-        if (user is null || !user.IsActive) return AuthErrors.InvalidCredentials;
+        if (user?.PasswordHash is null) return AuthErrors.InvalidCredentials; // unknown, or school account not activated yet
         if (user.IsLockedOut(now)) return Locked(user, now);
 
         if (!passwordHasher.Verify(user.PasswordHash, request.Password!))
@@ -32,6 +33,9 @@ public sealed class LoginHandler(
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return user.IsLockedOut(now) ? Locked(user, now) : AuthErrors.InvalidCredentials;
         }
+
+        // Only after the right password, so the answer does not reveal unconfirmed accounts.
+        if (user.Status == UserStatus.PendingEmailConfirmation) return AuthErrors.EmailNotConfirmed;
 
         var student = await students.GetWithUserAndSchoolAsync(user.Id, cancellationToken);
         if (student is null) return AuthErrors.NotAStudent;

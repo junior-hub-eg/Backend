@@ -63,6 +63,11 @@ builder.Services.AddControllers()
             .ToProblem(context.HttpContext));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ExceptionHandler>();
+builder.Services.AddAuthRateLimits(builder.Configuration);
+
+// The fixed demo email code must never reach Production.
+if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration[$"{OneTimeCodeOptions.SectionName}:DemoCode"]))
+    throw new InvalidOperationException($"{OneTimeCodeOptions.SectionName}:DemoCode is set in Production. Remove it.");
 
 var app = builder.Build();
 
@@ -90,6 +95,7 @@ if (args.Contains("seed") || args.Contains("reset"))
 
 app.UseExceptionHandler();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

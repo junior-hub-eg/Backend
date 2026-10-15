@@ -9,6 +9,9 @@ internal static class ResultExtensions
     public static IActionResult ToActionResult<T>(this Result<T> result, ControllerBase controller) =>
         result.IsSuccess ? controller.Ok(result.Value) : result.Error!.ToProblem(controller.HttpContext);
 
+    public static IActionResult ToAcceptedResult<T>(this Result<T> result, ControllerBase controller) =>
+        result.IsSuccess ? controller.Accepted(result.Value) : result.Error!.ToProblem(controller.HttpContext);
+
     public static IActionResult ToProblem(this Error error, HttpContext context)
     {
         var status = error.Type switch
@@ -19,6 +22,7 @@ internal static class ResultExtensions
             ErrorType.NotFound => StatusCodes.Status404NotFound,
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.Locked => StatusCodes.Status423Locked,
+            ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError,
         };
 

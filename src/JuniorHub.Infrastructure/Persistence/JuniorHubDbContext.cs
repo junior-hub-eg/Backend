@@ -28,6 +28,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<User> Users => Set<User>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Parent> Parents => Set<Parent>();
+    public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
 
     // M2 Tracks and discovery
     public DbSet<Track> Tracks => Set<Track>();
@@ -73,6 +74,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
 
     // Technical tables, not in JH-DCS
     internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();
+    internal DbSet<StoredOneTimeCode> OneTimeCodes => Set<StoredOneTimeCode>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

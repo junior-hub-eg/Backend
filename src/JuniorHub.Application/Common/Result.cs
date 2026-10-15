@@ -9,6 +9,7 @@ public enum ErrorType
     NotFound,
     Conflict,
     Locked,
+    TooManyRequests,
 }
 
 /// <summary>

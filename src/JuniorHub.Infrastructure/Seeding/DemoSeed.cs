@@ -35,6 +35,7 @@ internal sealed class DemoSeed
     public List<User> Users { get; } = [];
     public List<Student> Students { get; } = [];
     public List<Parent> Parents { get; } = [];
+    public List<ActivationInvite> ActivationInvites { get; } = [];
     public List<Squad> Squads { get; } = [];
     public List<SquadMember> SquadMembers { get; } = [];
     public List<Sprint> Sprints { get; } = [];
@@ -56,7 +57,7 @@ internal sealed class DemoSeed
         new IEnumerable<object>[]
         {
             Schools, Tracks, TrackVideos, TrackQuizQuestions, Modules, Lessons, LessonQuestions, SchoolLessons, Badges,
-            LessonLinks, Mentors, JobPostings, RecruitmentQuestions, Users, Students, Parents, Squads, SquadMembers,
+            LessonLinks, Mentors, JobPostings, RecruitmentQuestions, Users, Students, Parents, ActivationInvites, Squads, SquadMembers,
             Sprints, SquadTasks, DiscoveryInterviews, DiscoveryInterviews.SelectMany(i => i.Answers),
             DiscoveryInterviews.SelectMany(i => i.Recommendations), StudentTracks, TrackVideoViews, TrackQuizAttempts,
             LessonProgress, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,

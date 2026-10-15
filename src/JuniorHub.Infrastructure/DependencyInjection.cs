@@ -1,9 +1,11 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Auth;
+using JuniorHub.Application.Auth.Activation;
 using JuniorHub.Application.Common;
 using JuniorHub.Application.Hub;
 using JuniorHub.Application.Students;
 using JuniorHub.Infrastructure.Auth;
+using JuniorHub.Infrastructure.Email;
 using JuniorHub.Infrastructure.Persistence;
 using JuniorHub.Infrastructure.Persistence.Repositories;
 using JuniorHub.Infrastructure.Security;
@@ -41,9 +43,13 @@ public static class DependencyInjection
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.AddOptions<OneTimeCodeOptions>().Bind(configuration.GetSection(OneTimeCodeOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddScoped<IOneTimeCodeStore, OneTimeCodeStore>();
+        services.AddSingleton<IEmailSender, DemoEmailSender>();
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
+        services.AddScoped<IActivationInviteRepository, ActivationInviteRepository>();
         services.AddScoped<IHubReader, HubReader>();
 
         return services;

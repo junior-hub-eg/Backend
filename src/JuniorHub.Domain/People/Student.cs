@@ -5,7 +5,10 @@ using JuniorHub.Domain.Tracks;
 
 namespace JuniorHub.Domain.People;
 
-/// <summary>The learner profile of a user. Shares its Id with <see cref="User"/>.</summary>
+/// <summary>
+/// The learner profile of a user. Shares its Id with <see cref="User"/>. A school student has a school, grade and
+/// class from the school (BR-02); an independent student who registered alone has none of them.
+/// </summary>
 public sealed class Student : Entity
 {
     private Student() { }
@@ -22,11 +25,16 @@ public sealed class Student : Entity
         StudentRef = studentRef;
     }
 
+    /// <summary>A student who registered alone, without a school (product decision of 15 Oct 2026).</summary>
+    public static Student CreateIndependent(Guid userId, Guid studentRef) => new() { Id = userId, StudentRef = studentRef };
+
     public User User { get; private set; } = null!;
-    public Guid SchoolId { get; private set; }
-    public School School { get; private set; } = null!;
-    public int Grade { get; private set; }
-    public string ClassName { get; private set; } = "";
+    public Guid? SchoolId { get; private set; }
+    public School? School { get; private set; }
+    public int? Grade { get; private set; }
+    public string? ClassName { get; private set; }
+
+    public bool IsIndependent => SchoolId is null;
     public string? PhotoUrl { get; set; }
 
     /// <summary>The only identifier sent to the AI service (BR-15).</summary>

@@ -1,5 +1,8 @@
 using FluentValidation;
 using JuniorHub.Application.Auth;
+using JuniorHub.Application.Auth.Activation;
+using JuniorHub.Application.Auth.PasswordReset;
+using JuniorHub.Application.Auth.Registration;
 using JuniorHub.Application.Hub;
 using JuniorHub.Application.Students;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +19,14 @@ public static class DependencyInjection
         services.AddScoped<LoginHandler>();
         services.AddScoped<RefreshHandler>();
         services.AddScoped<LogoutHandler>();
+        services.AddScoped<CheckActivationHandler>();
+        services.AddScoped<CompleteActivationHandler>();
+        services.AddScoped<RegisterHandler>();
+        services.AddScoped<ConfirmEmailHandler>();
+        services.AddScoped<ResendCodeHandler>();
+        services.AddScoped<ForgotPasswordHandler>();
+        services.AddScoped<VerifyResetCodeHandler>();
+        services.AddScoped<ResetPasswordHandler>();
         services.AddScoped<GetMeHandler>();
         services.AddScoped<GetHubHandler>();
 

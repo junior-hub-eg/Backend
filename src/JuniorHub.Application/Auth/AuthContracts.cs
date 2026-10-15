@@ -5,7 +5,8 @@ public sealed record LoginRequest(string? Email, string? Password, bool Remember
 /// <summary>JH-SRS §5.3 "Log in".</summary>
 public sealed record AuthResponse(string AccessToken, int ExpiresIn, StudentSummary Student);
 
-public sealed record StudentSummary(Guid Id, string FirstName, int Grade, string ClassName);
+/// <summary>Grade and class are empty for an independent student.</summary>
+public sealed record StudentSummary(Guid Id, string FirstName, int? Grade, string? ClassName);
 
 /// <summary>
 /// What the Api needs after a login or refresh: the response body, plus the refresh token to put in
@@ -22,6 +23,9 @@ public static class AuthErrors
     // US-02
     public static readonly Common.Error SessionExpired =
         new("SESSION_EXPIRED", "Your session has ended. Please sign in again.", Common.ErrorType.Unauthorized);
+
+    public static readonly Common.Error EmailNotConfirmed =
+        new("EMAIL_NOT_CONFIRMED", "Please confirm your email first with the code we sent you.", Common.ErrorType.Forbidden);
 
     public static readonly Common.Error NotAStudent =
         new("NOT_A_STUDENT", "This account is not linked to a student.", Common.ErrorType.Forbidden);

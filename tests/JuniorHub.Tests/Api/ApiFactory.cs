@@ -16,10 +16,14 @@ namespace JuniorHub.Tests.Api;
 /// The real API in memory, with an in-memory database loaded with the full demo seed.
 /// Each factory has its own database, so tests in different classes do not share state.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string Password = "Demo-password-1!";
     public const string DemoEmail = "mohammed.yasser@juniorhub.demo";
+    public const string DemoCode = "123456";
+
+    /// <summary>High by default so tests are not slowed by the limit; <see cref="LowRateLimitApiFactory"/> tests it.</summary>
+    protected virtual int AuthPerMinute => 10_000;
 
     private readonly string _databaseName = $"jh-tests-{Guid.NewGuid()}";
 
@@ -29,6 +33,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:JuniorHub", "Server=unused;Database=unused");
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-that-is-long-enough-1234567890");
+        builder.UseSetting("OneTimeCodes:DemoCode", DemoCode);
+        builder.UseSetting("RateLimiting:AuthPerMinute", AuthPerMinute.ToString());
 
         builder.ConfigureServices(services =>
         {
@@ -54,4 +60,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateApiClient() =>
         CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+}
+
+public sealed class LowRateLimitApiFactory : ApiFactory
+{
+    protected override int AuthPerMinute => 3;
 }

@@ -26,9 +26,10 @@ public sealed class PersistenceModelTests : IDisposable
         var mapped = Model.GetEntityTypes().Select(e => e.ClrType).ToHashSet();
         var technical = mapped.Where(t => t.Assembly == typeof(JuniorHubDbContext).Assembly).Select(t => t.Name);
 
-        Assert.Equal(34, domainEntities.Count);
+        // The 34 JH-DCS entities, plus ActivationInvite for the school activation pages.
+        Assert.Equal(35, domainEntities.Count);
         Assert.Subset(mapped, domainEntities);
-        Assert.Equal(["StoredRefreshToken"], technical);
+        Assert.Equal(["StoredOneTimeCode", "StoredRefreshToken"], technical.Order());
     }
 
     [Fact]
@@ -64,6 +65,9 @@ public sealed class PersistenceModelTests : IDisposable
         { "LessonProgress", ["StudentId", "LessonId"], null },
         { "StudentBadges", ["StudentId", "BadgeId"], null },
         { "SimulationCertificates", ["CertificateCode"], null },
+        { "ActivationInvites", ["Code"], null },
+        { "ActivationInvites", ["LinkToken"], null },
+        { "RefreshTokens", ["TokenHash"], null },
     };
 
     [Theory]

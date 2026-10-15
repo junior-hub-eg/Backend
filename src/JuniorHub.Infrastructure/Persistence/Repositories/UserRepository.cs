@@ -14,4 +14,6 @@ internal sealed class UserRepository(JuniorHubDbContext db) : IUserRepository
 
     public Task<User?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
         db.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
+
+    public void Add(User user) => db.Users.Add(user);
 }

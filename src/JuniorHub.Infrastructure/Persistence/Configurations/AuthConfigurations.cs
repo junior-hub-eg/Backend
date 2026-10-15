@@ -18,3 +18,16 @@ internal sealed class StoredRefreshTokenConfiguration : IEntityTypeConfiguration
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
     }
 }
+
+internal sealed class StoredOneTimeCodeConfiguration : IEntityTypeConfiguration<StoredOneTimeCode>
+{
+    public void Configure(EntityTypeBuilder<StoredOneTimeCode> builder)
+    {
+        builder.ToTable("OneTimeCodes");
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.SecretHash).HasMaxLength(64);
+        builder.HasIndex(x => new { x.UserId, x.Kind });
+        builder.HasIndex(x => x.SecretHash);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+    }
+}

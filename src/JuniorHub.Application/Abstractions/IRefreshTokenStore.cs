@@ -15,6 +15,9 @@ public interface IRefreshTokenStore
     Task<Guid?> UseAsync(string token, DateTime nowUtc, CancellationToken cancellationToken);
 
     Task RevokeAsync(string token, DateTime nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>Signs the user out everywhere, for example after a password reset.</summary>
+    Task RevokeAllAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken);
 }
 
 public sealed record RefreshToken(string Token, DateTime ExpiresUtc);

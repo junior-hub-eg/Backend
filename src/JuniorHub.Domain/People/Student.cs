@@ -1,0 +1,64 @@
+using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Learning;
+using JuniorHub.Domain.Tracks;
+
+namespace JuniorHub.Domain.People;
+
+/// <summary>The learner profile of a user. Shares its Id with <see cref="User"/>.</summary>
+public sealed class Student : Entity
+{
+    private Student() { }
+
+    public Student(Guid userId, Guid schoolId, int grade, string className, Guid studentRef)
+    {
+        if (grade is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(grade), "Grade must be 1 to 12.");
+        if (string.IsNullOrWhiteSpace(className)) throw new ArgumentException("Class name is required.", nameof(className));
+
+        Id = userId;
+        SchoolId = schoolId;
+        Grade = grade;
+        ClassName = className.Trim();
+        StudentRef = studentRef;
+    }
+
+    public User User { get; private set; } = null!;
+    public Guid SchoolId { get; private set; }
+    public School School { get; private set; } = null!;
+    public int Grade { get; private set; }
+    public string ClassName { get; private set; } = "";
+    public string? PhotoUrl { get; set; }
+
+    /// <summary>The only identifier sent to the AI service (BR-15).</summary>
+    public Guid StudentRef { get; private set; }
+
+    /// <summary>Copy of the active <see cref="StudentTrack"/>, for fast reads.</summary>
+    public Guid? ActiveTrackId { get; private set; }
+    public Track? ActiveTrack { get; private set; }
+
+    /// <summary>Always the sum of the student's XP transactions (DR-12).</summary>
+    public int TotalXp { get; private set; }
+    public int StreakDays { get; private set; }
+    public DateOnly? LastActiveDate { get; private set; }
+
+    public void SetActiveTrack(Guid trackId) => ActiveTrackId = trackId;
+
+    /// <summary>
+    /// Creates the XP transaction and adds its points in one step, so TotalXp stays equal to the
+    /// sum of transactions (DR-12). "Once per source" is enforced by the unique index (DR-04).
+    /// </summary>
+    public XpTransaction AwardXp(XpReason reason, Guid sourceId, int points, DateTime nowUtc)
+    {
+        if (points <= 0) throw new ArgumentOutOfRangeException(nameof(points), "XP points must be positive.");
+        TotalXp += points;
+        return new XpTransaction(Id, reason, sourceId, points, nowUtc);
+    }
+
+    /// <summary>FR-HUB-02: +1 if the last active day was yesterday, otherwise restart at 1.</summary>
+    public void RecordLearningDay(DateOnly today)
+    {
+        if (LastActiveDate == today) return;
+        StreakDays = LastActiveDate == today.AddDays(-1) ? StreakDays + 1 : 1;
+        LastActiveDate = today;
+    }
+}

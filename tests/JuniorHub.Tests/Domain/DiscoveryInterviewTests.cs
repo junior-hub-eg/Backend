@@ -1,0 +1,121 @@
+using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Discovery;
+using JuniorHub.Domain.Enums;
+
+namespace JuniorHub.Tests.Domain;
+
+public sealed class DiscoveryInterviewTests
+{
+    private static readonly DateTime Now = new(2026, 10, 17, 9, 0, 0, DateTimeKind.Utc);
+
+    private static DiscoveryInterview InterviewWithAnswers(int count, AnswerMode mode = AnswerMode.Voice)
+    {
+        var interview = new DiscoveryInterview(Guid.NewGuid(), Now);
+        for (var i = 1; i <= count; i++)
+        {
+            interview.AskQuestion($"Question {i}?", QuestionSource.Ai, Now);
+            interview.Answer(i, $"Answer {i}", mode, Now);
+        }
+        return interview;
+    }
+
+    private static TrackRecommendation[] TopThree() =>
+    [
+        new(Guid.NewGuid(), 86, "You enjoy seeing your work on screen."),
+        new(Guid.NewGuid(), 74, "You like making things look good."),
+        new(Guid.NewGuid(), 61, "You like finding patterns."),
+    ];
+
+    [Fact]
+    public void Questions_are_numbered_in_order_without_gaps()
+    {
+        var interview = InterviewWithAnswers(3);
+        Assert.Equal([1, 2, 3], interview.Answers.Select(a => a.OrderIndex));
+    }
+
+    [Fact]
+    public void A_new_question_needs_the_previous_one_answered()
+    {
+        var interview = new DiscoveryInterview(Guid.NewGuid(), Now);
+        interview.AskQuestion("Q1?", QuestionSource.Ai, Now);
+
+        var ex = Assert.Throws<DomainException>(() => interview.AskQuestion("Q2?", QuestionSource.Ai, Now));
+        Assert.Equal("QUESTION_PENDING", ex.Code);
+    }
+
+    [Fact]
+    public void No_more_than_ten_questions()
+    {
+        var interview = InterviewWithAnswers(10);
+
+        Assert.True(interview.AllQuestionsAnswered);
+        Assert.Throws<DomainException>(() => interview.AskQuestion("Q11?", QuestionSource.Ai, Now));
+    }
+
+    [Fact]
+    public void Mode_becomes_mixed_when_voice_and_text_are_used()
+    {
+        var interview = InterviewWithAnswers(2, AnswerMode.Text);
+        Assert.Equal(InterviewMode.Text, interview.Mode);
+
+        interview.AskQuestion("Q3?", QuestionSource.Ai, Now);
+        interview.Answer(3, "spoken", AnswerMode.Voice, Now);
+
+        Assert.Equal(InterviewMode.Mixed, interview.Mode);
+    }
+
+    [Fact]
+    public void Finishing_early_needs_five_answers()
+    {
+        Assert.False(InterviewWithAnswers(4).CanFinishEarly);
+        Assert.True(InterviewWithAnswers(5).CanFinishEarly);
+    }
+
+    [Fact]
+    public void Completing_stores_the_top_three_ranked()
+    {
+        var interview = InterviewWithAnswers(5);
+
+        interview.Complete(TopThree(), "Summary.", ResultSource.Ai, "discovery_result@v1", "model", Now);
+
+        Assert.Equal(InterviewStatus.Completed, interview.Status);
+        Assert.Equal([1, 2, 3], interview.Recommendations.Select(r => r.Rank));
+        Assert.Equal([86, 74, 61], interview.Recommendations.Select(r => r.MatchPercent));
+    }
+
+    [Fact]
+    public void A_result_out_of_descending_order_is_rejected()
+    {
+        var top = TopThree();
+        top[0] = top[0] with { MatchPercent = 50 };
+
+        var ex = Assert.Throws<DomainException>(() => DiscoveryInterview.ValidateRecommendations(top));
+        Assert.Equal("INVALID_RESULT", ex.Code);
+    }
+
+    [Fact]
+    public void A_result_with_a_repeated_track_is_rejected()
+    {
+        var top = TopThree();
+        top[1] = top[1] with { TrackId = top[0].TrackId };
+
+        Assert.Throws<DomainException>(() => DiscoveryInterview.ValidateRecommendations(top));
+    }
+
+    [Fact]
+    public void A_completed_interview_cannot_be_answered()
+    {
+        var interview = InterviewWithAnswers(5);
+        interview.Complete(TopThree(), null, ResultSource.Fallback, null, null, Now);
+
+        Assert.Throws<DomainException>(() => interview.AskQuestion("Q6?", QuestionSource.Ai, Now));
+    }
+
+    [Fact]
+    public void Time_is_up_after_the_maximum_duration()
+    {
+        var interview = new DiscoveryInterview(Guid.NewGuid(), Now);
+        Assert.False(interview.IsTimeUp(Now.AddMinutes(14), TimeSpan.FromMinutes(15)));
+        Assert.True(interview.IsTimeUp(Now.AddMinutes(15), TimeSpan.FromMinutes(15)));
+    }
+}

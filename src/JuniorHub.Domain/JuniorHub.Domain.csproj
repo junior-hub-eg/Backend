@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Domain layer has no project or package references. Keep it that way:
+       tests/JuniorHub.Tests/Architecture enforces it. -->
+</Project>

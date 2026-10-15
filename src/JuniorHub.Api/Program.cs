@@ -1,5 +1,14 @@
+using System.Text.Json.Serialization;
+using JuniorHub.Api.Http;
 using JuniorHub.Application;
+using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
 using JuniorHub.Infrastructure;
+using JuniorHub.Infrastructure.Auth;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,14 +16,91 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
+
+// Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    {
+        bearer.MapInboundClaims = false;
+        bearer.TokenValidationParameters = jwt.Value.ValidationParameters();
+        bearer.Events = new JwtBearerEvents
+        {
+            // Errors are ProblemDetails with a code, also for a missing or expired token.
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                var error = new Error("UNAUTHENTICATED", "Please sign in to continue.", ErrorType.Unauthorized);
+                await error.ToProblem(context.HttpContext).ExecuteResultAsync(new ActionContext { HttpContext = context.HttpContext });
+            },
+            OnForbidden = async context =>
+            {
+                var error = new Error("FORBIDDEN", "You do not have access to this.", ErrorType.Forbidden);
+                await error.ToProblem(context.HttpContext).ExecuteResultAsync(new ActionContext { HttpContext = context.HttpContext });
+            },
+        };
+    });
+
+// FR-AUTH-06: every endpoint needs a signed-in student unless it says [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole(JwtClaims.StudentRole).Build());
+
+// NFR-06: only the frontend origin, with credentials for the refresh cookie.
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [])
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = context =>
+        Error.Validation(context.ModelState
+                .Where(e => e.Value?.Errors.Count > 0)
+                .ToDictionary(e => e.Key, e => e.Value!.Errors.Select(x => "This value is not valid.").Distinct().ToArray()))
+            .ToProblem(context.HttpContext));
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ExceptionHandler>();
+builder.Services.AddAuthRateLimits(builder.Configuration);
+
+// The fixed demo email code must never reach Production.
+if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration[$"{OneTimeCodeOptions.SectionName}:DemoCode"]))
+    throw new InvalidOperationException($"{OneTimeCodeOptions.SectionName}:DemoCode is set in Production. Remove it.");
 
 var app = builder.Build();
 
+// dotnet run --project src/JuniorHub.Api -- seed
+//   Brings the schema up to date and loads the demo data into an empty database (FR-DEMO-01).
+// dotnet run --project src/JuniorHub.Api -- reset
+//   Deletes everything and loads the demo data again, before a rehearsal (FR-DEMO-02).
+if (args.Contains("seed") || args.Contains("reset"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var demoData = scope.ServiceProvider.GetRequiredService<IDemoDataService>();
+    if (args.Contains("reset"))
+    {
+        var started = TimeProvider.System.GetTimestamp();
+        await demoData.ResetAsync();
+        app.Logger.LogInformation("Demo data reset in {Seconds:0.0} s.", TimeProvider.System.GetElapsedTime(started).TotalSeconds);
+    }
+    else
+    {
+        var loaded = await demoData.SeedAsync();
+        app.Logger.LogInformation(loaded ? "Demo data loaded." : "The database already has data; nothing was loaded.");
+    }
+    return;
+}
+
 app.UseExceptionHandler();
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 app.Run();
 

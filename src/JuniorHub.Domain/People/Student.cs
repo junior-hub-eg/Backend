@@ -5,7 +5,10 @@ using JuniorHub.Domain.Tracks;
 
 namespace JuniorHub.Domain.People;
 
-/// <summary>The learner profile of a user. Shares its Id with <see cref="User"/>.</summary>
+/// <summary>
+/// The learner profile of a user. Shares its Id with <see cref="User"/>. A school student has a school, grade and
+/// class from the school (BR-02); an independent student who registered alone has none of them.
+/// </summary>
 public sealed class Student : Entity
 {
     private Student() { }
@@ -22,11 +25,16 @@ public sealed class Student : Entity
         StudentRef = studentRef;
     }
 
+    /// <summary>A student who registered alone, without a school (product decision of 15 Oct 2026).</summary>
+    public static Student CreateIndependent(Guid userId, Guid studentRef) => new() { Id = userId, StudentRef = studentRef };
+
     public User User { get; private set; } = null!;
-    public Guid SchoolId { get; private set; }
-    public School School { get; private set; } = null!;
-    public int Grade { get; private set; }
-    public string ClassName { get; private set; } = "";
+    public Guid? SchoolId { get; private set; }
+    public School? School { get; private set; }
+    public int? Grade { get; private set; }
+    public string? ClassName { get; private set; }
+
+    public bool IsIndependent => SchoolId is null;
     public string? PhotoUrl { get; set; }
 
     /// <summary>The only identifier sent to the AI service (BR-15).</summary>
@@ -53,6 +61,13 @@ public sealed class Student : Entity
         TotalXp += points;
         return new XpTransaction(Id, reason, sourceId, points, nowUtc);
     }
+
+    /// <summary>
+    /// The streak to show today: the stored streak while it is still alive (last active today or yesterday),
+    /// otherwise 0, because a missed day has broken it.
+    /// </summary>
+    public int CurrentStreak(DateOnly today) =>
+        LastActiveDate is { } last && last >= today.AddDays(-1) ? StreakDays : 0;
 
     /// <summary>FR-HUB-02: +1 if the last active day was yesterday, otherwise restart at 1.</summary>
     public void RecordLearningDay(DateOnly today)

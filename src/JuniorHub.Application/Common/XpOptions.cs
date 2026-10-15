@@ -1,0 +1,13 @@
+namespace JuniorHub.Application.Common;
+
+/// <summary>XP awarded per action (BR-14). Configurable in the "Xp" section; final values are OQ-03.</summary>
+public sealed class XpOptions
+{
+    public const string SectionName = "Xp";
+
+    public int VideoWatched { get; init; } = 5;
+    public int TrackQuizPassed { get; init; } = 10;
+    public int LessonPassed { get; init; } = 40;
+    public int TaskDone { get; init; } = 20;
+    public int SimulationCompleted { get; init; } = 30;
+}

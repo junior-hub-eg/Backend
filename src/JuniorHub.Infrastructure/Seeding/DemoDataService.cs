@@ -1,0 +1,80 @@
+using System.Reflection;
+using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
+using JuniorHub.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.Extensions.Options;
+
+namespace JuniorHub.Infrastructure.Seeding;
+
+internal sealed class DemoDataService(
+    JuniorHubDbContext db,
+    IPasswordHasher passwordHasher,
+    TimeProvider clock,
+    IOptions<XpOptions> xpOptions,
+    IOptions<SeedOptions> seedOptions) : IDemoDataService
+{
+    private static readonly MethodInfo DeleteAllMethod =
+        typeof(DemoDataService).GetMethod(nameof(DeleteAllAsync), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    public async Task<bool> SeedAsync(CancellationToken cancellationToken = default)
+    {
+        await db.Database.MigrateAsync(cancellationToken);
+        if (await db.Schools.AnyAsync(cancellationToken)) return false;
+
+        await LoadAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task ResetAsync(CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Rows that point to others go first, so no foreign key is broken along the way.
+        foreach (var entityType in DeletionOrder(db.Model))
+            await (Task)DeleteAllMethod.MakeGenericMethod(entityType.ClrType).Invoke(this, [cancellationToken])!;
+
+        db.ChangeTracker.Clear();
+        await LoadAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        var password = seedOptions.Value.StudentPassword;
+        if (string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException(
+                $"{SeedOptions.SectionName}:{nameof(SeedOptions.StudentPassword)} is not set. Set Seed__StudentPassword or use dotnet user-secrets.");
+
+        // One hash for every student: they share the demo password, and hashing 24 times would slow the reset.
+        var seed = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHasher.Hash(password), clock.GetUtcNow().UtcDateTime);
+
+        db.AddRange(seed.All());
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+    }
+
+    private Task<int> DeleteAllAsync<TEntity>(CancellationToken cancellationToken) where TEntity : class =>
+        db.Set<TEntity>().ExecuteDeleteAsync(cancellationToken);
+
+    /// <summary>Entity types ordered so that every dependent comes before the principals it references.</summary>
+    internal static IReadOnlyList<IEntityType> DeletionOrder(IModel model)
+    {
+        var remaining = model.GetEntityTypes().ToList();
+        var ordered = new List<IEntityType>();
+
+        while (remaining.Count > 0)
+        {
+            // An entity can be deleted once no remaining entity still references it.
+            var next = remaining.FirstOrDefault(candidate => !remaining.Any(other =>
+                other != candidate && other.GetForeignKeys().Any(fk => fk.PrincipalEntityType == candidate)))
+                ?? throw new InvalidOperationException("The model has a foreign key cycle; reset cannot order the deletes.");
+
+            ordered.Add(next);
+            remaining.Remove(next);
+        }
+
+        return ordered;
+    }
+}

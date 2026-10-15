@@ -28,5 +28,67 @@ The Domain is organised by the JH-DCS modules: `People` (M1), `Tracks` and `Disc
 ```bash
 dotnet build
 dotnet test
+dotnet user-secrets set "ConnectionStrings:JuniorHub" "<SQL Server connection string>" --project src/JuniorHub.Api
 dotnet run --project src/JuniorHub.Api
 ```
+
+## API
+
+All under `/api/v1`. Errors are ProblemDetails with a `code`. Every endpoint needs a student access
+token (`Authorization: Bearer ...`) unless it is under `/auth`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout` | Sign in (8-hour token; "Remember me" sets a 7-day refresh cookie), refresh, sign out |
+| `POST /auth/activation/check`, `/auth/activation/complete` | School activation: code or link, then choose a password |
+| `POST /auth/register`, `/auth/register/confirm`, `/auth/codes/resend` | Self sign-up with an email code |
+| `POST /auth/password/forgot`, `/auth/password/verify-code`, `/auth/password/reset` | Forgot password with an email code |
+| `GET /me`, `GET /hub` | Profile; services hub |
+
+Email codes are in demo mode: nothing is sent, the message is written to the log, and in the
+Development and Demo environments every code is `123456` (`OneTimeCodes:DemoCode`; the API refuses to
+start in Production if it is set). The `/auth` endpoints allow 30 requests per minute per IP
+(`RateLimiting:AuthPerMinute`).
+
+Seeded students waiting for activation (codes valid 30 days after a reset): Salma Fathy `K7M4QZ`,
+Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
+
+Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
+
+## Database
+
+SQL Server through EF Core. The schema follows JH-DCS; the data rules DR-01 to DR-10 are unique
+and filtered unique indexes. Nothing cascades on delete.
+
+```bash
+# After changing an entity or a configuration:
+dotnet ef migrations add <Name> --project src/JuniorHub.Infrastructure --startup-project src/JuniorHub.Api --output-dir Persistence/Migrations
+
+# Apply to a database:
+dotnet ef database update --project src/JuniorHub.Infrastructure --startup-project src/JuniorHub.Api --connection "<connection string>"
+```
+
+`dotnet test` fails if the model changed without a migration.
+
+## Demo data
+
+```bash
+dotnet user-secrets set "Seed:StudentPassword" "<demo password>" --project src/JuniorHub.Api
+dotnet run --project src/JuniorHub.Api -- seed
+```
+
+`seed` brings the schema up to date and loads the demo data into an empty database; running it
+again changes nothing. `dotnet run --project src/JuniorHub.Api -- reset` deletes everything and loads
+it again; run it before every rehearsal.
+
+The database is shared with the first prototype API: every table of this API is in the `jh` schema,
+and nothing here reads, changes or deletes the prototype's `dbo` tables.
+
+The content is JSON in `src/JuniorHub.Infrastructure/Seeding/Content/` (school and students, tracks
+with videos and quizzes, lessons and school links, mentors, squads, practice jobs), so Product can edit
+it without touching code. `dotnet test` checks it against JH-DCS §9 and the database model.
+
+- Every seeded student logs in as `firstname.lastname@juniorhub.demo` with the seed password.
+  The demo student is `mohammed.yasser@juniorhub.demo` and starts with no track and no mentor.
+- Video, poster and photo URLs (`/media/...`) are placeholders until the videos are recorded and
+  storage is decided (OQ-01).

@@ -1,0 +1,86 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using JuniorHub.Domain.Enums;
+
+namespace JuniorHub.Infrastructure.Seeding;
+
+/// <summary>The editable seed content in Seeding/Content/*.json, owned by Product Management (JH-DCS §9).</summary>
+internal sealed record SeedContent(
+    SchoolFile School,
+    TracksFile Tracks,
+    LearningFile Learning,
+    MentorsFile Mentors,
+    SquadsFile Squads,
+    JobsFile Jobs)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static SeedContent Load() => new(
+        Read<SchoolFile>("school.json"),
+        Read<TracksFile>("tracks.json"),
+        Read<LearningFile>("learning.json"),
+        Read<MentorsFile>("mentors.json"),
+        Read<SquadsFile>("squads.json"),
+        Read<JobsFile>("jobs.json"));
+
+    private static T Read<T>(string fileName)
+    {
+        using var stream = typeof(SeedContent).Assembly.GetManifestResourceStream($"seed/{fileName}")
+            ?? throw new InvalidOperationException($"Seed file {fileName} is not embedded.");
+        return JsonSerializer.Deserialize<T>(stream, JsonOptions)
+            ?? throw new InvalidOperationException($"Seed file {fileName} is empty.");
+    }
+}
+
+internal sealed record SchoolFile(
+    SchoolContent School, string DemoStudentEmail, List<StudentContent> Students,
+    List<PendingStudentContent> PendingStudents, int ActivationDaysValid);
+internal sealed record SchoolContent(string Key, string Name, string? City, Country Country);
+internal sealed record StudentContent(string FullName, string ClassName, ParentContent Parent);
+internal sealed record ParentContent(string FullName, ParentRelation Relation);
+
+/// <summary>A student the school has registered who has not activated the account yet.</summary>
+internal sealed record PendingStudentContent(string FullName, string ClassName, string ActivationCode, ParentContent Parent);
+
+internal sealed record TracksFile(List<TrackContent> Tracks);
+internal sealed record TrackContent(
+    string Code, string Name, string IconKey, bool HasLessons, string ShortDescription, string DiscoveryProfile,
+    List<TrackVideoContent> Videos, List<QuizQuestionContent> Quiz);
+internal sealed record TrackVideoContent(string Title, string FileUrl, string? PosterUrl, int DurationSeconds);
+internal sealed record QuizQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string Explanation);
+
+internal sealed record LearningFile(List<ModuleContent> Modules);
+internal sealed record ModuleContent(string Key, string TrackCode, string Title, List<LessonContent> Lessons);
+internal sealed record LessonContent(
+    string Key, string Title, string Concept, string VideoUrl, int DurationSeconds,
+    string TryItStarterCode, string TryItExpectedOutput, List<LessonQuestionContent> Questions, LessonLinkContent? Link);
+internal sealed record LessonQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string HelpIfWrong, bool IsSchoolLinked);
+internal sealed record LessonLinkContent(
+    SchoolSubject Subject, int Grade, string Unit, string Title, string CardHeadline, string SchoolExample, string BridgeText,
+    JsonElement? GraphSpec, BadgeContent Badge);
+internal sealed record BadgeContent(string Code, string Name, string IconKey);
+
+internal sealed record MentorsFile(List<MentorContent> Mentors);
+internal sealed record MentorContent(
+    string Key, string FullName, string Title, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
+    string Languages, string Availability, string Skills, string Bio);
+
+internal sealed record SquadsFile(
+    string SprintName, int SprintStartDaysAgo, int SprintLengthDays, string DemoSquadKey,
+    List<SquadContent> Squads, List<GenericTaskContent> GenericTasks);
+internal sealed record SquadContent(
+    string Key, string Name, string ProjectTitle, string ProjectDescription, List<SquadMemberContent> Members,
+    List<SquadTaskContent>? Tasks, int? DoneTasks);
+internal sealed record SquadMemberContent(string FullName, SquadRole Role);
+internal sealed record SquadTaskContent(string Title, int StoryPoints, string Assignee, SquadTaskStatus Status);
+internal sealed record GenericTaskContent(string Title, int StoryPoints);
+
+internal sealed record JobsFile(string Disclaimer, List<RecruitmentQuestionContent> CommonQuestions, List<JobContent> Jobs);
+internal sealed record JobContent(
+    string Key, string CompanyName, string Role, string TrackCode, JobLevel Level, string Skills, string Description,
+    List<RecruitmentQuestionContent> Questions);
+internal sealed record RecruitmentQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string Feedback);

@@ -1,0 +1,233 @@
+{
+  "school": {
+    "key": "ahmed-maher",
+    "name": "Ahmed Maher School",
+    "city": "Cairo",
+    "country": "EG"
+  },
+  "demoStudentEmail": "mohammed.yasser@juniorhub.demo",
+  "students": [
+    {
+      "fullName": "Mohammed Yasser",
+      "className": "9A",
+      "parent": {
+        "fullName": "Yasser Mahmoud",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Omar Khaled",
+      "className": "9A",
+      "parent": {
+        "fullName": "Khaled Saeed",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Nour Hassan",
+      "className": "9A",
+      "parent": {
+        "fullName": "Mona Fathy",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Youssef Adel",
+      "className": "9A",
+      "parent": {
+        "fullName": "Adel Ibrahim",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Mariam Tarek",
+      "className": "9A",
+      "parent": {
+        "fullName": "Hala Mostafa",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Ahmed Samir",
+      "className": "9A",
+      "parent": {
+        "fullName": "Samir Lotfy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Salma Wael",
+      "className": "9A",
+      "parent": {
+        "fullName": "Rania Nabil",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Karim Ashraf",
+      "className": "9A",
+      "parent": {
+        "fullName": "Ashraf Galal",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Laila Hesham",
+      "className": "9A",
+      "parent": {
+        "fullName": "Dina Fawzy",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Hamza Ayman",
+      "className": "9A",
+      "parent": {
+        "fullName": "Ayman Rashad",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Farida Sherif",
+      "className": "9A",
+      "parent": {
+        "fullName": "Sherif Kamal",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Ali Mahmoud",
+      "className": "9A",
+      "parent": {
+        "fullName": "Mahmoud Zaki",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Jana Amr",
+      "className": "9B",
+      "parent": {
+        "fullName": "Amr Hamdy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Mostafa Hany",
+      "className": "9B",
+      "parent": {
+        "fullName": "Hany Shawky",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Habiba Ehab",
+      "className": "9B",
+      "parent": {
+        "fullName": "Noha Salah",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Ziad Ramy",
+      "className": "9B",
+      "parent": {
+        "fullName": "Ramy Fouad",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Malak Osama",
+      "className": "9B",
+      "parent": {
+        "fullName": "Ghada Anwar",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Adam Walid",
+      "className": "9B",
+      "parent": {
+        "fullName": "Walid Naguib",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Rana Mohsen",
+      "className": "9B",
+      "parent": {
+        "fullName": "Mohsen Badr",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Seif Essam",
+      "className": "9B",
+      "parent": {
+        "fullName": "Essam Farouk",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Hana Magdy",
+      "className": "9B",
+      "parent": {
+        "fullName": "Samah Yehia",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Yassin Fady",
+      "className": "9B",
+      "parent": {
+        "fullName": "Fady Morsy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Lina Bassem",
+      "className": "9B",
+      "parent": {
+        "fullName": "Bassem Helmy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Tamer Nader",
+      "className": "9B",
+      "parent": {
+        "fullName": "Azza Ramzy",
+        "relation": "Guardian"
+      }
+    }
+  ],
+  "activationDaysValid": 30,
+  "pendingStudents": [
+    {
+      "fullName": "Salma Fathy",
+      "className": "9B",
+      "activationCode": "K7M4QZ",
+      "parent": {
+        "fullName": "Fathy Abdallah",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Adam Nasser",
+      "className": "9A",
+      "activationCode": "R2T8WX",
+      "parent": {
+        "fullName": "Nermeen Saad",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Jana Samy",
+      "className": "9B",
+      "activationCode": "P5H3NB",
+      "parent": {
+        "fullName": "Samy Gaber",
+        "relation": "Father"
+      }
+    }
+  ]
+}

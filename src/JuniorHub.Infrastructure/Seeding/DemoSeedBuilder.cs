@@ -1,0 +1,639 @@
+using JuniorHub.Application.Common;
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Discovery;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using JuniorHub.Domain.Learning;
+using JuniorHub.Domain.Mentorship;
+using JuniorHub.Domain.People;
+using JuniorHub.Domain.Recruitment;
+using JuniorHub.Domain.Tracks;
+
+namespace JuniorHub.Infrastructure.Seeding;
+
+/// <summary>
+/// Builds the demo seed (JH-DCS §9) from the JSON content. Rows that carry business rules are created
+/// through the Domain (XP, tracks, interviews, tasks), so the seed obeys the same rules as live data.
+/// Content, people and squads get stable ids from <see cref="SeedIds"/>; the earlier-activity rows
+/// (interviews, progress, XP) are history and get new ids on every load.
+/// </summary>
+internal sealed class DemoSeedBuilder
+{
+    public const string EmailDomain = "juniorhub.demo";
+    public const string SeedPromptVersion = "seed-data";
+    private const int MaxActivityEvents = 15;
+    private const int SeededGrade = 9;
+
+    private readonly SeedContent _content;
+    private readonly XpOptions _xp;
+    private readonly string _passwordHash;
+    private readonly DateTime _now;
+    private readonly DemoSeed _seed = new();
+    private readonly List<Fact> _facts = [];
+    private readonly Dictionary<Guid, List<DateTime>> _activeTimes = [];
+    private readonly Dictionary<string, Student> _studentsByName = [];
+    private readonly List<Student> _activeStudents = [];
+    private readonly Dictionary<string, Track> _tracksByCode = [];
+    private readonly List<(Lesson Lesson, Badge? Badge)> _lessons = [];
+
+    private DemoSeedBuilder(SeedContent content, XpOptions xp, string passwordHash, DateTime nowUtc)
+    {
+        _content = content;
+        _xp = xp;
+        _passwordHash = passwordHash;
+        _now = nowUtc;
+    }
+
+    public static DemoSeed Build(SeedContent content, XpOptions xp, string passwordHash, DateTime nowUtc)
+    {
+        var builder = new DemoSeedBuilder(content, xp, passwordHash, nowUtc);
+        builder.AddSchoolAndStudents();
+        builder.AddPendingStudents();
+        builder.AddTracks();
+        builder.AddLearning();
+        builder.AddMentors();
+        builder.AddSquads();
+        builder.AddJobs();
+        builder.AddOtherStudentsHistory();
+        builder.AddStreaks();
+        builder.AddActivityEvents();
+        return builder._seed;
+    }
+
+    public static string EmailFor(string fullName) =>
+        $"{fullName.Trim().ToLowerInvariant().Replace(' ', '.')}@{EmailDomain}";
+
+    // M1 ------------------------------------------------------------------------------------------
+
+    private void AddSchoolAndStudents()
+    {
+        var content = _content.School;
+        var school = new School
+        {
+            Id = SeedIds.For("school", content.School.Key),
+            Name = content.School.Name,
+            City = content.School.City,
+            Country = content.School.Country,
+            CreatedUtc = _now.AddDays(-90),
+        };
+        _seed.Schools.Add(school);
+        _seed.SchoolId = school.Id;
+
+        foreach (var s in content.Students)
+        {
+            var email = EmailFor(s.FullName);
+            var id = SeedIds.For("student", email);
+
+            _seed.Users.Add(new User(id, email, _passwordHash, s.FullName, _now.AddDays(-60)));
+            var student = new Student(id, school.Id, SeededGrade, s.ClassName, SeedIds.For("student-ref", email));
+            _seed.Students.Add(student);
+            _studentsByName.Add(s.FullName, student);
+            _activeStudents.Add(student);
+
+            _seed.Parents.Add(new Parent
+            {
+                Id = SeedIds.For("parent", email),
+                StudentId = id,
+                FullName = s.Parent.FullName,
+                Relation = s.Parent.Relation,
+            });
+        }
+
+        _seed.DemoStudentId = _seed.Users.SingleOrDefault(u => u.Email == User.NormalizeEmail(content.DemoStudentEmail))?.Id
+            ?? throw new InvalidOperationException($"The demo student {content.DemoStudentEmail} is not in school.json.");
+    }
+
+    /// <summary>
+    /// Students the school registered who have not activated yet, each with an activation code and link,
+    /// so the activation pages can be shown in the demo.
+    /// </summary>
+    private void AddPendingStudents()
+    {
+        var content = _content.School;
+        foreach (var s in content.PendingStudents)
+        {
+            var email = EmailFor(s.FullName);
+            var id = SeedIds.For("student", email);
+
+            _seed.Users.Add(User.CreateForSchool(id, email, s.FullName, _now.AddDays(-7)));
+            _seed.Students.Add(new Student(id, _seed.SchoolId, SeededGrade, s.ClassName, SeedIds.For("student-ref", email)));
+            _seed.Parents.Add(new Parent
+            {
+                Id = SeedIds.For("parent", email),
+                StudentId = id,
+                FullName = s.Parent.FullName,
+                Relation = s.Parent.Relation,
+            });
+            _seed.ActivationInvites.Add(new ActivationInvite(id, s.ActivationCode, ActivationLinkToken(email), _now.AddDays(content.ActivationDaysValid))
+            {
+                Id = SeedIds.For("activation-invite", email),
+            });
+        }
+    }
+
+    /// <summary>The token at the end of the seeded activation link. Stable across resets, so a printed link keeps working.</summary>
+    public static string ActivationLinkToken(string email) => SeedIds.For("activation-link", email).ToString("N");
+
+    // M2 ------------------------------------------------------------------------------------------
+
+    private void AddTracks()
+    {
+        foreach (var (t, index) in _content.Tracks.Tracks.Select((t, i) => (t, i)))
+        {
+            var track = new Track
+            {
+                Id = SeedIds.For("track", t.Code),
+                Code = t.Code,
+                Name = t.Name,
+                ShortDescription = t.ShortDescription,
+                DiscoveryProfile = t.DiscoveryProfile,
+                IconKey = t.IconKey,
+                SortOrder = index + 1,
+                HasLessons = t.HasLessons,
+            };
+            _seed.Tracks.Add(track);
+            _tracksByCode.Add(t.Code, track);
+
+            _seed.TrackVideos.AddRange(t.Videos.Select((v, i) => new TrackVideo
+            {
+                Id = SeedIds.For("track-video", $"{t.Code}/{i + 1}"),
+                TrackId = track.Id,
+                Title = v.Title,
+                FileUrl = v.FileUrl,
+                PosterUrl = v.PosterUrl,
+                DurationSeconds = v.DurationSeconds,
+                SortOrder = i + 1,
+            }));
+
+            _seed.TrackQuizQuestions.AddRange(t.Quiz.Select((q, i) => new TrackQuizQuestion
+            {
+                Id = SeedIds.For("track-quiz", $"{t.Code}/{i + 1}"),
+                TrackId = track.Id,
+                Prompt = q.Prompt,
+                Options = q.Options,
+                CorrectOptionIndex = q.CorrectOptionIndex,
+                Explanation = q.Explanation,
+                SortOrder = i + 1,
+            }));
+        }
+    }
+
+    // M3 ------------------------------------------------------------------------------------------
+
+    private void AddLearning()
+    {
+        foreach (var (m, moduleIndex) in _content.Learning.Modules.Select((m, i) => (m, i)))
+        {
+            var module = new Module
+            {
+                Id = SeedIds.For("module", m.Key),
+                TrackId = TrackId(m.TrackCode),
+                Title = m.Title,
+                SortOrder = moduleIndex + 1,
+            };
+            _seed.Modules.Add(module);
+
+            foreach (var (l, lessonIndex) in m.Lessons.Select((l, i) => (l, i)))
+            {
+                var lesson = new Lesson
+                {
+                    Id = SeedIds.For("lesson", l.Key),
+                    ModuleId = module.Id,
+                    Title = l.Title,
+                    Concept = l.Concept,
+                    VideoUrl = l.VideoUrl,
+                    DurationSeconds = l.DurationSeconds,
+                    TryItStarterCode = l.TryItStarterCode,
+                    TryItExpectedOutput = l.TryItExpectedOutput,
+                    XpReward = _xp.LessonPassed,
+                    SortOrder = lessonIndex + 1,
+                };
+                _seed.Lessons.Add(lesson);
+
+                _seed.LessonQuestions.AddRange(l.Questions.Select((q, i) => new LessonQuestion
+                {
+                    Id = SeedIds.For("lesson-question", $"{l.Key}/{i + 1}"),
+                    LessonId = lesson.Id,
+                    Prompt = q.Prompt,
+                    Options = q.Options,
+                    CorrectOptionIndex = q.CorrectOptionIndex,
+                    HelpIfWrong = q.HelpIfWrong,
+                    IsSchoolLinked = q.IsSchoolLinked,
+                    SortOrder = i + 1,
+                }));
+
+                _lessons.Add((lesson, l.Link is null ? null : AddLink(lesson, l.Key, l.Link)));
+            }
+        }
+    }
+
+    private Badge AddLink(Lesson lesson, string lessonKey, LessonLinkContent link)
+    {
+        var schoolLesson = new SchoolLesson
+        {
+            Id = SeedIds.For("school-lesson", $"{link.Subject}/{link.Grade}/{link.Title}"),
+            Subject = link.Subject,
+            Grade = link.Grade,
+            Unit = link.Unit,
+            Title = link.Title,
+        };
+        var badge = new Badge
+        {
+            Id = SeedIds.For("badge", link.Badge.Code),
+            Code = link.Badge.Code,
+            Name = link.Badge.Name,
+            Type = BadgeType.SubjectLink,
+            IconKey = link.Badge.IconKey,
+        };
+        _seed.SchoolLessons.Add(schoolLesson);
+        _seed.Badges.Add(badge);
+        _seed.LessonLinks.Add(new LessonLink
+        {
+            Id = SeedIds.For("lesson-link", lessonKey),
+            LessonId = lesson.Id,
+            SchoolLessonId = schoolLesson.Id,
+            CardHeadline = link.CardHeadline,
+            SchoolExample = link.SchoolExample,
+            BridgeText = link.BridgeText,
+            GraphSpec = link.GraphSpec?.GetRawText(),
+            BadgeId = badge.Id,
+        });
+        return badge;
+    }
+
+    // M4 ------------------------------------------------------------------------------------------
+
+    private void AddMentors() =>
+        _seed.Mentors.AddRange(_content.Mentors.Mentors.Select(m => new Mentor
+        {
+            Id = SeedIds.For("mentor", m.Key),
+            FullName = m.FullName,
+            Title = m.Title,
+            TrackId = TrackId(m.TrackCode),
+            PhotoUrl = m.PhotoUrl,
+            YearsOfExperience = m.YearsOfExperience,
+            Rating = m.Rating,
+            Languages = m.Languages,
+            Availability = m.Availability,
+            Bio = m.Bio,
+            Skills = m.Skills,
+            IsActive = true,
+        }));
+
+    // M5 ------------------------------------------------------------------------------------------
+
+    private void AddSquads()
+    {
+        var content = _content.Squads;
+        var today = DateOnly.FromDateTime(_now);
+        var sprintStart = today.AddDays(-content.SprintStartDaysAgo);
+        var sprintStartUtc = sprintStart.ToDateTime(new TimeOnly(8, 0), DateTimeKind.Utc);
+
+        foreach (var s in content.Squads)
+        {
+            var squad = new Squad
+            {
+                Id = SeedIds.For("squad", s.Key),
+                SchoolId = _seed.SchoolId,
+                Name = s.Name,
+                ProjectTitle = s.ProjectTitle,
+                ProjectDescription = s.ProjectDescription,
+            };
+            _seed.Squads.Add(squad);
+            if (s.Key == content.DemoSquadKey) _seed.DemoSquadId = squad.Id;
+
+            _seed.SquadMembers.AddRange(s.Members.Select(m => new SquadMember
+            {
+                Id = SeedIds.For("squad-member", Student(m.FullName).Id.ToString()),
+                SquadId = squad.Id,
+                StudentId = Student(m.FullName).Id,
+                Role = m.Role,
+                JoinedUtc = sprintStartUtc.AddDays(-21),
+            }));
+
+            var sprint = new Sprint
+            {
+                Id = SeedIds.For("sprint", $"{s.Key}/{content.SprintName}"),
+                SquadId = squad.Id,
+                Name = content.SprintName,
+                StartDate = sprintStart,
+                EndDate = sprintStart.AddDays(content.SprintLengthDays - 1),
+                Status = SprintStatus.Active,
+            };
+            _seed.Sprints.Add(sprint);
+
+            var tasks = s.Tasks ?? GenericTasks(content.GenericTasks, s.Members.Select(m => m.FullName).ToList(), s.DoneTasks ?? 0);
+            var doneCount = tasks.Count(t => t.Status == SquadTaskStatus.Done);
+            var doneSoFar = 0;
+
+            foreach (var (t, index) in tasks.Select((t, i) => (t, i)))
+            {
+                var assignee = Student(t.Assignee);
+                var task = new SquadTask
+                {
+                    Id = SeedIds.For("squad-task", $"{s.Key}/{index + 1}"),
+                    SprintId = sprint.Id,
+                    AssigneeStudentId = assignee.Id,
+                    Title = t.Title,
+                    StoryPoints = t.StoryPoints,
+                    SortOrder = index + 1,
+                };
+
+                // Finished tasks are spread over the last days of the sprint, oldest first.
+                var when = t.Status == SquadTaskStatus.Done
+                    ? _now.AddHours(-10 * (doneCount - doneSoFar++) - 2)
+                    : sprintStartUtc;
+                task.SeedStatus(t.Status, when);
+                _seed.SquadTasks.Add(task);
+
+                if (t.Status == SquadTaskStatus.Done)
+                {
+                    Award(assignee, XpReason.TaskDone, task.Id, _xp.TaskDone, when);
+                    Record(assignee, ActivityType.TaskDone, $"Finished the task {task.Title}", task.Id, when);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tasks for squads without their own list, shared round-robin between the members:
+    /// the first <paramref name="done"/> are Done, then one in progress, one in review, the rest to do.
+    /// </summary>
+    private static List<SquadTaskContent> GenericTasks(List<GenericTaskContent> generic, List<string> memberNames, int done) =>
+        generic.Select((t, i) => new SquadTaskContent(
+            t.Title,
+            t.StoryPoints,
+            memberNames[i % memberNames.Count],
+            i < done ? SquadTaskStatus.Done
+            : i == done ? SquadTaskStatus.InProgress
+            : i == done + 1 ? SquadTaskStatus.Review
+            : SquadTaskStatus.ToDo))
+        .ToList();
+
+    // M6 ------------------------------------------------------------------------------------------
+
+    private void AddJobs()
+    {
+        var content = _content.Jobs;
+        foreach (var (j, index) in content.Jobs.Select((j, i) => (j, i)))
+        {
+            var job = new JobPosting
+            {
+                Id = SeedIds.For("job", j.Key),
+                CompanyName = j.CompanyName,
+                Role = j.Role,
+                TrackId = TrackId(j.TrackCode),
+                Level = j.Level,
+                Skills = j.Skills,
+                Description = j.Description,
+                SortOrder = index + 1,
+            };
+            _seed.JobPostings.Add(job);
+
+            _seed.RecruitmentQuestions.AddRange(content.CommonQuestions.Concat(j.Questions).Select((q, i) => new RecruitmentQuestion
+            {
+                Id = SeedIds.For("recruitment-question", $"{j.Key}/{i + 1}"),
+                JobPostingId = job.Id,
+                Prompt = q.Prompt,
+                Options = q.Options,
+                CorrectOptionIndex = q.CorrectOptionIndex,
+                Feedback = q.Feedback,
+                SortOrder = i + 1,
+            }));
+        }
+    }
+
+    // Earlier activity --------------------------------------------------------------------------
+
+    /// <summary>
+    /// The active track of each other student, in school.json order. Null means no track yet.
+    /// The demo student starts with no track, so the demo can begin with Track Discovery (BR-03).
+    /// </summary>
+    private static readonly string?[] TrackPattern =
+    [
+        "FRONTEND", "UIUX", "FRONTEND", "DATA", "AI", "FRONTEND", "MOBILE", "BACKEND", "FRONTEND", "UIUX", "DATA", "GAMING",
+        "FRONTEND", "TESTING", "AI", "FRONTEND", "UIUX", "DATA", "MOBILE", "FRONTEND", "BACKEND", null, null,
+    ];
+
+    private void AddOtherStudentsHistory()
+    {
+        var others = _activeStudents.Where(s => s.Id != _seed.DemoStudentId).ToList();
+        foreach (var (student, i) in others.Select((s, i) => (s, i)))
+        {
+            var code = TrackPattern[i % TrackPattern.Length];
+            if (code is null) continue;
+            var track = _tracksByCode[code];
+
+            var start = _now.AddDays(-(3 + i % 4)).AddHours(-(i % 6)).AddMinutes(-7 * i);
+            var tookInterview = i % 4 != 3;
+            if (tookInterview) AddInterview(student, track, i, start);
+
+            var chosen = start.AddMinutes(20);
+            _seed.StudentTracks.Add(new StudentTrack(student.Id, track.Id,
+                tookInterview ? TrackChoiceSource.Recommended : TrackChoiceSource.ManualChoice, chosen));
+            student.SetActiveTrack(track.Id);
+            Record(student, ActivityType.TrackChosen, $"Chose the {track.Name} track", track.Id, chosen);
+
+            AddVideosAndQuiz(student, track, chosen);
+            if (track.HasLessons) AddLessons(student, passed: 1 + i % _lessons.Count, chosen);
+            if (i % 2 == 0) AddMentor(student, track, i, chosen.AddHours(1));
+        }
+    }
+
+    private void AddInterview(Student student, Track track, int index, DateTime start)
+    {
+        var interview = new DiscoveryInterview(student.Id, start);
+        var answers = InterviewAnswers(track.Code);
+        for (var q = 0; q < InterviewQuestions.Length; q++)
+        {
+            var asked = start.AddMinutes(q + 1);
+            interview.AskQuestion(InterviewQuestions[q], QuestionSource.Ai, asked);
+            interview.Answer(q + 1, answers[q], AnswerMode.Voice, asked.AddSeconds(40));
+        }
+
+        var trackOrder = _seed.Tracks.Select(t => t.Code).ToList();
+        var position = trackOrder.IndexOf(track.Code);
+        var second = _tracksByCode[trackOrder[(position + 1) % trackOrder.Count]];
+        var third = _tracksByCode[trackOrder[(position + 2) % trackOrder.Count]];
+        TrackRecommendation[] top =
+        [
+            new(track.Id, 84 + index % 7, track.ShortDescription),
+            new(second.Id, 70 + index % 5, second.ShortDescription),
+            new(third.Id, 55 + index % 6, third.ShortDescription),
+        ];
+
+        var completed = start.AddMinutes(8);
+        interview.Complete(top,
+            $"You told us you enjoy {Hobbies[track.Code]}. {track.Name} looks like a great fit, with {second.Name} and {third.Name} close behind.",
+            ResultSource.Ai, SeedPromptVersion, SeedPromptVersion, completed);
+        _seed.DiscoveryInterviews.Add(interview);
+        Record(student, ActivityType.DiscoveryCompleted, "Completed Track Discovery", interview.Id, completed);
+    }
+
+    private void AddVideosAndQuiz(Student student, Track track, DateTime chosen)
+    {
+        var videos = _seed.TrackVideos.Where(v => v.TrackId == track.Id).ToList();
+        foreach (var video in videos)
+        {
+            var view = new TrackVideoView(student.Id, video.Id);
+            view.RecordProgress(100, chosen.AddMinutes(5));
+            _seed.TrackVideoViews.Add(view);
+            Award(student, XpReason.VideoWatched, video.Id, _xp.VideoWatched, chosen.AddMinutes(5));
+        }
+
+        var questions = _seed.TrackQuizQuestions.Where(q => q.TrackId == track.Id).OrderBy(q => q.SortOrder).ToList();
+        var passedAt = chosen.AddMinutes(15);
+        _seed.TrackQuizAttempts.Add(new TrackQuizAttempt(student.Id, track.Id,
+            questions.Select(q => q.CorrectOptionIndex).ToList(), questions.Count, questions.Count, passedAt));
+        Award(student, XpReason.TrackQuizPassed, track.Id, _xp.TrackQuizPassed, passedAt);
+        Record(student, ActivityType.TrackQuizPassed, $"Passed the {track.Name} track quiz", track.Id, passedAt);
+    }
+
+    private void AddLessons(Student student, int passed, DateTime chosen)
+    {
+        foreach (var ((lesson, badge), j) in _lessons.Select((l, j) => (l, j)))
+        {
+            if (j > passed) break;
+            var opened = chosen.AddHours(16 * (j + 1));
+            var hasLink = badge is not null;
+            var progress = new LessonProgress(student.Id, lesson.Id, hasLink, opened);
+            if (hasLink) progress.CompleteStep(LessonStep.SchoolLink, hasLink);
+            progress.CompleteStep(LessonStep.Video, hasLink);
+            _seed.LessonProgress.Add(progress);
+
+            // The lesson after the last passed one is left in progress.
+            if (j == passed) break;
+
+            progress.CompleteStep(LessonStep.TryIt, hasLink);
+            var done = opened.AddMinutes(25);
+            progress.RecordQuizAttempt(allCorrect: true, done);
+            Award(student, XpReason.LessonPassed, lesson.Id, lesson.XpReward, done);
+            Record(student, ActivityType.LessonPassed, $"Passed the lesson {lesson.Title}", lesson.Id, done);
+
+            if (badge is null) continue;
+            _seed.StudentBadges.Add(new StudentBadge(student.Id, badge.Id, done));
+            Record(student, ActivityType.BadgeEarned, $"Earned the badge {badge.Name}", badge.Id, done);
+        }
+    }
+
+    private void AddMentor(Student student, Track track, int index, DateTime when)
+    {
+        var mentors = _seed.Mentors.Where(m => m.TrackId == track.Id).ToList();
+        if (mentors.Count == 0) return;
+        var mentor = mentors[index / 2 % mentors.Count];
+        _seed.MentorAssignments.Add(new MentorAssignment(student.Id, mentor.Id, when));
+        Record(student, ActivityType.MentorChosen, $"Chose {mentor.FullName} as mentor", mentor.Id, when);
+    }
+
+    private void AddStreaks()
+    {
+        foreach (var student in _seed.Students)
+        {
+            if (!_activeTimes.TryGetValue(student.Id, out var times)) continue;
+            foreach (var day in times.Select(DateOnly.FromDateTime).Distinct().Order())
+                student.RecordLearningDay(day);
+        }
+    }
+
+    /// <summary>The most recent events (JH-DCS §9: 10–15), always including the demo student's, for the parent view.</summary>
+    private void AddActivityEvents()
+    {
+        var demoFacts = _facts.Where(f => f.Student.Id == _seed.DemoStudentId);
+        var otherFacts = _facts.Where(f => f.Student.Id != _seed.DemoStudentId)
+            .OrderByDescending(f => f.When)
+            .Take(MaxActivityEvents - demoFacts.Count());
+
+        _seed.ActivityEvents.AddRange(demoFacts.Concat(otherFacts)
+            .OrderBy(f => f.When)
+            .Select(f => new ActivityEvent(f.Student.Id, f.Student.SchoolId, f.Type, f.Text, f.RelatedId, f.When)));
+    }
+
+    // Helpers -------------------------------------------------------------------------------------
+
+    private void Award(Student student, XpReason reason, Guid sourceId, int points, DateTime when)
+    {
+        var transaction = student.AwardXp(reason, sourceId, points, when);
+        _seed.XpTransactions.Add(transaction);
+        Touch(student, when);
+    }
+
+    private void Record(Student student, ActivityType type, string text, Guid relatedId, DateTime when)
+    {
+        _facts.Add(new Fact(student, type, text, relatedId, when));
+        Touch(student, when);
+    }
+
+    private void Touch(Student student, DateTime when)
+    {
+        if (!_activeTimes.TryGetValue(student.Id, out var times)) _activeTimes[student.Id] = times = [];
+        times.Add(when);
+    }
+
+    private Student Student(string fullName) =>
+        _studentsByName.TryGetValue(fullName, out var student)
+            ? student
+            : throw new InvalidOperationException($"Student '{fullName}' is used in the seed but not listed in school.json.");
+
+    private Guid TrackId(string code) =>
+        _tracksByCode.TryGetValue(code, out var track)
+            ? track.Id
+            : throw new InvalidOperationException($"Track '{code}' is used in the seed but not listed in tracks.json.");
+
+    private sealed record Fact(Student Student, ActivityType Type, string Text, Guid RelatedId, DateTime When);
+
+    // Interview content for the other students' earlier interviews -------------------------------
+
+    private static readonly string[] InterviewQuestions =
+    [
+        "When you have free time, what do you most enjoy doing?",
+        "Which school subjects do you enjoy the most?",
+        "Do you prefer making things look good, or making things work?",
+        "When something you are making does not work, what do you do?",
+        "Do you like working alone or with a team?",
+    ];
+
+    private static readonly Dictionary<string, string> Hobbies = new()
+    {
+        ["MOBILE"] = "trying new apps on your phone",
+        ["FRONTEND"] = "building things you can see on a screen",
+        ["BACKEND"] = "solving logic puzzles",
+        ["UIUX"] = "drawing and designing",
+        ["AI"] = "asking how smart machines work",
+        ["TESTING"] = "finding mistakes others miss",
+        ["DATA"] = "finding patterns in numbers",
+        ["GAMING"] = "playing and imagining games",
+    };
+
+    private static readonly Dictionary<string, string> Subjects = new()
+    {
+        ["MOBILE"] = "Science and Art.",
+        ["FRONTEND"] = "Math and Art.",
+        ["BACKEND"] = "Math, especially algebra.",
+        ["UIUX"] = "Art and English.",
+        ["AI"] = "Math and Physics.",
+        ["TESTING"] = "Science, I like experiments.",
+        ["DATA"] = "Math, especially statistics.",
+        ["GAMING"] = "Physics and Art.",
+    };
+
+    private static readonly Dictionary<string, string> Styles = new()
+    {
+        ["MOBILE"] = "Both, but I want it to feel good in my hand.",
+        ["FRONTEND"] = "Both. I like when it looks nice and also works.",
+        ["BACKEND"] = "Making things work.",
+        ["UIUX"] = "Making things look good and easy to use.",
+        ["AI"] = "Making things work, and making them smarter.",
+        ["TESTING"] = "Making sure things work properly.",
+        ["DATA"] = "Making things work and understanding why.",
+        ["GAMING"] = "Making things fun.",
+    };
+
+    private static string[] InterviewAnswers(string trackCode) =>
+    [
+        $"I really like {Hobbies[trackCode]}.",
+        Subjects[trackCode],
+        Styles[trackCode],
+        "I try a few different ideas until it works, and sometimes I ask a friend.",
+        "With a team. It is more fun to build things with friends.",
+    ];
+}

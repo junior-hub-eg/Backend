@@ -38,6 +38,20 @@ public sealed class PeopleTests
     }
 
     [Fact]
+    public void A_streak_is_shown_only_while_it_is_alive()
+    {
+        var student = NewStudent();
+        var day = new DateOnly(2026, 10, 15);
+        student.RecordLearningDay(day.AddDays(-1));
+        student.RecordLearningDay(day);
+
+        Assert.Equal(2, student.CurrentStreak(day));
+        Assert.Equal(2, student.CurrentStreak(day.AddDays(1)));
+        Assert.Equal(0, student.CurrentStreak(day.AddDays(2)));
+        Assert.Equal(0, NewStudent().CurrentStreak(day));
+    }
+
+    [Fact]
     public void Five_failed_logins_lock_the_account_for_five_minutes()
     {
         var user = new User(Guid.NewGuid(), " Student@JuniorHub.Demo ", "hash", "Mohammed Yasser", Now);

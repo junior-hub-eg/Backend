@@ -1255,6 +1255,38 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("TrackVideoViews", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Infrastructure.Auth.StoredRefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Activity.ActivityEvent", b =>
                 {
                     b.HasOne("JuniorHub.Domain.People.School", null)
@@ -1648,6 +1680,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("TrackVideo");
+                });
+
+            modelBuilder.Entity("JuniorHub.Infrastructure.Auth.StoredRefreshToken", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Discovery.DiscoveryInterview", b =>

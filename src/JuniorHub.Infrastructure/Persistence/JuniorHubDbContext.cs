@@ -8,6 +8,7 @@ using JuniorHub.Domain.Mentorship;
 using JuniorHub.Domain.People;
 using JuniorHub.Domain.Recruitment;
 using JuniorHub.Domain.Tracks;
+using JuniorHub.Infrastructure.Auth;
 using JuniorHub.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,6 +70,9 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
 
     // M7 Activity
     public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
+
+    // Technical tables, not in JH-DCS
+    internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

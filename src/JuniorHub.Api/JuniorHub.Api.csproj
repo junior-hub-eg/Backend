@@ -8,6 +8,9 @@
     <ProjectReference Include="..\JuniorHub.Infrastructure\JuniorHub.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Needed by the dotnet-ef tool only; not shipped with the app. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>

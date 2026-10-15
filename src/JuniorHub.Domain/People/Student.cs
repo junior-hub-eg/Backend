@@ -54,6 +54,13 @@ public sealed class Student : Entity
         return new XpTransaction(Id, reason, sourceId, points, nowUtc);
     }
 
+    /// <summary>
+    /// The streak to show today: the stored streak while it is still alive (last active today or yesterday),
+    /// otherwise 0, because a missed day has broken it.
+    /// </summary>
+    public int CurrentStreak(DateOnly today) =>
+        LastActiveDate is { } last && last >= today.AddDays(-1) ? StreakDays : 0;
+
     /// <summary>FR-HUB-02: +1 if the last active day was yesterday, otherwise restart at 1.</summary>
     public void RecordLearningDay(DateOnly today)
     {

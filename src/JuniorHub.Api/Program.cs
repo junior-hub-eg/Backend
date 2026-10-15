@@ -1,6 +1,14 @@
+using System.Text.Json.Serialization;
+using JuniorHub.Api.Http;
 using JuniorHub.Application;
 using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
 using JuniorHub.Infrastructure;
+using JuniorHub.Infrastructure.Auth;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,8 +16,53 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
+
+// Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    {
+        bearer.MapInboundClaims = false;
+        bearer.TokenValidationParameters = jwt.Value.ValidationParameters();
+        bearer.Events = new JwtBearerEvents
+        {
+            // Errors are ProblemDetails with a code, also for a missing or expired token.
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                var error = new Error("UNAUTHENTICATED", "Please sign in to continue.", ErrorType.Unauthorized);
+                await error.ToProblem(context.HttpContext).ExecuteResultAsync(new ActionContext { HttpContext = context.HttpContext });
+            },
+            OnForbidden = async context =>
+            {
+                var error = new Error("FORBIDDEN", "You do not have access to this.", ErrorType.Forbidden);
+                await error.ToProblem(context.HttpContext).ExecuteResultAsync(new ActionContext { HttpContext = context.HttpContext });
+            },
+        };
+    });
+
+// FR-AUTH-06: every endpoint needs a signed-in student unless it says [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole(JwtClaims.StudentRole).Build());
+
+// NFR-06: only the frontend origin, with credentials for the refresh cookie.
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [])
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = context =>
+        Error.Validation(context.ModelState
+                .Where(e => e.Value?.Errors.Count > 0)
+                .ToDictionary(e => e.Key, e => e.Value!.Errors.Select(x => "This value is not valid.").Distinct().ToArray()))
+            .ToProblem(context.HttpContext));
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ExceptionHandler>();
 
 var app = builder.Build();
 
@@ -36,8 +89,12 @@ if (args.Contains("seed") || args.Contains("reset"))
 }
 
 app.UseExceptionHandler();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 app.Run();
 

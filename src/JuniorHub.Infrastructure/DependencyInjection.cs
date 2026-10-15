@@ -1,6 +1,11 @@
 using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Auth;
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Hub;
+using JuniorHub.Application.Students;
+using JuniorHub.Infrastructure.Auth;
 using JuniorHub.Infrastructure.Persistence;
+using JuniorHub.Infrastructure.Persistence.Repositories;
 using JuniorHub.Infrastructure.Security;
 using JuniorHub.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +37,14 @@ public static class DependencyInjection
         services.Configure<XpOptions>(configuration.GetSection(XpOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<IDemoDataService, DemoDataService>();
+
+        services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IStudentRepository, StudentRepository>();
+        services.AddScoped<IHubReader, HubReader>();
 
         return services;
     }

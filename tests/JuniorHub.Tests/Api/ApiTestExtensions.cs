@@ -1,0 +1,42 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace JuniorHub.Tests.Api;
+
+internal static class ApiTestExtensions
+{
+    public static Task<HttpResponseMessage> LoginAsync(this HttpClient client, string email, string password, bool rememberMe = false) =>
+        client.PostAsJsonAsync("/api/v1/auth/login", new { email, password, rememberMe });
+
+    public static async Task<string> LoginForTokenAsync(this HttpClient client, string email = ApiFactory.DemoEmail)
+    {
+        var response = await client.LoginAsync(email, ApiFactory.Password);
+        response.EnsureSuccessStatusCode();
+        return (await response.JsonAsync()).GetProperty("accessToken").GetString()!;
+    }
+
+    public static async Task<JsonElement> JsonAsync(this HttpResponseMessage response) =>
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+
+    public static Task<HttpResponseMessage> GetAsync(this HttpClient client, string path, string accessToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return client.SendAsync(request);
+    }
+
+    public static Task<HttpResponseMessage> PostWithCookieAsync(this HttpClient client, string path, string? cookie)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path);
+        if (cookie is not null) request.Headers.Add("Cookie", cookie);
+        return client.SendAsync(request);
+    }
+
+    /// <summary>The full Set-Cookie header for the refresh cookie, or null.</summary>
+    public static string? RefreshSetCookie(this HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values) ? values.FirstOrDefault(v => v.StartsWith("jh_refresh=")) : null;
+
+    /// <summary>"jh_refresh=value", ready to send back in a Cookie header.</summary>
+    public static string? RefreshCookie(this HttpResponseMessage response) => response.RefreshSetCookie()?.Split(';')[0];
+}

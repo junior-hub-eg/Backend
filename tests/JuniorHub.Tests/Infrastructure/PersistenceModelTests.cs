@@ -22,11 +22,13 @@ public sealed class PersistenceModelTests : IDisposable
             .Where(t => t is { IsClass: true, IsAbstract: false } && t.IsSubclassOf(typeof(Entity)))
             .ToHashSet();
 
+        // Besides the JH-DCS entities, only technical Infrastructure tables are mapped.
         var mapped = Model.GetEntityTypes().Select(e => e.ClrType).ToHashSet();
+        var technical = mapped.Where(t => t.Assembly == typeof(JuniorHubDbContext).Assembly).Select(t => t.Name);
 
         Assert.Equal(34, domainEntities.Count);
         Assert.Subset(mapped, domainEntities);
-        Assert.Equal(domainEntities.Count, mapped.Count);
+        Assert.Equal(["StoredRefreshToken"], technical);
     }
 
     [Fact]

@@ -56,6 +56,26 @@ Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
 
 Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
 
+## Production deployment
+
+`src/JuniorHub.Api/appsettings.Production.json` is deliberately secret-free. Set these values in
+the hosting provider's protected environment-variable/secret store before starting the app:
+
+```text
+ConnectionStrings__JuniorHub=<SQL Server connection string with Encrypt=True;TrustServerCertificate=False>
+Jwt__SigningKey=<new random key of at least 32 bytes>
+Email__Smtp__Host=<SMTP relay host>
+Email__Smtp__From=<verified sender address>
+Email__Smtp__UserName=<SMTP username, if required>
+Email__Smtp__Password=<SMTP password, if required>
+DiscoveryAi__BaseUrl=https://<AI service>
+DiscoveryAi__SigningKeyPem=<RSA private PEM>
+```
+
+Production refuses to start with demo mode, mock AI, a logging-only email sender, wildcard hosts,
+non-TLS SMTP, or non-HTTPS browser origins. Run database migrations as a deployment step, then call `/health`.
+Do not put connection strings, JWT keys, or SMTP credentials in `appsettings*.json`.
+
 ## Discovery AI service
 
 The contract for the AI engineer is `docs/discovery-ai-contract.md`. Until the service is ready the API uses an

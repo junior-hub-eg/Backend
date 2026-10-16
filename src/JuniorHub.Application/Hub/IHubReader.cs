@@ -19,7 +19,8 @@ public sealed record HubSnapshot(
     IReadOnlyList<LinkedLessonFacts> LinkedLessons);
 
 /// <summary>The active track, the student's level in it, and how many of its lessons the student has finished.</summary>
-public sealed record ActiveTrackFacts(string Code, string Name, TrackLevel Level, int LessonsDone, int LessonsTotal);
+/// <param name="TrackCount">How many tracks the student is learning; this one is in focus.</param>
+public sealed record ActiveTrackFacts(string Code, string Name, TrackLevel Level, int LessonsDone, int LessonsTotal, int TrackCount);
 
 public sealed record MentorFacts(Guid Id, string FullName, string Title, string PhotoUrl);
 

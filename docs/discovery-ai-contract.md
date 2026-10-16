@@ -1,7 +1,11 @@
 # Discovery AI service — contract
 
-For the AI engineer. This is JH-SRS §6 (v0.1) with one change agreed on 16 Oct 2026:
-**the result gives the student's level in each of the 3 recommended tracks.** Everything else in §6 is unchanged.
+For the AI engineer. This is JH-SRS §6 (v0.1) with two changes agreed on 16 Oct 2026:
+
+1. **The result gives the student's level in each of the 3 recommended tracks.**
+2. **The interview has three paths**, chosen by the student before it starts (see *Interview paths*).
+
+Everything else in §6 is unchanged.
 
 ## Who calls whom
 
@@ -26,10 +30,28 @@ Every request carries the 8 tracks with a `profile` that describes what people i
 
 `MOBILE`, `FRONTEND`, `BACKEND`, `UIUX`, `AI`, `TESTING`, `DATA`, `GAMING`
 
+## Interview paths
+
+Both endpoints receive `path` and `chosen_track_code`:
+
+| `path` | Who | What the interview does | Result |
+|---|---|---|---|
+| `KnowsTrack` | Knows the track they want; `chosen_track_code` is set | Short check of their **experience in that track**: what they tried, made, finished alone or with a tutorial | `chosen_track_code` **must be rank 1**, with its level; ranks 2–3 are other good fits |
+| `Unsure` | Has some ideas | The normal interview (below) | Top 3 with a level each |
+| `Exploring` | Has no idea | A friendly one-line intro to the kinds of work (apps, screens, design, finding bugs, data, teaching computers, games), then **scenario mini-challenges**, one per kind of work, that show how the student thinks — no coding knowledge needed | Top 3 from what they enjoyed and how they reasoned; **every level is `Beginner`** (the backend enforces it) |
+
+Examples of mini-challenges for `Exploring`: a small logic puzzle (backend), "this Sign in button does nothing —
+what do you check first?" (testing, frontend), "which of these two screens is easier, and why?" (UI/UX),
+"what do you notice in 6, 8, 7, 9, 10?" (data), "how would you teach a computer to tell a cat from a dog?" (AI),
+"invent one rule that makes this game more fun" (gaming). Keep them short and playful; never grade them aloud.
+
+`chosen_track_code` is `null` on the other paths. A result that breaks a path rule is rejected and replaced by the
+prepared result.
+
 ## POST /v1/discovery/turns
 
-Unchanged from JH-SRS §6.4. Called once per question; on the first call `answer` is `null` and the service
-returns question 1.
+Unchanged from JH-SRS §6.4, plus `path` and `chosen_track_code`. Called once per question; on the first call `answer`
+is `null` and the service returns question 1.
 
 **Change to the interview rules (§6.2):** besides interests, school subjects, looks vs. works, problem solving,
 teamwork and favourite apps or games, the interview must ask about **prior experience** — whether the student
@@ -38,7 +60,7 @@ Questions stay friendly, short and free of jargon; the student is 11 to 18.
 
 ## POST /v1/discovery/results
 
-Request: unchanged from JH-SRS §6.5.
+Request: unchanged from JH-SRS §6.5, plus `path` and `chosen_track_code`.
 
 Response — `level` and `level_reason` are new on each recommendation:
 
@@ -74,13 +96,13 @@ How to judge the level, per track:
 - **Intermediate** — has tried it: followed tutorials, made something small (a web page, a Scratch game, a design).
 - **Advanced** — has built and finished real things on their own, and can explain how.
 
-When unsure, choose the lower level. The backend rejects a result that breaks any rule above and shows the
-prepared fallback instead (FR-DISC-09).
+When unsure, choose the lower level. On the `Exploring` path every level is `Beginner`. The backend rejects a result
+that breaks any rule above and shows the prepared fallback instead (FR-DISC-09).
 
 ## What the backend does with the level
 
-The level is stored with each recommendation. When the student chooses a track, they start at the first lesson of
-their level: in Frontend Module 1, Beginner starts at *Variables*, Intermediate at *Conditions*, Advanced at
+The level is stored with each recommendation. A student may learn several tracks at the same time, each at its own
+level. When the student chooses a track, they start at the first lesson of their level: in Frontend Module 1, Beginner starts at *Variables*, Intermediate at *Conditions*, Advanced at
 *Functions with two inputs*. Earlier lessons stay open. A track chosen without an interview starts at Beginner.
 
 The fallback result gives Frontend at Beginner, so the scripted demo still opens the *Functions* lesson.

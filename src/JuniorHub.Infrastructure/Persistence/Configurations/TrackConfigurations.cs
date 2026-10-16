@@ -73,6 +73,7 @@ internal sealed class DiscoveryInterviewConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.ModelId).HasMaxLength(80);
 
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasOne<Track>().WithMany().HasForeignKey(x => x.ChosenTrackId);
         builder.HasMany(x => x.Answers).WithOne().HasForeignKey(x => x.InterviewId);
         builder.HasMany(x => x.Recommendations).WithOne().HasForeignKey(x => x.InterviewId);
     }
@@ -111,8 +112,8 @@ internal sealed class StudentTrackConfiguration : IEntityTypeConfiguration<Stude
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
         builder.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId);
 
-        // DR-02: at most one Active track per student.
-        builder.HasIndex(x => x.StudentId).IsUnique()
+        // Several tracks at once (16 Oct 2026, replacing DR-02), but each track is Active at most once per student.
+        builder.HasIndex(x => new { x.StudentId, x.TrackId }).IsUnique()
             .HasFilter($"[{nameof(StudentTrack.Status)}] = N'{StudentTrackStatus.Active}'");
     }
 }

@@ -29,9 +29,9 @@ public sealed class GetHubHandler(ICurrentStudent currentStudent, IHubReader rea
 
     // US-04: "Find your track" when there is no track, otherwise the track and its progress.
     private static CoursesStatus Courses(ActiveTrackFacts? track) => track is null
-        ? new CoursesStatus(false, null, null, null)
+        ? new CoursesStatus(false, null, null, null, 0)
         : new CoursesStatus(true, new TrackCard(track.Code, track.Name), track.Level.ToString(),
-            track.LessonsTotal == 0 ? null : Sprint.CalculateProgressPercent(track.LessonsDone, track.LessonsTotal));
+            track.LessonsTotal == 0 ? null : Sprint.CalculateProgressPercent(track.LessonsDone, track.LessonsTotal), track.TrackCount);
 
     // BR-11: squad progress is done tasks ÷ all tasks in the current sprint.
     private static InternsStatus Interns(SquadFacts? squad) => squad is null
@@ -66,8 +66,11 @@ public sealed record HubResponse(
     RecruitmentStatus Recruitment,
     SchoolLessonCard? ThisWeekAtSchool);
 
-/// <summary>Level: Beginner, Intermediate or Advanced, where the student starts in the track.</summary>
-public sealed record CoursesStatus(bool HasTrack, TrackCard? Track, string? Level, decimal? ProgressPercent);
+/// <summary>
+/// The track in focus. Level: Beginner, Intermediate or Advanced, where the student starts in it.
+/// TrackCount: how many tracks the student is learning at the same time.
+/// </summary>
+public sealed record CoursesStatus(bool HasTrack, TrackCard? Track, string? Level, decimal? ProgressPercent, int TrackCount);
 public sealed record TrackCard(string Code, string Name);
 public sealed record MentorshipStatus(MentorCard? Mentor);
 public sealed record MentorCard(Guid Id, string FullName, string Title, string PhotoUrl);

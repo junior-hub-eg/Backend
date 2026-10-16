@@ -40,7 +40,7 @@ public sealed class Student : Entity
     /// <summary>The only identifier sent to the AI service (BR-15).</summary>
     public Guid StudentRef { get; private set; }
 
-    /// <summary>Copy of the active <see cref="StudentTrack"/>, for fast reads.</summary>
+    /// <summary>The track in focus, among the student's active tracks: the one Courses opens.</summary>
     public Guid? ActiveTrackId { get; private set; }
     public Track? ActiveTrack { get; private set; }
 

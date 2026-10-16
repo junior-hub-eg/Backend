@@ -43,6 +43,9 @@ public sealed class DiscoveryInterview : Entity
     public IReadOnlyList<DiscoveryRecommendation> Recommendations => _recommendations;
 
     public int AnsweredCount => _answers.Count(a => a.IsAnswered);
+
+    /// <summary>The latest question asked. By order index, because rows loaded from the database have no guaranteed order.</summary>
+    public DiscoveryAnswer? Current => _answers.MaxBy(a => a.OrderIndex);
     public bool AllQuestionsAnswered => AnsweredCount >= MaxQuestions;
     public bool CanFinishEarly => AnsweredCount >= BusinessRules.DiscoveryMinAnswersToFinishEarly;
     public bool IsTimeUp(DateTime nowUtc, TimeSpan maxDuration) => nowUtc - StartedUtc >= maxDuration;
@@ -53,7 +56,7 @@ public sealed class DiscoveryInterview : Entity
         EnsureInProgress();
         if (_answers.Count >= MaxQuestions)
             throw new DomainException("INTERVIEW_FULL", "The interview already has all its questions.");
-        if (_answers.Count > 0 && !_answers[^1].IsAnswered)
+        if (Current is { IsAnswered: false })
             throw new DomainException("QUESTION_PENDING", "The current question has not been answered yet.");
 
         var answer = new DiscoveryAnswer(Id, _answers.Count + 1, questionText, source, nowUtc);
@@ -65,7 +68,7 @@ public sealed class DiscoveryInterview : Entity
     public void Answer(int orderIndex, string transcript, AnswerMode mode, DateTime nowUtc)
     {
         EnsureInProgress();
-        var current = _answers.Count > 0 ? _answers[^1] : null;
+        var current = Current;
         if (current is null || current.OrderIndex != orderIndex || current.IsAnswered)
             throw new DomainException("WRONG_QUESTION", "Only the current question can be answered.");
 

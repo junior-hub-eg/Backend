@@ -68,6 +68,14 @@ builder.Services.AddAuthRateLimits(builder.Configuration);
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 builder.Services.AddSwagger();
 
+// BR-05: an uploaded voice answer must never touch the disk. Form files are buffered to temp files above
+// MemoryBufferThreshold, so keep the whole answer (up to the 10 MB limit) in memory.
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+{
+    options.MemoryBufferThreshold = 11 * 1024 * 1024;
+    options.MultipartBodyLengthLimit = 11 * 1024 * 1024;
+});
+
 // The fixed demo email code must never reach Production.
 if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration[$"{OneTimeCodeOptions.SectionName}:DemoCode"]))
     throw new InvalidOperationException($"{OneTimeCodeOptions.SectionName}:DemoCode is set in Production. Remove it.");

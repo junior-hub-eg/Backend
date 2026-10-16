@@ -11,11 +11,13 @@ public sealed class StudentTrack : Entity
 {
     private StudentTrack() { }
 
-    public StudentTrack(Guid studentId, Guid trackId, TrackChoiceSource source, DateTime selectedUtc)
+    /// <param name="level">From the latest interview's recommendation for this track; Beginner when chosen without one.</param>
+    public StudentTrack(Guid studentId, Guid trackId, TrackChoiceSource source, TrackLevel level, DateTime selectedUtc)
     {
         StudentId = studentId;
         TrackId = trackId;
         Source = source;
+        Level = level;
         Status = StudentTrackStatus.Active;
         SelectedUtc = selectedUtc;
     }
@@ -25,6 +27,9 @@ public sealed class StudentTrack : Entity
     public Track Track { get; private set; } = null!;
     public StudentTrackStatus Status { get; private set; }
     public TrackChoiceSource Source { get; private set; }
+
+    /// <summary>Where the student starts in this track's lessons (see <see cref="Learning.LessonPath"/>).</summary>
+    public TrackLevel Level { get; private set; }
     public DateTime SelectedUtc { get; private set; }
     public DateTime? EndedUtc { get; private set; }
 

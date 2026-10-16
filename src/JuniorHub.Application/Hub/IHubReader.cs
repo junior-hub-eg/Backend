@@ -18,8 +18,8 @@ public sealed record HubSnapshot(
     SimulationFacts? LastSimulation,
     IReadOnlyList<LinkedLessonFacts> LinkedLessons);
 
-/// <summary>The active track and how many of its lessons the student has finished.</summary>
-public sealed record ActiveTrackFacts(string Code, string Name, int LessonsDone, int LessonsTotal);
+/// <summary>The active track, the student's level in it, and how many of its lessons the student has finished.</summary>
+public sealed record ActiveTrackFacts(string Code, string Name, TrackLevel Level, int LessonsDone, int LessonsTotal);
 
 public sealed record MentorFacts(Guid Id, string FullName, string Title, string PhotoUrl);
 
@@ -32,4 +32,4 @@ public sealed record SimulationFacts(string Role, string CompanyName, int ScoreP
 /// A lesson of the active track that links to a school lesson of the student's grade (BR-09), in lesson order.
 /// </summary>
 public sealed record LinkedLessonFacts(
-    Guid LessonId, string LessonTitle, SchoolSubject Subject, string SchoolLessonTitle, bool Done);
+    Guid LessonId, string LessonTitle, TrackLevel Level, SchoolSubject Subject, string SchoolLessonTitle, bool Done);

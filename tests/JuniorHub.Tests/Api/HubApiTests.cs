@@ -50,6 +50,7 @@ public sealed class HubApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var courses = hub.GetProperty("courses");
         Assert.True(courses.GetProperty("hasTrack").GetBoolean());
         Assert.Equal("FRONTEND", courses.GetProperty("track").GetProperty("code").GetString());
+        Assert.Equal("Beginner", courses.GetProperty("level").GetString());
         Assert.Equal(25m, courses.GetProperty("progressPercent").GetDecimal());
 
         Assert.Equal("Sara El-Masry", hub.GetProperty("mentorship").GetProperty("mentor").GetProperty("fullName").GetString());
@@ -57,6 +58,19 @@ public sealed class HubApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var school = hub.GetProperty("thisWeekAtSchool");
         Assert.Equal("Functions", school.GetProperty("lessonTitle").GetString());
         Assert.Equal("Math · Linear functions", school.GetProperty("label").GetString());
+    }
+
+    [Fact]
+    public async Task An_intermediate_student_is_sent_to_the_first_lesson_of_their_level()
+    {
+        // Seeded with Frontend at Intermediate: starts at Conditions (passed), so Variables and Functions are skipped
+        // and the next linked lesson is the Advanced one.
+        var hub = await HubAsync("hamza.ayman@juniorhub.demo");
+
+        Assert.Equal("Intermediate", hub.GetProperty("courses").GetProperty("level").GetString());
+        var school = hub.GetProperty("thisWeekAtSchool");
+        Assert.Equal("Functions with two inputs", school.GetProperty("lessonTitle").GetString());
+        Assert.Equal("Science · Speed, distance and time", school.GetProperty("label").GetString());
     }
 
     [Fact]

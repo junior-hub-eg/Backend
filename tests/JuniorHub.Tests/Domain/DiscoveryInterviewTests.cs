@@ -21,9 +21,9 @@ public sealed class DiscoveryInterviewTests
 
     private static TrackRecommendation[] TopThree() =>
     [
-        new(Guid.NewGuid(), 86, "You enjoy seeing your work on screen."),
-        new(Guid.NewGuid(), 74, "You like making things look good."),
-        new(Guid.NewGuid(), 61, "You like finding patterns."),
+        new(Guid.NewGuid(), 86, "You enjoy seeing your work on screen.", TrackLevel.Beginner, "You are new to code."),
+        new(Guid.NewGuid(), 74, "You like making things look good.", TrackLevel.Intermediate, "You have designed screens before."),
+        new(Guid.NewGuid(), 61, "You like finding patterns.", TrackLevel.Beginner, "You are new to data."),
     ];
 
     [Fact]
@@ -81,6 +81,16 @@ public sealed class DiscoveryInterviewTests
         Assert.Equal(InterviewStatus.Completed, interview.Status);
         Assert.Equal([1, 2, 3], interview.Recommendations.Select(r => r.Rank));
         Assert.Equal([86, 74, 61], interview.Recommendations.Select(r => r.MatchPercent));
+        Assert.Equal([TrackLevel.Beginner, TrackLevel.Intermediate, TrackLevel.Beginner], interview.Recommendations.Select(r => r.Level));
+    }
+
+    [Fact]
+    public void A_result_without_a_level_reason_is_rejected()
+    {
+        var top = TopThree();
+        top[2] = top[2] with { LevelReason = " " };
+
+        Assert.Throws<DomainException>(() => DiscoveryInterview.ValidateRecommendations(top));
     }
 
     [Fact]

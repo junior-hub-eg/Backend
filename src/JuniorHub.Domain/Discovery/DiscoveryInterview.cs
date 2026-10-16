@@ -90,7 +90,10 @@ public sealed class DiscoveryInterview : Entity
         ValidateRecommendations(topTracks);
 
         for (var i = 0; i < topTracks.Count; i++)
-            _recommendations.Add(new DiscoveryRecommendation(Id, topTracks[i].TrackId, i + 1, topTracks[i].MatchPercent, topTracks[i].Reason));
+        {
+            var t = topTracks[i];
+            _recommendations.Add(new DiscoveryRecommendation(Id, t.TrackId, i + 1, t.MatchPercent, t.Reason, t.Level, t.LevelReason));
+        }
 
         AiSummary = summary;
         ResultSource = source;
@@ -118,6 +121,8 @@ public sealed class DiscoveryInterview : Entity
             throw new DomainException("INVALID_RESULT", "Match % must be in descending order.");
         if (topTracks.Any(t => string.IsNullOrWhiteSpace(t.Reason)))
             throw new DomainException("INVALID_RESULT", "Every recommendation needs a reason.");
+        if (topTracks.Any(t => !Enum.IsDefined(t.Level) || string.IsNullOrWhiteSpace(t.LevelReason)))
+            throw new DomainException("INVALID_RESULT", "Every recommendation needs a level and the reason for it.");
     }
 
     private void EnsureInProgress()
@@ -130,5 +135,8 @@ public sealed class DiscoveryInterview : Entity
         mode == AnswerMode.Voice ? InterviewMode.Voice : InterviewMode.Text;
 }
 
-/// <summary>One of the top 3 tracks as produced by the AI service or the fallback, in rank order.</summary>
-public sealed record TrackRecommendation(Guid TrackId, int MatchPercent, string Reason);
+/// <summary>
+/// One of the top 3 tracks as produced by the AI service or the fallback, in rank order, with the student's
+/// level in that track and why.
+/// </summary>
+public sealed record TrackRecommendation(Guid TrackId, int MatchPercent, string Reason, TrackLevel Level, string LevelReason);

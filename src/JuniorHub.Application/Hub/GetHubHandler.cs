@@ -2,6 +2,7 @@ using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
 using JuniorHub.Application.Students;
 using JuniorHub.Domain.Interns;
+using JuniorHub.Domain.Learning;
 
 namespace JuniorHub.Application.Hub;
 
@@ -28,8 +29,8 @@ public sealed class GetHubHandler(ICurrentStudent currentStudent, IHubReader rea
 
     // US-04: "Find your track" when there is no track, otherwise the track and its progress.
     private static CoursesStatus Courses(ActiveTrackFacts? track) => track is null
-        ? new CoursesStatus(false, null, null)
-        : new CoursesStatus(true, new TrackCard(track.Code, track.Name),
+        ? new CoursesStatus(false, null, null, null)
+        : new CoursesStatus(true, new TrackCard(track.Code, track.Name), track.Level.ToString(),
             track.LessonsTotal == 0 ? null : Sprint.CalculateProgressPercent(track.LessonsDone, track.LessonsTotal));
 
     // BR-11: squad progress is done tasks ÷ all tasks in the current sprint.
@@ -46,10 +47,10 @@ public sealed class GetHubHandler(ICurrentStudent currentStudent, IHubReader rea
         last is null ? "NotStarted" : "Completed",
         last is null ? null : new SimulationResult(last.Role, last.CompanyName, last.ScorePercent, last.Passed, last.CompletedUtc));
 
-    // FR-HUB-03: the first unfinished linked lesson of the active track, or nothing.
+    // FR-HUB-03: the first unfinished linked lesson of the active track, from the student's starting point, or nothing.
     private static SchoolLessonCard? ThisWeekAtSchool(HubSnapshot facts) =>
         facts.ActiveTrack is null ? null
-        : facts.LinkedLessons.FirstOrDefault(l => !l.Done) is { } next
+        : LessonPath.FromLevel(facts.LinkedLessons, l => l.Level, facts.ActiveTrack.Level).FirstOrDefault(l => !l.Done) is { } next
             ? new SchoolLessonCard(next.LessonId, next.LessonTitle, next.Subject.ToString(), next.SchoolLessonTitle,
                 $"{next.Subject} · {next.SchoolLessonTitle}")
             : null;
@@ -65,7 +66,8 @@ public sealed record HubResponse(
     RecruitmentStatus Recruitment,
     SchoolLessonCard? ThisWeekAtSchool);
 
-public sealed record CoursesStatus(bool HasTrack, TrackCard? Track, decimal? ProgressPercent);
+/// <summary>Level: Beginner, Intermediate or Advanced, where the student starts in the track.</summary>
+public sealed record CoursesStatus(bool HasTrack, TrackCard? Track, string? Level, decimal? ProgressPercent);
 public sealed record TrackCard(string Code, string Name);
 public sealed record MentorshipStatus(MentorCard? Mentor);
 public sealed record MentorCard(Guid Id, string FullName, string Title, string PhotoUrl);

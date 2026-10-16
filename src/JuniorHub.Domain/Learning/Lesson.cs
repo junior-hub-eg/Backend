@@ -1,4 +1,5 @@
 using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
 
 namespace JuniorHub.Domain.Learning;
 
@@ -18,6 +19,9 @@ public sealed class Lesson : Entity
     public required string TryItStarterCode { get; set; }
     public required string TryItExpectedOutput { get; set; }
     public int XpReward { get; set; }
+
+    /// <summary>The level this lesson is for. A student starts at the first lesson at or above their level.</summary>
+    public TrackLevel Level { get; set; }
     public int SortOrder { get; set; }
 
     public ICollection<LessonQuestion> Questions { get; } = new List<LessonQuestion>();

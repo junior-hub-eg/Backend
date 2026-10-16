@@ -56,7 +56,7 @@ internal sealed record QuizQuestionContent(string Prompt, List<string> Options, 
 internal sealed record LearningFile(List<ModuleContent> Modules);
 internal sealed record ModuleContent(string Key, string TrackCode, string Title, List<LessonContent> Lessons);
 internal sealed record LessonContent(
-    string Key, string Title, string Concept, string VideoUrl, int DurationSeconds,
+    string Key, string Title, string Concept, TrackLevel Level, string VideoUrl, int DurationSeconds,
     string TryItStarterCode, string TryItExpectedOutput, List<LessonQuestionContent> Questions, LessonLinkContent? Link);
 internal sealed record LessonQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string HelpIfWrong, bool IsSchoolLinked);
 internal sealed record LessonLinkContent(

@@ -160,6 +160,16 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("InterviewId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("LevelReason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("MatchPercent")
                         .HasColumnType("int");
 
@@ -367,6 +377,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("DurationSeconds")
                         .HasColumnType("int");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<Guid>("ModuleId")
                         .HasColumnType("uniqueidentifier");
@@ -1087,6 +1102,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("EndedUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<DateTime>("SelectedUtc")
                         .HasColumnType("datetime2");

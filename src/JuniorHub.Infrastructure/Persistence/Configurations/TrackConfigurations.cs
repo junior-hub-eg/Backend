@@ -96,6 +96,7 @@ internal sealed class DiscoveryRecommendationConfiguration : IEntityTypeConfigur
     public void Configure(EntityTypeBuilder<DiscoveryRecommendation> builder)
     {
         builder.Property(x => x.Reason).HasMaxLength(300);
+        builder.Property(x => x.LevelReason).HasMaxLength(300);
         builder.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId);
 
         // DR-06

@@ -201,6 +201,7 @@ internal sealed class DemoSeedBuilder
                     ModuleId = module.Id,
                     Title = l.Title,
                     Concept = l.Concept,
+                    Level = l.Level,
                     VideoUrl = l.VideoUrl,
                     DurationSeconds = l.DurationSeconds,
                     TryItStarterCode = l.TryItStarterCode,
@@ -426,21 +427,23 @@ internal sealed class DemoSeedBuilder
 
             var start = _now.AddDays(-(3 + i % 4)).AddHours(-(i % 6)).AddMinutes(-7 * i);
             var tookInterview = i % 4 != 3;
-            if (tookInterview) AddInterview(student, track, i, start);
+            // Chosen without an interview: Beginner (decision of 16 Oct 2026).
+            var level = tookInterview ? AddInterview(student, track, i, start) : TrackLevel.Beginner;
 
             var chosen = start.AddMinutes(20);
             _seed.StudentTracks.Add(new StudentTrack(student.Id, track.Id,
-                tookInterview ? TrackChoiceSource.Recommended : TrackChoiceSource.ManualChoice, chosen));
+                tookInterview ? TrackChoiceSource.Recommended : TrackChoiceSource.ManualChoice, level, chosen));
             student.SetActiveTrack(track.Id);
             Record(student, ActivityType.TrackChosen, $"Chose the {track.Name} track", track.Id, chosen);
 
             AddVideosAndQuiz(student, track, chosen);
-            if (track.HasLessons) AddLessons(student, passed: 1 + i % _lessons.Count, chosen);
+            if (track.HasLessons) AddLessons(student, level, passed: 1 + i % _lessons.Count, chosen);
             if (i % 2 == 0) AddMentor(student, track, i, chosen.AddHours(1));
         }
     }
 
-    private void AddInterview(Student student, Track track, int index, DateTime start)
+    /// <summary>Adds a completed interview and returns the level it gave for <paramref name="track"/>.</summary>
+    private TrackLevel AddInterview(Student student, Track track, int index, DateTime start)
     {
         var interview = new DiscoveryInterview(student.Id, start);
         var answers = InterviewAnswers(track.Code);
@@ -455,11 +458,13 @@ internal sealed class DemoSeedBuilder
         var position = trackOrder.IndexOf(track.Code);
         var second = _tracksByCode[trackOrder[(position + 1) % trackOrder.Count]];
         var third = _tracksByCode[trackOrder[(position + 2) % trackOrder.Count]];
+        // Most seeded students are beginners; every third one already has some experience.
+        var level = index % 3 == 2 ? TrackLevel.Intermediate : TrackLevel.Beginner;
         TrackRecommendation[] top =
         [
-            new(track.Id, 84 + index % 7, track.ShortDescription),
-            new(second.Id, 70 + index % 5, second.ShortDescription),
-            new(third.Id, 55 + index % 6, third.ShortDescription),
+            new(track.Id, 84 + index % 7, track.ShortDescription, level, LevelReasons[level]),
+            new(second.Id, 70 + index % 5, second.ShortDescription, TrackLevel.Beginner, LevelReasons[TrackLevel.Beginner]),
+            new(third.Id, 55 + index % 6, third.ShortDescription, TrackLevel.Beginner, LevelReasons[TrackLevel.Beginner]),
         ];
 
         var completed = start.AddMinutes(8);
@@ -468,7 +473,15 @@ internal sealed class DemoSeedBuilder
             ResultSource.Ai, SeedPromptVersion, SeedPromptVersion, completed);
         _seed.DiscoveryInterviews.Add(interview);
         Record(student, ActivityType.DiscoveryCompleted, "Completed Track Discovery", interview.Id, completed);
+        return level;
     }
+
+    private static readonly Dictionary<TrackLevel, string> LevelReasons = new()
+    {
+        [TrackLevel.Beginner] = "You are new to this, so you will start from the first steps.",
+        [TrackLevel.Intermediate] = "You have already tried this a little, so you can skip the very first steps.",
+        [TrackLevel.Advanced] = "You have built real things in this area already.",
+    };
 
     private void AddVideosAndQuiz(Student student, Track track, DateTime chosen)
     {
@@ -489,9 +502,11 @@ internal sealed class DemoSeedBuilder
         Record(student, ActivityType.TrackQuizPassed, $"Passed the {track.Name} track quiz", track.Id, passedAt);
     }
 
-    private void AddLessons(Student student, int passed, DateTime chosen)
+    /// <summary>Progress from the student's starting point (<see cref="LessonPath"/>): the first lessons passed, the next one open.</summary>
+    private void AddLessons(Student student, TrackLevel level, int passed, DateTime chosen)
     {
-        foreach (var ((lesson, badge), j) in _lessons.Select((l, j) => (l, j)))
+        var path = LessonPath.FromLevel(_lessons, l => l.Lesson.Level, level);
+        foreach (var ((lesson, badge), j) in path.Select((l, j) => (l, j)))
         {
             if (j > passed) break;
             var opened = chosen.AddHours(16 * (j + 1));

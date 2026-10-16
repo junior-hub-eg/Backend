@@ -44,6 +44,7 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `POST /auth/register`, `/auth/register/confirm`, `/auth/codes/resend` | Self sign-up with an email code |
 | `POST /auth/password/forgot`, `/auth/password/verify-code`, `/auth/password/reset` | Forgot password with an email code |
 | `GET /me`, `GET /hub` | Profile; services hub |
+| `POST /discovery/interviews`, `GET /discovery/interviews/current`, `POST /discovery/interviews/{id}/answers`, `/finish`, `/abandon` | Track Discovery: the AI interview, top 3 tracks with a level each |
 
 Email codes are in demo mode: nothing is sent, the message is written to the log, and in the
 Development and Demo environments every code is `123456` (`OneTimeCodes:DemoCode`; the API refuses to
@@ -54,6 +55,21 @@ Seeded students waiting for activation (codes valid 30 days after a reset): Salm
 Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
 
 Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
+
+## Discovery AI service
+
+The contract for the AI engineer is `docs/discovery-ai-contract.md`. Until the service is ready the API uses an
+in-process mock with the same contract (`DiscoveryAi:Mode` = `Mock`, the default). To switch to the real service:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out discovery-ai-private.pem
+openssl rsa -in discovery-ai-private.pem -pubout -out discovery-ai-public.pem
+```
+
+Send `discovery-ai-public.pem` to the AI engineer. On the server set `DiscoveryAi__Mode=Http`,
+`DiscoveryAi__BaseUrl=<service URL>` and `DiscoveryAi__SigningKeyPem=<contents of discovery-ai-private.pem>`.
+Never commit the private key. If the service fails or is slow (20 s per turn, 30 s for the result), the interview
+falls back to the fixed questions and the prepared result (`Discovery` section).
 
 ## Database
 

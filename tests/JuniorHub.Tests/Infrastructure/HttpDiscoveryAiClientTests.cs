@@ -51,7 +51,7 @@ public sealed class HttpDiscoveryAiClientTests : IDisposable
 
         Assert.Equal("/v1/discovery/turns", _service.Path);
         var body = JsonDocument.Parse(_service.Body!).RootElement;
-        foreach (var field in new[] { "interview_id", "student_ref", "grade", "tracks", "history", "answer", "max_questions", "speak" })
+        foreach (var field in new[] { "interview_id", "student_ref", "grade", "tracks", "history", "answer", "max_questions", "speak", "path", "chosen_track_code" })
             Assert.True(body.TryGetProperty(field, out _), field);
         Assert.Equal("AQID", body.GetProperty("answer").GetProperty("audio_base64").GetString());
         Assert.Equal("audio/webm", body.GetProperty("answer").GetProperty("audio_mime_type").GetString());

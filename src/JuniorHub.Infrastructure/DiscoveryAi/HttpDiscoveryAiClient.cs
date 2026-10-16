@@ -36,7 +36,7 @@ internal sealed class HttpDiscoveryAiClient(
                 ? new AnswerWire(a.OrderIndex, a.QuestionText,
                     a.Audio is null ? null : Convert.ToBase64String(a.Audio), a.Audio is null ? null : a.AudioMimeType, a.Transcript)
                 : null,
-            request.MaxQuestions, request.Speak);
+            request.MaxQuestions, request.Speak, request.Path, request.ChosenTrackCode);
 
         var response = await PostAsync<TurnResponseWire>("v1/discovery/turns", body, options.Value.TurnTimeoutSeconds, cancellationToken);
         if (response.Value is not { } turn) return AiCallResult<AiTurn>.Failed(response.FailureReason!);
@@ -50,7 +50,8 @@ internal sealed class HttpDiscoveryAiClient(
 
     public async Task<AiCallResult<AiResult>> ResultAsync(AiResultRequest request, CancellationToken cancellationToken)
     {
-        var body = new ResultWire(request.InterviewId, request.StudentRef, request.Grade, Tracks(request.Tracks), Exchanges(request.Responses));
+        var body = new ResultWire(request.InterviewId, request.StudentRef, request.Grade, Tracks(request.Tracks), Exchanges(request.Responses),
+            request.Path, request.ChosenTrackCode);
 
         var response = await PostAsync<ResultResponseWire>("v1/discovery/results", body, options.Value.ResultTimeoutSeconds, cancellationToken);
         if (response.Value is not { } result) return AiCallResult<AiResult>.Failed(response.FailureReason!);
@@ -113,8 +114,9 @@ internal sealed class HttpDiscoveryAiClient(
     internal sealed record ExchangeWire(int OrderIndex, string QuestionText, string Transcript);
     internal sealed record AnswerWire(int OrderIndex, string QuestionText, string? AudioBase64, string? AudioMimeType, string? Transcript);
     internal sealed record TurnWire(Guid InterviewId, Guid StudentRef, int? Grade, List<TrackWire> Tracks, List<ExchangeWire> History,
-        AnswerWire? Answer, int MaxQuestions, bool Speak);
-    internal sealed record ResultWire(Guid InterviewId, Guid StudentRef, int? Grade, List<TrackWire> Tracks, List<ExchangeWire> Responses);
+        AnswerWire? Answer, int MaxQuestions, bool Speak, DiscoveryPath Path, string? ChosenTrackCode);
+    internal sealed record ResultWire(Guid InterviewId, Guid StudentRef, int? Grade, List<TrackWire> Tracks, List<ExchangeWire> Responses,
+        DiscoveryPath Path, string? ChosenTrackCode);
 
     internal sealed record MetaWire(string? PromptVersion, string? ModelId, int? LatencyMs);
     internal sealed record AnsweredWire(int OrderIndex, string? Transcript);

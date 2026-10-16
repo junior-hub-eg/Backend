@@ -85,6 +85,36 @@ public sealed class DiscoveryInterviewTests
     }
 
     [Fact]
+    public void An_exploring_student_starts_every_track_at_beginner()
+    {
+        var interview = new DiscoveryInterview(Guid.NewGuid(), Now, path: DiscoveryPath.Exploring);
+        interview.AskQuestion("Q1?", QuestionSource.Ai, Now);
+        interview.Answer(1, "I do not know yet.", AnswerMode.Text, Now);
+
+        interview.Complete(TopThree(), null, ResultSource.Ai, null, null, Now);
+
+        Assert.All(interview.Recommendations, r => Assert.Equal(TrackLevel.Beginner, r.Level));
+        Assert.All(interview.Recommendations, r => Assert.Equal(DiscoveryInterview.ExploringLevelReason, r.LevelReason));
+    }
+
+    [Fact]
+    public void The_track_a_student_chose_must_come_first()
+    {
+        var top = TopThree();
+        var interview = new DiscoveryInterview(Guid.NewGuid(), Now, path: DiscoveryPath.KnowsTrack, chosenTrackId: top[1].TrackId);
+
+        Assert.Throws<DomainException>(() => interview.ApplyPathRules(top));
+        Assert.Equal(top[1].TrackId, interview.ApplyPathRules([top[1] with { MatchPercent = 90 }, top[0], top[2]])[0].TrackId);
+    }
+
+    [Fact]
+    public void Knowing_the_track_needs_the_track()
+    {
+        Assert.Throws<ArgumentException>(() => new DiscoveryInterview(Guid.NewGuid(), Now, path: DiscoveryPath.KnowsTrack));
+        Assert.Throws<ArgumentException>(() => new DiscoveryInterview(Guid.NewGuid(), Now, path: DiscoveryPath.Unsure, chosenTrackId: Guid.NewGuid()));
+    }
+
+    [Fact]
     public void A_result_without_a_level_reason_is_rejected()
     {
         var top = TopThree();

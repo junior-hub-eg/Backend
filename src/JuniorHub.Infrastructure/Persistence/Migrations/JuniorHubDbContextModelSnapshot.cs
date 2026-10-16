@@ -111,6 +111,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1500)
                         .HasColumnType("nvarchar(1500)");
 
+                    b.Property<Guid?>("ChosenTrackId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("CompletedUtc")
                         .HasColumnType("datetime2");
 
@@ -125,6 +128,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<string>("ModelId")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("PromptVersion")
                         .HasMaxLength(60)
@@ -146,6 +154,8 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ChosenTrackId");
 
                     b.HasIndex("StudentId");
 
@@ -1129,11 +1139,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentId")
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("StudentId", "TrackId")
                         .IsUnique()
                         .HasFilter("[Status] = N'Active'");
-
-                    b.HasIndex("TrackId");
 
                     b.ToTable("StudentTracks", "jh");
                 });
@@ -1414,6 +1424,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("JuniorHub.Domain.Discovery.DiscoveryInterview", b =>
                 {
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("ChosenTrackId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("JuniorHub.Domain.People.Student", null)
                         .WithMany()
                         .HasForeignKey("StudentId")

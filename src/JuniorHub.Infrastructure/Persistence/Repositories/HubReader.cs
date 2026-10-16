@@ -24,7 +24,7 @@ internal sealed class HubReader(JuniorHubDbContext db) : IHubReader
         {
             var track = await db.Tracks.AsNoTracking().SingleAsync(t => t.Id == trackId, cancellationToken);
             var level = await db.StudentTracks.AsNoTracking()
-                .Where(t => t.StudentId == studentId && t.Status == StudentTrackStatus.Active)
+                .Where(t => t.StudentId == studentId && t.TrackId == trackId && t.Status == StudentTrackStatus.Active)
                 .Select(t => (TrackLevel?)t.Level)
                 .SingleOrDefaultAsync(cancellationToken) ?? TrackLevel.Beginner;
             var lessons = await db.Lessons.AsNoTracking()
@@ -42,7 +42,10 @@ internal sealed class HubReader(JuniorHubDbContext db) : IHubReader
                 })
                 .ToListAsync(cancellationToken);
 
-            activeTrack = new ActiveTrackFacts(track.Code, track.Name, level, lessons.Count(l => doneLessonIds.Contains(l.Id)), lessons.Count);
+            var trackCount = await db.StudentTracks.AsNoTracking()
+                .CountAsync(t => t.StudentId == studentId && t.Status == StudentTrackStatus.Active, cancellationToken);
+            activeTrack = new ActiveTrackFacts(track.Code, track.Name, level, lessons.Count(l => doneLessonIds.Contains(l.Id)), lessons.Count,
+                Math.Max(1, trackCount));
             linkedLessons = lessons.Where(l => l.Link is not null)
                 .Select(l => new LinkedLessonFacts(l.Id, l.Title, l.Level, l.Link!.Subject, l.Link.Title, doneLessonIds.Contains(l.Id)))
                 .ToList();

@@ -15,8 +15,8 @@ public sealed class OneTimeCodeOptions
     [Range(1, 60)] public int ResetTicketMinutes { get; init; } = 15;
 
     /// <summary>
-    /// Demo mode only: every code is this value, so the presenter knows it. Never set in Production;
-    /// the Api refuses to start if it is.
+    /// Demo mode only: every code is this value, so the presenter knows it. Used only while emails are not really
+    /// sent; with SMTP on, every code is random and goes to the student's inbox. Never set in Production.
     /// </summary>
-    [RegularExpression(@"^\d{6}$")] public string? DemoCode { get; init; }
+    [RegularExpression(@"^\d{6}$")] public string? DemoCode { get; set; }
 }

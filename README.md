@@ -46,15 +46,37 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `GET /me`, `GET /hub` | Profile; services hub |
 | `POST /discovery/interviews`, `GET /discovery/interviews/current`, `POST /discovery/interviews/{id}/answers`, `/finish`, `/abandon` | Track Discovery: the AI interview, top 3 tracks with a level each |
 
-Email codes are in demo mode: nothing is sent, the message is written to the log, and in the
-Development and Demo environments every code is `123456` (`OneTimeCodes:DemoCode`; the API refuses to
-start in Production if it is set). The `/auth` endpoints allow 30 requests per minute per IP
+Email codes: with `Email__Smtp__Enabled=true` (and `Email__Smtp__Host`, `__Port`, `__From`, `__UserName`,
+`__Password`) the API sends real emails and every code is random. Without SMTP nothing is sent, the message is
+written to the log, and in the Development and Demo environments every code is `123456`
+(`OneTimeCodes:DemoCode`, ignored while SMTP is on; the API refuses to start in Production if it is set).
+If the mail server fails, the student gets `EMAIL_NOT_SENT` (503) and can try again. The `/auth` endpoints allow 30 requests per minute per IP
 (`RateLimiting:AuthPerMinute`).
 
 Seeded students waiting for activation (codes valid 30 days after a reset): Salma Fathy `K7M4QZ`,
 Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
 
 Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
+
+## Production deployment
+
+`src/JuniorHub.Api/appsettings.Production.json` is deliberately secret-free. Set these values in
+the hosting provider's protected environment-variable/secret store before starting the app:
+
+```text
+ConnectionStrings__JuniorHub=<SQL Server connection string with Encrypt=True;TrustServerCertificate=False>
+Jwt__SigningKey=<new random key of at least 32 bytes>
+Email__Smtp__Host=<SMTP relay host>
+Email__Smtp__From=<verified sender address>
+Email__Smtp__UserName=<SMTP username, if required>
+Email__Smtp__Password=<SMTP password, if required>
+DiscoveryAi__BaseUrl=https://<AI service>
+DiscoveryAi__SigningKeyPem=<RSA private PEM>
+```
+
+Production refuses to start with demo mode, mock AI, a logging-only email sender, wildcard hosts,
+non-TLS SMTP, or non-HTTPS browser origins. Run database migrations as a deployment step, then call `/health`.
+Do not put connection strings, JWT keys, or SMTP credentials in `appsettings*.json`.
 
 ## Discovery AI service
 

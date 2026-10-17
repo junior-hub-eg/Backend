@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 using JuniorHub.Application.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace JuniorHub.Infrastructure.Email;

@@ -26,12 +26,16 @@ public static class DependencyInjection
     /// Registers implementations of the Application layer's interfaces. The connection string is read
     /// when the DbContext is first used, so tools and tests can build the app without a database.
     /// </summary>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool isProduction = false)
     {
+        // Production checks the connection string at start-up; elsewhere it is read when the DbContext is first
+        // used, so tools and tests can build the app without a database.
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        var missing = $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets.";
+        if (isProduction) ValidateProductionConnectionString(connectionString ?? throw new InvalidOperationException(missing));
+
         services.AddDbContext<JuniorHubDbContext>(options => options.UseSqlServer(
-            configuration.GetConnectionString(ConnectionStringName)
-                ?? throw new InvalidOperationException(
-                    $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets."),
+            connectionString ?? throw new InvalidOperationException(missing),
             sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", JuniorHubDbContext.Schema)));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<JuniorHubDbContext>());
@@ -47,7 +51,23 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddOptions<OneTimeCodeOptions>().Bind(configuration.GetSection(OneTimeCodeOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<IOneTimeCodeStore, OneTimeCodeStore>();
-        services.AddSingleton<IEmailSender, DemoEmailSender>();
+        var smtp = configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
+        services.AddOptions<SmtpOptions>().Bind(configuration.GetSection(SmtpOptions.SectionName)).ValidateDataAnnotations();
+        if (smtp.Enabled)
+        {
+            services.AddOptions<SmtpOptions>().ValidateOnStart();
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+            // Real emails: real codes. The fixed demo code only stands in while nothing is sent.
+            services.PostConfigure<OneTimeCodeOptions>(codes => codes.DemoCode = null);
+        }
+        else
+        {
+            if (isProduction)
+                throw new InvalidOperationException("Email:Smtp:Enabled must be true in Production.");
+            services.AddSingleton<IEmailSender, DemoEmailSender>();
+        }
+        if (isProduction && !smtp.EnableSsl)
+            throw new InvalidOperationException("Email:Smtp:EnableSsl must be true in Production.");
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
@@ -58,6 +78,13 @@ public static class DependencyInjection
         services.Configure<DiscoveryOptions>(configuration.GetSection(DiscoveryOptions.SectionName));
         services.AddOptions<DiscoveryAiOptions>().Bind(configuration.GetSection(DiscoveryAiOptions.SectionName)).ValidateDataAnnotations();
         var ai = configuration.GetSection(DiscoveryAiOptions.SectionName).Get<DiscoveryAiOptions>() ?? new DiscoveryAiOptions();
+        if (isProduction)
+        {
+            if (ai.Mode != DiscoveryAiMode.Http)
+                throw new InvalidOperationException("DiscoveryAi:Mode must be Http in Production.");
+            if (string.IsNullOrWhiteSpace(ai.BaseUrl) || string.IsNullOrWhiteSpace(ai.SigningKeyPem))
+                throw new InvalidOperationException("DiscoveryAi:BaseUrl and DiscoveryAi:SigningKeyPem must be set in Production.");
+        }
         if (ai.Mode == DiscoveryAiMode.Http)
         {
             services.AddSingleton<ServiceTokenSigner>();
@@ -74,5 +101,14 @@ public static class DependencyInjection
         services.AddScoped<IHubReader, HubReader>();
 
         return services;
+    }
+
+    private static void ValidateProductionConnectionString(string connectionString)
+    {
+        var builder = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = connectionString };
+        if (builder.TryGetValue("Encrypt", out var encrypt) && string.Equals(Convert.ToString(encrypt), "false", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The production SQL connection must use encryption (Encrypt=True or Strict).");
+        if (builder.TryGetValue("TrustServerCertificate", out var trustCertificate) && bool.TryParse(Convert.ToString(trustCertificate), out var trusted) && trusted)
+            throw new InvalidOperationException("TrustServerCertificate must be false in Production. Configure a valid database certificate.");
     }
 }

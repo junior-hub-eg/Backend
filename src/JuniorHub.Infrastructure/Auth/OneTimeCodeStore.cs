@@ -23,7 +23,7 @@ internal sealed class OneTimeCodeStore(JuniorHubDbContext db, IOptions<OneTimeCo
         // A new code replaces the old ones.
         foreach (var old in open) old.ConsumedUtc = nowUtc;
 
-        var code = Settings.DemoCode ?? RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var code = string.IsNullOrEmpty(Settings.DemoCode) ? RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6") : Settings.DemoCode;
         db.OneTimeCodes.Add(new StoredOneTimeCode
         {
             UserId = userId,

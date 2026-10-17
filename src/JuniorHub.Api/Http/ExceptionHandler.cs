@@ -1,3 +1,4 @@
+using JuniorHub.Application.Abstractions;
 using JuniorHub.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +13,13 @@ internal sealed class ExceptionHandler(IProblemDetailsService problemDetails, IL
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
-        var (status, code, title) = exception is DomainException domain
-            ? (StatusCodes.Status409Conflict, domain.Code, domain.Message)
-            : (StatusCodes.Status500InternalServerError, "UNEXPECTED_ERROR", "Something went wrong. Please try again.");
+        var (status, code, title) = exception switch
+        {
+            DomainException domain => (StatusCodes.Status409Conflict, domain.Code, domain.Message),
+            EmailDeliveryException => (StatusCodes.Status503ServiceUnavailable, "EMAIL_NOT_SENT",
+                "We couldn't send the email right now. Please try again in a minute."),
+            _ => (StatusCodes.Status500InternalServerError, "UNEXPECTED_ERROR", "Something went wrong. Please try again."),
+        };
 
         if (status == StatusCodes.Status500InternalServerError)
             logger.LogError(exception, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);

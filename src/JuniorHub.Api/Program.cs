@@ -9,13 +9,14 @@ using JuniorHub.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
     .AddApplication()
-    .AddInfrastructure(builder.Configuration);
+    .AddInfrastructure(builder.Configuration, builder.Environment.IsProduction());
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
@@ -68,6 +69,19 @@ builder.Services.AddAuthRateLimits(builder.Configuration);
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 builder.Services.AddSwagger();
 
+if (builder.Environment.IsProduction())
+{
+    var origins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+    if (origins.Length == 0 || origins.Any(origin => !Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+        throw new InvalidOperationException("Production requires one or more HTTPS AllowedOrigins.");
+
+    if (builder.Configuration["AllowedHosts"] is null or "*" or "")
+        throw new InvalidOperationException("Production requires explicit AllowedHosts.");
+
+    if (builder.Configuration.GetValue<bool>("Demo:Enabled"))
+        throw new InvalidOperationException("Demo mode must not be enabled in Production.");
+}
+
 // BR-05: an uploaded voice answer must never touch the disk. Form files are buffered to temp files above
 // MemoryBufferThreshold, so keep the whole answer (up to the 10 MB limit) in memory.
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
@@ -81,6 +95,19 @@ if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configur
     throw new InvalidOperationException($"{OneTimeCodeOptions.SectionName}:DemoCode is set in Production. Remove it.");
 
 var app = builder.Build();
+
+// IIS and other reverse proxies terminate TLS before the request reaches the app.
+// Forwarded headers must be processed before HTTPS redirection and rate limiting.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+});
+
+if (app.Environment.IsProduction())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 // dotnet run --project src/JuniorHub.Api -- seed
 //   Brings the schema up to date and loads the demo data into an empty database (FR-DEMO-01).
@@ -122,7 +149,9 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous().ExcludeFromDescription();
-app.MapGet("/", () => Results.Redirect("/swagger")).AllowAnonymous().ExcludeFromDescription();
+app.MapGet("/", () => app.Environment.IsProduction()
+    ? Results.Ok(new { status = "ok" })
+    : Results.Redirect("/swagger")).AllowAnonymous().ExcludeFromDescription();
 
 app.Run();
 

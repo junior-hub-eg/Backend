@@ -86,11 +86,35 @@ public sealed class HttpDiscoveryAiClientTests : IDisposable
     }
 
     [Fact]
-    public async Task A_result_without_a_level_is_a_failure()
+    public async Task A_result_without_a_level_starts_at_beginner()
     {
+        // The AI service's english-switch-and-api-docs contract returns no level yet.
         _service.Respond("""{ "recommendations": [ { "rank": 1, "track_code": "FRONTEND", "match_percent": 86, "reason": "r" } ], "summary": "s" }""");
 
+        var result = await Client().ResultAsync(new AiResultRequest(Guid.NewGuid(), Guid.NewGuid(), 9, [], []), default);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(TrackLevel.Beginner, result.Value!.Recommendations[0].Level);
+        Assert.Equal("", result.Value.Recommendations[0].LevelReason);
+    }
+
+    [Fact]
+    public async Task A_result_without_a_track_code_is_a_failure()
+    {
+        _service.Respond("""{ "recommendations": [ { "rank": 1, "match_percent": 86, "reason": "r", "level": "Beginner" } ], "summary": "s" }""");
+
         Assert.False((await Client().ResultAsync(new AiResultRequest(Guid.NewGuid(), Guid.NewGuid(), 9, [], []), default)).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_student_without_a_grade_is_sent_as_grade_9()
+    {
+        // The AI service requires a grade; students who registered alone have none.
+        _service.Respond("""{ "answered": null, "next_question": { "order_index": 1, "question_text": "Hi?" }, "finished": false, "meta": {} }""");
+
+        await Client().TurnAsync(Turn(null) with { Grade = null }, default);
+
+        Assert.Equal(9, JsonDocument.Parse(_service.Body!).RootElement.GetProperty("grade").GetInt32());
     }
 
     [Fact]

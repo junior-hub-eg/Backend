@@ -48,7 +48,9 @@ internal sealed class DemoDataService(
                 $"{SeedOptions.SectionName}:{nameof(SeedOptions.StudentPassword)} is not set. Set Seed__StudentPassword or use dotnet user-secrets.");
 
         // One hash for every student: they share the demo password, and hashing 24 times would slow the reset.
-        var seed = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHasher.Hash(password), clock.GetUtcNow().UtcDateTime);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var seed = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHasher.Hash(password), now);
+        SeedAccounts.Add(seed, seedOptions.Value.Accounts, passwordHasher.Hash, xpOptions.Value, now);
 
         db.AddRange(seed.All());
         await db.SaveChangesAsync(cancellationToken);

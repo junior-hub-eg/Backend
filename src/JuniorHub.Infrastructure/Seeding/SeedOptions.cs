@@ -10,4 +10,10 @@ public sealed class SeedOptions
     /// or the Seed__StudentPassword environment variable.
     /// </summary>
     public string? StudentPassword { get; init; }
+
+    /// <summary>
+    /// Extra logins for the team, set up like the demo student (see <see cref="SeedAccounts"/>). Set them on the server or with
+    /// user-secrets, never in appsettings: Seed__Accounts__0__Email, Seed__Accounts__0__FullName, Seed__Accounts__0__Password.
+    /// </summary>
+    public List<SeedAccount> Accounts { get; init; } = [];
 }

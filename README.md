@@ -57,6 +57,10 @@ endpoints allow 30 requests per minute per IP (`RateLimiting:AuthPerMinute`).
 Seeded students waiting for activation (codes valid 30 days after a reset): Salma Fathy `K7M4QZ`,
 Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
 
+Team logins in the seed: set `Seed__Accounts__0__Email`, `Seed__Accounts__0__FullName` and `Seed__Accounts__0__Password`
+(then `__1__`, ...) on the server or with user-secrets, never in appsettings. Each account is loaded with the seed (or a reset)
+like the demo student: Grade 9 in the demo school, in Code Hunters with three tasks of its own, and no track yet.
+
 Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
 
 ## Production deployment

@@ -7,3 +7,4 @@ Properties/PublishProfiles/
 appsettings.Local.json
 secrets.json
 publish/
+*.log

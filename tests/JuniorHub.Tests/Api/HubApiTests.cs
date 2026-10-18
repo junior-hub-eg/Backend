@@ -15,7 +15,7 @@ public sealed class HubApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task The_demo_student_starts_with_no_track_no_mentor_and_squad_24()
+    public async Task The_demo_student_starts_with_no_track_no_mentor_and_the_code_hunters_squad()
     {
         var hub = await HubAsync(ApiFactory.DemoEmail);
 
@@ -27,7 +27,7 @@ public sealed class HubApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(JsonValueKind.Null, hub.GetProperty("mentorship").GetProperty("mentor").ValueKind);
 
         var interns = hub.GetProperty("interns");
-        Assert.Equal("Squad 24", interns.GetProperty("squad").GetProperty("name").GetString());
+        Assert.Equal("Code Hunters", interns.GetProperty("squad").GetProperty("name").GetString());
         Assert.Equal(62.5m, interns.GetProperty("sprint").GetProperty("progressPercent").GetDecimal());
         Assert.Equal(5, interns.GetProperty("sprint").GetProperty("tasksDone").GetInt32());
 

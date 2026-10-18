@@ -1,0 +1,100 @@
+using JuniorHub.Application.Interns;
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using JuniorHub.Domain.Learning;
+using Microsoft.EntityFrameworkCore;
+
+namespace JuniorHub.Infrastructure.Persistence.Repositories;
+
+internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsRepository
+{
+    public async Task<SquadInfo?> GetSquadAsync(Guid studentId, CancellationToken cancellationToken)
+    {
+        var squad = await db.SquadMembers.AsNoTracking()
+            .Where(m => m.StudentId == studentId)
+            .Select(m => new { m.Squad.Id, m.Squad.SchoolId, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (squad is null) return null;
+
+        var members = await db.SquadMembers.AsNoTracking()
+            .Where(m => m.SquadId == squad.Id)
+            .OrderBy(m => m.JoinedUtc).ThenBy(m => m.Student.User.FullName)
+            .Select(m => new SquadMemberInfo(m.StudentId, m.Student.User.FullName, m.Student.PhotoUrl, m.Role))
+            .ToListAsync(cancellationToken);
+
+        return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members);
+    }
+
+    public async Task<SprintInfo?> GetActiveSprintAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var sprint = await db.Sprints.AsNoTracking()
+            .Where(s => s.SquadId == squadId && s.Status == SprintStatus.Active)
+            .Select(s => new { s.Id, s.Name, s.StartDate, s.EndDate })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (sprint is null) return null;
+
+        var tasks = await db.SquadTasks.AsNoTracking()
+            .Where(t => t.SprintId == sprint.Id)
+            .OrderBy(t => t.SortOrder)
+            .Select(t => new SprintTaskInfo(t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId))
+            .ToListAsync(cancellationToken);
+
+        return new SprintInfo(sprint.Id, sprint.Name, sprint.StartDate, sprint.EndDate, tasks);
+    }
+
+    public Task<SquadTask?> GetActiveTaskAsync(Guid taskId, Guid squadId, CancellationToken cancellationToken) =>
+        db.SquadTasks
+            .Where(t => t.Id == taskId && db.Sprints.Any(s => s.Id == t.SprintId && s.SquadId == squadId && s.Status == SprintStatus.Active))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<(int Done, int Total)> CountTasksAsync(Guid sprintId, CancellationToken cancellationToken)
+    {
+        var counts = await db.SquadTasks.AsNoTracking()
+            .Where(t => t.SprintId == sprintId)
+            .GroupBy(t => t.SprintId)
+            .Select(g => new { Done = g.Count(t => t.Status == SquadTaskStatus.Done), Total = g.Count() })
+            .SingleOrDefaultAsync(cancellationToken);
+        return counts is null ? (0, 0) : (counts.Done, counts.Total);
+    }
+
+    public async Task<IReadOnlyList<SquadStanding>> GetStandingsAsync(Guid schoolId, CancellationToken cancellationToken)
+    {
+        var squads = await db.Squads.AsNoTracking()
+            .Where(s => s.SchoolId == schoolId)
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                Sprint = s.Sprints.Where(p => p.Status == SprintStatus.Active)
+                    .Select(p => new
+                    {
+                        Done = p.Tasks.Count(t => t.Status == SquadTaskStatus.Done),
+                        Total = p.Tasks.Count,
+                        TaskIds = p.Tasks.Select(t => t.Id).ToList(),
+                    })
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        // XP the squad earned this sprint: the TaskDone awards for its sprint's tasks.
+        var taskIds = squads.SelectMany(s => s.Sprint?.TaskIds ?? []).ToList();
+        var xpByTask = await db.XpTransactions.AsNoTracking()
+            .Where(x => x.Reason == XpReason.TaskDone && taskIds.Contains(x.SourceId))
+            .GroupBy(x => x.SourceId)
+            .Select(g => new { TaskId = g.Key, Points = g.Sum(x => x.Points) })
+            .ToDictionaryAsync(x => x.TaskId, x => x.Points, cancellationToken);
+
+        return squads
+            .Select(s => new SquadStanding(s.Id, s.Name, s.Sprint?.Done ?? 0, s.Sprint?.Total ?? 0,
+                s.Sprint?.TaskIds.Sum(id => xpByTask.GetValueOrDefault(id)) ?? 0))
+            .ToList();
+    }
+
+    public Task<bool> HasXpAsync(Guid studentId, XpReason reason, Guid sourceId, CancellationToken cancellationToken) =>
+        db.XpTransactions.AnyAsync(x => x.StudentId == studentId && x.Reason == reason && x.SourceId == sourceId, cancellationToken);
+
+    public void AddXp(XpTransaction transaction) => db.XpTransactions.Add(transaction);
+
+    public void AddActivity(ActivityEvent activity) => db.ActivityEvents.Add(activity);
+}

@@ -1,0 +1,41 @@
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using JuniorHub.Domain.Learning;
+
+namespace JuniorHub.Application.Interns;
+
+public interface IInternsRepository
+{
+    /// <summary>The student's squad with its members, or null when the student is in none.</summary>
+    Task<SquadInfo?> GetSquadAsync(Guid studentId, CancellationToken cancellationToken);
+
+    /// <summary>The squad's active sprint with its tasks in board order, or null when it has none.</summary>
+    Task<SprintInfo?> GetActiveSprintAsync(Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>A task of the squad's active sprint, tracked for changes, or null.</summary>
+    Task<SquadTask?> GetActiveTaskAsync(Guid taskId, Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>Done and total tasks of a sprint, as saved.</summary>
+    Task<(int Done, int Total)> CountTasksAsync(Guid sprintId, CancellationToken cancellationToken);
+
+    /// <summary>Every squad of the school with its active sprint's progress and the XP its tasks earned.</summary>
+    Task<IReadOnlyList<SquadStanding>> GetStandingsAsync(Guid schoolId, CancellationToken cancellationToken);
+
+    Task<bool> HasXpAsync(Guid studentId, XpReason reason, Guid sourceId, CancellationToken cancellationToken);
+
+    void AddXp(XpTransaction transaction);
+
+    void AddActivity(ActivityEvent activity);
+}
+
+public sealed record SquadInfo(
+    Guid Id, Guid SchoolId, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberInfo> Members);
+
+public sealed record SquadMemberInfo(Guid StudentId, string FullName, string? PhotoUrl, SquadRole Role);
+
+public sealed record SprintInfo(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, IReadOnlyList<SprintTaskInfo> Tasks);
+
+public sealed record SprintTaskInfo(Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId);
+
+public sealed record SquadStanding(Guid SquadId, string Name, int TasksDone, int TasksTotal, int Xp);

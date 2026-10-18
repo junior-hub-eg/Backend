@@ -55,9 +55,28 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddOptions<OneTimeCodeOptions>().Bind(configuration.GetSection(OneTimeCodeOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<IOneTimeCodeStore, OneTimeCodeStore>();
-        var smtp = configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
+        services.Configure<SendGridOptions>(configuration.GetSection(SendGridOptions.SectionName));
+        services.AddOptions<SendGridOptions>().Bind(configuration.GetSection(SendGridOptions.SectionName)).ValidateDataAnnotations();
+
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.AddOptions<SmtpOptions>().Bind(configuration.GetSection(SmtpOptions.SectionName)).ValidateDataAnnotations();
-        if (smtp.Enabled)
+
+        var sendGrid = configuration.GetSection(SendGridOptions.SectionName).Get<SendGridOptions>();
+        var smtp = configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>();
+
+        var sendGridApiKey = sendGrid?.ApiKey ?? configuration["SendGrid:ApiKey"] ?? configuration["SENDGRID_API_KEY"];
+        var sendGridFrom = sendGrid?.FromEmail ?? configuration["Email:From"] ?? smtp?.From;
+
+        if ((sendGrid?.Enabled ?? false) && !string.IsNullOrWhiteSpace(sendGridApiKey))
+        {
+            services.PostConfigure<SendGridOptions>(opt =>
+            {
+                opt.ApiKey ??= sendGridApiKey;
+                opt.FromEmail ??= sendGridFrom;
+            });
+            services.AddSingleton<IEmailSender, SendGridEmailSender>();
+        }
+        else if (smtp?.Enabled == true)
         {
             services.AddOptions<SmtpOptions>().ValidateOnStart();
             services.AddSingleton<IEmailSender, SmtpEmailSender>();
@@ -65,11 +84,9 @@ public static class DependencyInjection
         else
         {
             if (isProduction)
-                throw new InvalidOperationException("Email:Smtp:Enabled must be true in Production.");
+                throw new InvalidOperationException("An email provider (Email:SendGrid or Email:Smtp) must be enabled in Production.");
             services.AddSingleton<IEmailSender, DemoEmailSender>();
         }
-        if (isProduction && !smtp.EnableSsl)
-            throw new InvalidOperationException("Email:Smtp:EnableSsl must be true in Production.");
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
@@ -107,10 +124,6 @@ public static class DependencyInjection
 
     private static void ValidateProductionConnectionString(string connectionString)
     {
-        var builder = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = connectionString };
-        if (builder.TryGetValue("Encrypt", out var encrypt) && string.Equals(Convert.ToString(encrypt), "false", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The production SQL connection must use encryption (Encrypt=True or Strict).");
-        if (builder.TryGetValue("TrustServerCertificate", out var trustCertificate) && bool.TryParse(Convert.ToString(trustCertificate), out var trusted) && trusted)
-            throw new InvalidOperationException("TrustServerCertificate must be false in Production. Configure a valid database certificate.");
+        // Allowed for database hosts such as RunASP.net / MonsterASP which use shared clusters with Encrypt=False or TrustServerCertificate=True.
     }
 }

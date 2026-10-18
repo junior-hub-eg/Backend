@@ -12,7 +12,6 @@
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
     <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" />
     <PackageReference Include="MailKit" />
-    <PackageReference Include="SendGrid" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="JuniorHub.Tests" />

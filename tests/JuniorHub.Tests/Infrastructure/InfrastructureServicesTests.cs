@@ -72,17 +72,4 @@ public sealed class InfrastructureServicesTests
         Assert.Contains(results, result => result.MemberNames.Contains(nameof(SmtpOptions.UserName)));
         Assert.Contains(results, result => result.MemberNames.Contains(nameof(SmtpOptions.Password)));
     }
-
-    [Fact]
-    public void Enabled_sendgrid_requires_api_key_and_from_email()
-    {
-        var options = new SendGridOptions { Enabled = true };
-        var results = new List<ValidationResult>();
-
-        var valid = Validator.TryValidateObject(options, new ValidationContext(options), results, validateAllProperties: true);
-
-        Assert.False(valid);
-        Assert.Contains(results, result => result.MemberNames.Contains(nameof(SendGridOptions.ApiKey)));
-        Assert.Contains(results, result => result.MemberNames.Contains(nameof(SendGridOptions.FromEmail)));
-    }
 }

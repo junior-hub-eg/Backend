@@ -45,6 +45,7 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `POST /auth/password/forgot`, `/auth/password/verify-code`, `/auth/password/reset` | Forgot password with an email code |
 | `GET /me`, `GET /hub` | Profile; services hub |
 | `POST /discovery/interviews`, `GET /discovery/interviews/current`, `POST /discovery/interviews/{id}/answers`, `/finish`, `/abandon` | Track Discovery: the AI interview, top 3 tracks with a level each |
+| `GET /interns/squad`, `/interns/sprint`, `/interns/tasks`, `/interns/leaderboard`; `PATCH /interns/tasks/{id}` | Interns: squad and members, active sprint progress, task board, move an own task one step (Done awards 20 XP once), the school's top 5 squads plus the student's own |
 
 Email codes are cryptographically random six-digit values. In production they are sent through the
 configured SMTP relay; the API refuses to start if `OneTimeCodes:DemoCode` is set. The `/auth`

@@ -50,7 +50,7 @@ public sealed class PersistenceModelTests : IDisposable
     public static TheoryData<string, string[], string?> UniqueIndexes => new()
     {
         { "Users", ["Email"], null },                                       // DR-01
-        { "StudentTracks", ["StudentId"], "[Status] = N'Active'" },         // DR-02
+        { "StudentTracks", ["StudentId", "TrackId"], "[Status] = N'Active'" }, // several tracks, each active once (replaces DR-02)
         { "MentorAssignments", ["StudentId"], "[EndedUtc] IS NULL" },       // DR-03
         { "XpTransactions", ["StudentId", "Reason", "SourceId"], null },    // DR-04
         { "JobApplications", ["StudentId", "JobPostingId"], null },         // DR-05

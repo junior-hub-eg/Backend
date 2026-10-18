@@ -21,8 +21,8 @@ internal static class DiscoveryTestClient
         return await client.SendAsync(request);
     }
 
-    public static Task<HttpResponseMessage> StartAsync(this HttpClient client, string token, bool startAgain = false) =>
-        client.SendAsync(HttpMethod.Post, "/api/v1/discovery/interviews", token, JsonContent.Create(new { startAgain }));
+    public static Task<HttpResponseMessage> StartAsync(this HttpClient client, string token, bool startAgain = false, string path = "Unsure", string? trackCode = null) =>
+        client.SendAsync(HttpMethod.Post, "/api/v1/discovery/interviews", token, JsonContent.Create(new { startAgain, path, trackCode }));
 
     public static Task<HttpResponseMessage> AnswerAsync(this HttpClient client, string token, string id, int orderIndex, string text) =>
         client.SendAsync(HttpMethod.Post, $"/api/v1/discovery/interviews/{id}/answers", token, JsonContent.Create(new { orderIndex, text }));
@@ -40,9 +40,10 @@ internal static class DiscoveryTestClient
         client.SendAsync(HttpMethod.Post, $"/api/v1/discovery/interviews/{id}/finish", token);
 
     /// <summary>Starts an interview and answers <paramref name="count"/> questions with the given text.</summary>
-    public static async Task<string> InterviewWithAnswersAsync(this HttpClient client, string token, int count, string text = "I like playing games with my friends.")
+    public static async Task<string> InterviewWithAnswersAsync(
+        this HttpClient client, string token, int count, string text = "I like playing games with my friends.", string path = "Unsure", string? trackCode = null)
     {
-        var start = await (await client.StartAsync(token, startAgain: true)).JsonAsync();
+        var start = await (await client.StartAsync(token, startAgain: true, path, trackCode)).JsonAsync();
         var id = start.GetProperty("interviewId").GetString()!;
         for (var i = 1; i <= count; i++)
             (await client.AnswerAsync(token, id, i, text)).EnsureSuccessStatusCode();
@@ -104,6 +105,42 @@ public sealed class DiscoveryApiTests(ApiFactory factory) : IClassFixture<ApiFac
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
         Assert.True(await db.ActivityEvents.AnyAsync(e => e.RelatedId == Guid.Parse(id) && e.Type == ActivityType.DiscoveryCompleted));
+    }
+
+    [Fact]
+    public async Task A_student_who_does_not_know_explores_and_starts_every_track_at_beginner()
+    {
+        var token = await _client.LoginForTokenAsync("habiba.ehab@juniorhub.demo");
+        var start = await (await _client.StartAsync(token, startAgain: true, path: "Exploring")).JsonAsync();
+        Assert.Equal("Exploring", start.GetProperty("path").GetString());
+        Assert.StartsWith("No problem, let's find out together!", start.GetProperty("question").GetProperty("text").GetString());
+
+        var id = start.GetProperty("interviewId").GetString()!;
+        for (var i = 1; i <= 5; i++)
+            (await _client.AnswerAsync(token, id, i, "I made my own website for years and I love games.")).EnsureSuccessStatusCode();
+        var result = await (await _client.FinishAsync(token, id)).JsonAsync();
+
+        Assert.All(result.GetProperty("recommendations").EnumerateArray(), r => Assert.Equal("Beginner", r.GetProperty("level").GetString()));
+    }
+
+    [Fact]
+    public async Task A_student_who_knows_the_track_gets_it_first_with_a_level()
+    {
+        var token = await _client.LoginForTokenAsync("ziad.ramy@juniorhub.demo");
+        var id = await _client.InterviewWithAnswersAsync(token, 5, "I made a design in Figma with a tutorial.", path: "KnowsTrack", trackCode: "uiux");
+
+        var first = (await (await _client.FinishAsync(token, id)).JsonAsync()).GetProperty("recommendations")[0];
+
+        Assert.Equal("UIUX", first.GetProperty("trackCode").GetString());
+        Assert.Equal("Intermediate", first.GetProperty("level").GetString());
+    }
+
+    [Fact]
+    public async Task Knowing_the_track_needs_a_real_track()
+    {
+        var token = await _client.LoginForTokenAsync("malak.osama@juniorhub.demo");
+
+        await AssertCodeAsync(await _client.StartAsync(token, startAgain: true, path: "KnowsTrack", trackCode: "COOKING"), HttpStatusCode.BadRequest, "VALIDATION_FAILED");
     }
 
     [Fact]
@@ -201,6 +238,17 @@ public sealed class DiscoveryAiDownApiTests(AiDownApiFactory factory) : IClassFi
         var typed = await (await _client.AnswerAsync(token, id, 1, "I like drawing.")).JsonAsync();
         Assert.Equal("I like drawing.", typed.GetProperty("answered").GetProperty("transcript").GetString());
         Assert.Equal(new DiscoveryOptions().FixedQuestions[1], typed.GetProperty("nextQuestion").GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task The_prepared_result_still_puts_the_chosen_track_first()
+    {
+        var token = await _client.LoginForTokenAsync("adam.walid@juniorhub.demo");
+        var id = await _client.InterviewWithAnswersAsync(token, 5, path: "KnowsTrack", trackCode: "GAMING");
+
+        var first = (await (await _client.FinishAsync(token, id)).JsonAsync()).GetProperty("recommendations")[0];
+
+        Assert.Equal("GAMING", first.GetProperty("trackCode").GetString());
     }
 
     [Fact]

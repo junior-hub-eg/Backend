@@ -1,0 +1,164 @@
+using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
+using JuniorHub.Application.Students;
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using Microsoft.Extensions.Options;
+
+namespace JuniorHub.Application.Interns;
+
+/// <summary>FR-INT-01: the student's squad, project and members (US-31).</summary>
+public sealed class GetSquadHandler(ICurrentStudent currentStudent, IInternsRepository interns)
+{
+    public async Task<Result<SquadResponse>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (squad is null) return InternsErrors.NoSquad;
+
+        return new SquadResponse(squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription,
+            squad.Members.Select(m => new SquadMemberDto(m.StudentId, Names.FirstName(m.FullName), m.FullName, m.PhotoUrl,
+                m.Role.ToString(), m.StudentId == currentStudent.Id)).ToList());
+    }
+}
+
+/// <summary>FR-INT-02: the active sprint with its progress, tasks and story points (US-32).</summary>
+public sealed class GetSprintHandler(ICurrentStudent currentStudent, IInternsRepository interns, TimeProvider clock)
+{
+    public async Task<Result<SprintResponse>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (squad is null) return InternsErrors.NoSquad;
+        var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
+        if (sprint is null) return InternsErrors.NoActiveSprint;
+
+        var done = sprint.Tasks.Where(t => t.Status == SquadTaskStatus.Done).ToList();
+        var today = SchoolCalendar.Today(clock);
+        return new SprintResponse(sprint.Id, sprint.Name, sprint.StartDate, sprint.EndDate,
+            Math.Max(0, sprint.EndDate.DayNumber - today.DayNumber),
+            Sprint.CalculateProgressPercent(done.Count, sprint.Tasks.Count), done.Count, sprint.Tasks.Count,
+            done.Sum(t => t.StoryPoints), sprint.Tasks.Sum(t => t.StoryPoints));
+    }
+}
+
+/// <summary>FR-INT-03: the active sprint's tasks grouped by status, marking the student's own (US-33).</summary>
+public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepository interns)
+{
+    public async Task<Result<TaskBoardResponse>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (squad is null) return InternsErrors.NoSquad;
+        var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
+        if (sprint is null) return InternsErrors.NoActiveSprint;
+
+        var members = squad.Members.ToDictionary(m => m.StudentId);
+        TaskDto ToDto(SprintTaskInfo t) => new(t.Id, t.Title, t.Status.ToString(), t.StoryPoints,
+            t.AssigneeStudentId is { } id && members.TryGetValue(id, out var m)
+                ? new TaskAssigneeDto(m.StudentId, Names.FirstName(m.FullName), m.PhotoUrl, m.Role.ToString())
+                : null,
+            t.AssigneeStudentId == currentStudent.Id);
+
+        return new TaskBoardResponse(sprint.Id, Enum.GetValues<SquadTaskStatus>()
+            .Select(status => new TaskColumnDto(status.ToString(), sprint.Tasks.Where(t => t.Status == status).Select(ToDto).ToList()))
+            .ToList());
+    }
+}
+
+/// <summary>
+/// FR-INT-04: the assignee moves a task one step. Reaching Done awards the TaskDone XP once and records
+/// the activity; moving back and forward again awards nothing more (DR-04).
+/// </summary>
+public sealed class MoveTaskHandler(
+    ICurrentStudent currentStudent,
+    IInternsRepository interns,
+    IStudentRepository students,
+    IUnitOfWork unitOfWork,
+    IOptions<XpOptions> xp,
+    TimeProvider clock)
+{
+    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, MoveTaskRequest request, CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (squad is null) return InternsErrors.NoSquad;
+        var task = await interns.GetActiveTaskAsync(taskId, squad.Id, cancellationToken);
+        if (task is null) return InternsErrors.TaskNotFound;
+        if (task.AssigneeStudentId != currentStudent.Id) return InternsErrors.NotTaskOwner;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var becameDone = task.MoveTo(request.Status, currentStudent.Id, now);
+
+        var xpAwarded = 0;
+        if (becameDone && !await interns.HasXpAsync(currentStudent.Id, XpReason.TaskDone, task.Id, cancellationToken))
+        {
+            var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+            if (student is null) return StudentErrors.NotFound;
+
+            xpAwarded = xp.Value.TaskDone;
+            interns.AddXp(student.AwardXp(XpReason.TaskDone, task.Id, xpAwarded, now));
+            interns.AddActivity(new ActivityEvent(student.Id, student.SchoolId, ActivityType.TaskDone,
+                $"Finished the task {task.Title}", task.Id, now));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var (done, total) = await interns.CountTasksAsync(task.SprintId, cancellationToken);
+        return new MoveTaskResponse(task.Id, task.Status.ToString(), xpAwarded,
+            new SprintProgressDto(Sprint.CalculateProgressPercent(done, total), done, total));
+    }
+}
+
+/// <summary>
+/// FR-INT-06: the school's squads by sprint progress, ties by name. The top 5, plus the student's
+/// squad with its rank when it is not among them (US-35).
+/// </summary>
+public sealed class GetLeaderboardHandler(ICurrentStudent currentStudent, IInternsRepository interns)
+{
+    public const int TopCount = 5;
+
+    public async Task<Result<LeaderboardResponse>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (squad is null) return InternsErrors.NoSquad;
+
+        var ranked = (await interns.GetStandingsAsync(squad.SchoolId, cancellationToken))
+            .Select(s => (Standing: s, Progress: Sprint.CalculateProgressPercent(s.TasksDone, s.TasksTotal)))
+            .OrderByDescending(s => s.Progress)
+            .ThenBy(s => s.Standing.Name, StringComparer.Ordinal)
+            .Select((s, i) => new LeaderboardEntryDto(i + 1, s.Standing.SquadId, s.Standing.Name, s.Progress, s.Standing.Xp,
+                s.Standing.SquadId == squad.Id))
+            .ToList();
+
+        var top = ranked.Take(TopCount).ToList();
+        return new LeaderboardResponse(top, top.Any(e => e.IsMine) ? null : ranked.FirstOrDefault(e => e.IsMine));
+    }
+}
+
+public static class InternsErrors
+{
+    public static readonly Error NoSquad = new("NO_SQUAD", "You are not in a squad yet.", ErrorType.NotFound);
+    public static readonly Error NoActiveSprint = new("NO_ACTIVE_SPRINT", "Your squad has no sprint running right now.", ErrorType.NotFound);
+    public static readonly Error TaskNotFound = new("TASK_NOT_FOUND", "We could not find this task in your squad's sprint.", ErrorType.NotFound);
+    public static readonly Error NotTaskOwner = new("NOT_TASK_OWNER", "Only the student the task is assigned to can move it.", ErrorType.Forbidden);
+}
+
+/// <summary>Role: Frontend, Backend, UIUX, AI, Testing, Data, Mobile or Gaming.</summary>
+public sealed record SquadResponse(Guid Id, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberDto> Members);
+public sealed record SquadMemberDto(Guid StudentId, string FirstName, string FullName, string? PhotoUrl, string Role, bool IsMe);
+
+public sealed record SprintResponse(
+    Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, int DaysLeft,
+    decimal ProgressPercent, int TasksDone, int TasksTotal, int StoryPointsDone, int StoryPointsTotal);
+
+/// <summary>Columns in board order: ToDo, InProgress, Review, Done.</summary>
+public sealed record TaskBoardResponse(Guid SprintId, IReadOnlyList<TaskColumnDto> Columns);
+public sealed record TaskColumnDto(string Status, IReadOnlyList<TaskDto> Tasks);
+public sealed record TaskDto(Guid Id, string Title, string Status, int StoryPoints, TaskAssigneeDto? Assignee, bool IsMine);
+public sealed record TaskAssigneeDto(Guid StudentId, string FirstName, string? PhotoUrl, string Role);
+
+public sealed record MoveTaskRequest(SquadTaskStatus Status);
+public sealed record MoveTaskResponse(Guid TaskId, string Status, int XpAwarded, SprintProgressDto Sprint);
+public sealed record SprintProgressDto(decimal ProgressPercent, int TasksDone, int TasksTotal);
+
+/// <summary>Mine: the student's squad when it is not in <see cref="Top"/>, otherwise null.</summary>
+public sealed record LeaderboardResponse(IReadOnlyList<LeaderboardEntryDto> Top, LeaderboardEntryDto? Mine);
+public sealed record LeaderboardEntryDto(int Rank, Guid SquadId, string Name, decimal ProgressPercent, int Xp, bool IsMine);

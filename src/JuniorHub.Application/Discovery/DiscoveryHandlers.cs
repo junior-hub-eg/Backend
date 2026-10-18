@@ -33,13 +33,19 @@ public sealed class StartInterviewHandler(
             existing.Abandon();
         }
 
+        var tracks = await interviews.GetTracksAsync(cancellationToken);
+        var chosen = request.Path == DiscoveryPath.KnowsTrack
+            ? tracks.FirstOrDefault(t => string.Equals(t.Code, request.TrackCode?.Trim(), StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (request.Path == DiscoveryPath.KnowsTrack && chosen is null) return DiscoveryErrors.UnknownTrack;
+
         var now = clock.GetUtcNow().UtcDateTime;
-        var interview = new DiscoveryInterview(student.Id, now, settings.MaxQuestions);
+        var interview = new DiscoveryInterview(student.Id, now, settings.MaxQuestions, request.Path, chosen?.Id);
         interviews.Add(interview);
 
-        var tracks = await interviews.GetTracksAsync(cancellationToken);
         var turn = await ai.TurnAsync(
-            new AiTurnRequest(interview.Id, student.StudentRef, student.Grade, DiscoveryViews.ForAi(tracks), [], null, settings.MaxQuestions, Speak: true),
+            new AiTurnRequest(interview.Id, student.StudentRef, student.Grade, DiscoveryViews.ForAi(tracks), [], null, settings.MaxQuestions,
+                Speak: true, interview.Path, chosen?.Code),
             cancellationToken);
 
         var question = turn.Value?.NextQuestion is { } aiQuestion
@@ -51,7 +57,8 @@ public sealed class StartInterviewHandler(
         return new StartInterviewResponse(interview.Id, false, settings.MaxQuestions, settings.MaxMinutes, 0, false,
             new QuestionDto(question.OrderIndex, question.QuestionText,
                 question.QuestionSource == QuestionSource.Ai ? audio?.AudioBase64 : null,
-                question.QuestionSource == QuestionSource.Ai ? audio?.AudioMimeType : null));
+                question.QuestionSource == QuestionSource.Ai ? audio?.AudioMimeType : null),
+            interview.Path.ToString());
     }
 }
 
@@ -94,7 +101,7 @@ public sealed class SubmitAnswerHandler(
         var turn = await ai.TurnAsync(new AiTurnRequest(
             interview.Id, student.StudentRef, student.Grade, DiscoveryViews.ForAi(tracks), DiscoveryViews.History(interview),
             new AiAnswer(current.OrderIndex, current.QuestionText, input.Audio, NormalizeMime(input.AudioMimeType), isVoice ? null : text),
-            interview.MaxQuestions, Speak: wantNext), cancellationToken);
+            interview.MaxQuestions, Speak: wantNext, interview.Path, DiscoveryViews.ChosenCode(interview, tracks)), cancellationToken);
 
         var transcript = turn.Succeeded ? turn.Value!.AnsweredTranscript?.Trim() : null;
         if (!isVoice) transcript = string.IsNullOrEmpty(transcript) ? text : transcript;
@@ -167,11 +174,12 @@ public sealed class FinishInterviewHandler(
         var aiResult = interview.AnsweredCount == 0
             ? AiCallResult<AiResult>.Failed("no answers")
             : await ai.ResultAsync(new AiResultRequest(
-                interview.Id, student.StudentRef, student.Grade, DiscoveryViews.ForAi(tracks), DiscoveryViews.History(interview)), cancellationToken);
+                interview.Id, student.StudentRef, student.Grade, DiscoveryViews.ForAi(tracks), DiscoveryViews.History(interview),
+                interview.Path, DiscoveryViews.ChosenCode(interview, tracks)), cancellationToken);
 
-        var (recommendations, summary, source) = FromAi(aiResult.Value, tracks) is { } fromAi
+        var (recommendations, summary, source) = FromAi(interview, aiResult.Value, tracks) is { } fromAi
             ? (fromAi, aiResult.Value!.Summary, ResultSource.Ai)
-            : (Fallback(settings, tracks), settings.FallbackSummary, ResultSource.Fallback);
+            : (Fallback(interview, settings, tracks), settings.FallbackSummary, ResultSource.Fallback);
 
         interview.Complete(recommendations, summary, source,
             source == ResultSource.Ai ? aiResult.Value!.PromptVersion : null,
@@ -183,8 +191,11 @@ public sealed class FinishInterviewHandler(
         return DiscoveryViews.Result(interview, tracks);
     }
 
-    /// <summary>FR-DISC-08: exactly 3 distinct known tracks, ranks 1–3, match % descending, a level and reasons each. Otherwise null.</summary>
-    private static List<TrackRecommendation>? FromAi(AiResult? result, IReadOnlyList<TrackInfo> tracks)
+    /// <summary>
+    /// FR-DISC-08: exactly 3 distinct known tracks, ranks 1–3, match % descending, a level and reasons each, and the
+    /// interview's path rules. Otherwise null.
+    /// </summary>
+    private static IReadOnlyList<TrackRecommendation>? FromAi(DiscoveryInterview interview, AiResult? result, IReadOnlyList<TrackInfo> tracks)
     {
         if (result is null || string.IsNullOrWhiteSpace(result.Summary)) return null;
         var byCode = tracks.ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
@@ -198,8 +209,7 @@ public sealed class FinishInterviewHandler(
             .ToList();
         try
         {
-            DiscoveryInterview.ValidateRecommendations(recommendations);
-            return recommendations;
+            return interview.ApplyPathRules(recommendations);
         }
         catch (DomainException)
         {
@@ -207,14 +217,27 @@ public sealed class FinishInterviewHandler(
         }
     }
 
-    private static List<TrackRecommendation> Fallback(DiscoveryOptions settings, IReadOnlyList<TrackInfo> tracks)
+    /// <summary>The prepared result. On the KnowsTrack path the chosen track goes first, so the student still gets the track they asked for.</summary>
+    private static IReadOnlyList<TrackRecommendation> Fallback(DiscoveryInterview interview, DiscoveryOptions settings, IReadOnlyList<TrackInfo> tracks)
     {
         var byCode = tracks.ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
-        return settings.FallbackResult
+        var prepared = settings.FallbackResult
             .Select(f => new TrackRecommendation(
                 byCode.TryGetValue(f.TrackCode, out var t) ? t.Id : throw new InvalidOperationException($"Fallback track {f.TrackCode} does not exist."),
                 f.MatchPercent, f.Reason, f.Level, f.LevelReason))
             .ToList();
+
+        if (interview.ChosenTrackId is { } chosenId && prepared[0].TrackId != chosenId)
+        {
+            var others = prepared.Where(r => r.TrackId != chosenId).Take(2).ToList();
+            prepared =
+            [
+                new(chosenId, prepared[0].MatchPercent, "This is the track you told us you want.", TrackLevel.Beginner, "You will start from the first steps."),
+                others[0] with { MatchPercent = prepared[1].MatchPercent },
+                others[1] with { MatchPercent = prepared[2].MatchPercent },
+            ];
+        }
+        return interview.ApplyPathRules(prepared);
     }
 }
 
@@ -257,6 +280,9 @@ internal static class DiscoveryViews
     public static IReadOnlyList<AiExchange> History(DiscoveryInterview interview) =>
         interview.Answers.Where(a => a.IsAnswered).OrderBy(a => a.OrderIndex).Select(a => new AiExchange(a.OrderIndex, a.QuestionText, a.Transcript!)).ToList();
 
+    public static string? ChosenCode(DiscoveryInterview interview, IReadOnlyList<TrackInfo> tracks) =>
+        interview.ChosenTrackId is { } id ? tracks.First(t => t.Id == id).Code : null;
+
     public static string FixedQuestion(DiscoveryOptions settings, int index) =>
         settings.FixedQuestions[Math.Min(index, settings.FixedQuestions.Length - 1)];
 
@@ -265,7 +291,7 @@ internal static class DiscoveryViews
     {
         var current = interview.Current!;
         return new StartInterviewResponse(interview.Id, true, interview.MaxQuestions, settings.MaxMinutes, interview.AnsweredCount,
-            interview.CanFinishEarly, new QuestionDto(current.OrderIndex, current.QuestionText, null, null));
+            interview.CanFinishEarly, new QuestionDto(current.OrderIndex, current.QuestionText, null, null), interview.Path.ToString());
     }
 
     public static DiscoveryResultResponse Result(DiscoveryInterview interview, IReadOnlyList<TrackInfo> tracks)

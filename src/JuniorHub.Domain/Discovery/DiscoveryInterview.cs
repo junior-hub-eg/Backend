@@ -14,12 +14,20 @@ public sealed class DiscoveryInterview : Entity
 
     private DiscoveryInterview() { }
 
-    public DiscoveryInterview(Guid studentId, DateTime startedUtc, int maxQuestions = BusinessRules.DiscoveryMaxQuestions)
+    public const string ExploringLevelReason = "You are exploring, so you will start from the first steps.";
+
+    public DiscoveryInterview(
+        Guid studentId, DateTime startedUtc, int maxQuestions = BusinessRules.DiscoveryMaxQuestions,
+        DiscoveryPath path = DiscoveryPath.Unsure, Guid? chosenTrackId = null)
     {
         if (maxQuestions is < 1 or > BusinessRules.DiscoveryMaxQuestions)
             throw new ArgumentOutOfRangeException(nameof(maxQuestions), $"At most {BusinessRules.DiscoveryMaxQuestions} questions (BR-04).");
+        if ((path == DiscoveryPath.KnowsTrack) != chosenTrackId.HasValue)
+            throw new ArgumentException("A chosen track is given exactly when the student knows the track they want.", nameof(chosenTrackId));
 
         StudentId = studentId;
+        Path = path;
+        ChosenTrackId = chosenTrackId;
         Status = InterviewStatus.InProgress;
         Mode = InterviewMode.Voice;
         MaxQuestions = maxQuestions;
@@ -28,6 +36,10 @@ public sealed class DiscoveryInterview : Entity
 
     public Guid StudentId { get; private set; }
     public InterviewStatus Status { get; private set; }
+    public DiscoveryPath Path { get; private set; }
+
+    /// <summary>The track the student said they want (KnowsTrack path only).</summary>
+    public Guid? ChosenTrackId { get; private set; }
 
     /// <summary>Voice by default (BR-04); becomes Text or Mixed as answers arrive.</summary>
     public InterviewMode Mode { get; private set; }
@@ -90,7 +102,7 @@ public sealed class DiscoveryInterview : Entity
         DateTime nowUtc)
     {
         EnsureInProgress();
-        ValidateRecommendations(topTracks);
+        topTracks = ApplyPathRules(topTracks);
 
         for (var i = 0; i < topTracks.Count; i++)
         {
@@ -110,6 +122,20 @@ public sealed class DiscoveryInterview : Entity
     {
         EnsureInProgress();
         Status = InterviewStatus.Abandoned;
+    }
+
+    /// <summary>
+    /// The general rules (<see cref="ValidateRecommendations"/>) and this interview's path: an exploring student starts
+    /// every track at Beginner; a student who knows their track gets it first. Returns the result to store.
+    /// </summary>
+    public IReadOnlyList<TrackRecommendation> ApplyPathRules(IReadOnlyList<TrackRecommendation> topTracks)
+    {
+        ValidateRecommendations(topTracks);
+        if (Path == DiscoveryPath.KnowsTrack && topTracks[0].TrackId != ChosenTrackId)
+            throw new DomainException("INVALID_RESULT", "The track the student chose must come first.");
+        return Path == DiscoveryPath.Exploring
+            ? topTracks.Select(t => t with { Level = TrackLevel.Beginner, LevelReason = ExploringLevelReason }).ToList()
+            : topTracks;
     }
 
     public static void ValidateRecommendations(IReadOnlyList<TrackRecommendation> topTracks)

@@ -4,8 +4,9 @@ using JuniorHub.Domain.Enums;
 namespace JuniorHub.Domain.Tracks;
 
 /// <summary>
-/// A track a student has chosen. Rows are never deleted, so they form the history of switches.
-/// At most one Active row per student (BR-08, DR-02).
+/// A track a student is learning or has learned. Rows are never deleted, so they form the history.
+/// A student may learn several tracks at the same time (decision of 16 Oct 2026, replacing BR-08 and DR-02):
+/// each track is Active at most once per student. <see cref="People.Student.ActiveTrackId"/> is the one in focus.
 /// </summary>
 public sealed class StudentTrack : Entity
 {

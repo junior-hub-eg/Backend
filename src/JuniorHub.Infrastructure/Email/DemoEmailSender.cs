@@ -11,7 +11,7 @@ internal sealed class DemoEmailSender(ILogger<DemoEmailSender> logger) : IEmailS
 {
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Demo email (not sent) to {To}: {Subject}. {Body}", message.To, message.Subject, message.Body);
+        logger.LogInformation("Demo email (not sent) to {To}: {Subject}. {Body}", EmailAddresses.Mask(message.To), message.Subject, message.Body);
         return Task.CompletedTask;
     }
 }

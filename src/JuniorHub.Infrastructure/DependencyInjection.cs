@@ -29,14 +29,18 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, bool isProduction = false)
     {
-        // Production checks the connection string at start-up; elsewhere it is read when the DbContext is first
-        // used, so tools and tests can build the app without a database.
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        var missing = $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets.";
-        if (isProduction) ValidateProductionConnectionString(connectionString ?? throw new InvalidOperationException(missing));
+        if (isProduction)
+        {
+            var connectionString = configuration.GetConnectionString(ConnectionStringName)
+                ?? throw new InvalidOperationException(
+                    $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets.");
+            ValidateProductionConnectionString(connectionString);
+        }
 
         services.AddDbContext<JuniorHubDbContext>(options => options.UseSqlServer(
-            connectionString ?? throw new InvalidOperationException(missing),
+            configuration.GetConnectionString(ConnectionStringName)
+                ?? throw new InvalidOperationException(
+                    $"Connection string '{ConnectionStringName}' is missing. Set ConnectionStrings__{ConnectionStringName} or use dotnet user-secrets."),
             sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", JuniorHubDbContext.Schema)));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<JuniorHubDbContext>());
@@ -58,8 +62,6 @@ public static class DependencyInjection
         {
             services.AddOptions<SmtpOptions>().ValidateOnStart();
             services.AddSingleton<IEmailSender, SmtpEmailSender>();
-            // Real emails: real codes. The fixed demo code only stands in while nothing is sent.
-            services.PostConfigure<OneTimeCodeOptions>(codes => codes.DemoCode = null);
         }
         else
         {

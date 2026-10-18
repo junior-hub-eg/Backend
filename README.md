@@ -47,12 +47,9 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `POST /discovery/interviews`, `GET /discovery/interviews/current`, `POST /discovery/interviews/{id}/answers`, `/finish`, `/abandon` | Track Discovery: the AI interview, top 3 tracks with a level each |
 | `GET /interns/squad`, `/interns/sprint`, `/interns/tasks`, `/interns/leaderboard`; `PATCH /interns/tasks/{id}` | Interns: squad and members, active sprint progress, task board, move an own task one step (Done awards 20 XP once), the school's top 5 squads plus the student's own |
 
-Email codes: with `Email__Smtp__Enabled=true` (and `Email__Smtp__Host`, `__Port`, `__From`, `__UserName`,
-`__Password`) the API sends real emails and every code is random. Without SMTP nothing is sent, the message is
-written to the log, and in the Development and Demo environments every code is `123456`
-(`OneTimeCodes:DemoCode`, ignored while SMTP is on; the API refuses to start in Production if it is set).
-If the mail server fails, the student gets `EMAIL_NOT_SENT` (503) and can try again. The `/auth` endpoints allow 30 requests per minute per IP
-(`RateLimiting:AuthPerMinute`).
+Email codes are cryptographically random six-digit values. In production they are sent through the
+configured SMTP relay; the API refuses to start if `OneTimeCodes:DemoCode` is set. The `/auth`
+endpoints allow 30 requests per minute per IP (`RateLimiting:AuthPerMinute`).
 
 Seeded students waiting for activation (codes valid 30 days after a reset): Salma Fathy `K7M4QZ`,
 Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
@@ -71,6 +68,7 @@ Email__Smtp__Host=<SMTP relay host>
 Email__Smtp__From=<verified sender address>
 Email__Smtp__UserName=<SMTP username, if required>
 Email__Smtp__Password=<SMTP password, if required>
+Email__Smtp__TimeoutSeconds=30
 DiscoveryAi__BaseUrl=https://<AI service>
 DiscoveryAi__SigningKeyPem=<RSA private PEM>
 ```

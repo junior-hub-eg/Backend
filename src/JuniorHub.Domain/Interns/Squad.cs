@@ -9,7 +9,7 @@ public sealed class Squad : Entity
     public Guid SchoolId { get; set; }
     public School School { get; private set; } = null!;
 
-    /// <summary>For example "Squad 24".</summary>
+    /// <summary>For example "Code Hunters".</summary>
     public required string Name { get; set; }
     public required string ProjectTitle { get; set; }
     public required string ProjectDescription { get; set; }

@@ -5,7 +5,7 @@
   "demoSquadKey": "squad-24",
   "squads": [
     {
-      "key": "squad-24", "name": "Squad 24",
+      "key": "squad-24", "name": "Code Hunters",
       "projectTitle": "School Events App",
       "projectDescription": "A web app where students see upcoming school events, sign up for activities and get reminders.",
       "members": [
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "key": "squad-07", "name": "Squad 07",
+      "key": "squad-07", "name": "Pixel Pirates",
       "projectTitle": "Library Book Finder", "projectDescription": "Search the school library, see which books are available and reserve one.",
       "members": [
         { "fullName": "Mariam Tarek", "role": "Frontend" }, { "fullName": "Ahmed Samir", "role": "Backend" },
@@ -35,7 +35,7 @@
       "doneTasks": 7
     },
     {
-      "key": "squad-31", "name": "Squad 31",
+      "key": "squad-31", "name": "Debug Divas",
       "projectTitle": "Homework Planner", "projectDescription": "Plan homework by subject and due date, and tick it off when it is done.",
       "members": [
         { "fullName": "Laila Hesham", "role": "Frontend" }, { "fullName": "Hamza Ayman", "role": "Backend" },
@@ -44,7 +44,7 @@
       "doneTasks": 6
     },
     {
-      "key": "squad-12", "name": "Squad 12",
+      "key": "squad-12", "name": "Syntax Sorcerers",
       "projectTitle": "Canteen Menu", "projectDescription": "Show the weekly canteen menu and let students vote for their favourite meal.",
       "members": [
         { "fullName": "Jana Amr", "role": "Frontend" }, { "fullName": "Mostafa Hany", "role": "Backend" },
@@ -53,7 +53,7 @@
       "doneTasks": 4
     },
     {
-      "key": "squad-18", "name": "Squad 18",
+      "key": "squad-18", "name": "Loop Legends",
       "projectTitle": "Sports Scoreboard", "projectDescription": "Live scores and tables for the school football and basketball leagues.",
       "members": [
         { "fullName": "Malak Osama", "role": "Frontend" }, { "fullName": "Adam Walid", "role": "Backend" },
@@ -62,7 +62,7 @@
       "doneTasks": 4
     },
     {
-      "key": "squad-29", "name": "Squad 29",
+      "key": "squad-29", "name": "Array Avengers",
       "projectTitle": "Lost and Found", "projectDescription": "Report lost items at school and help their owners find them.",
       "members": [
         { "fullName": "Hana Magdy", "role": "Frontend" }, { "fullName": "Yassin Fady", "role": "Backend" },

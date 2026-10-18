@@ -5,6 +5,7 @@ using JuniorHub.Application.Auth.PasswordReset;
 using JuniorHub.Application.Auth.Registration;
 using JuniorHub.Application.Discovery;
 using JuniorHub.Application.Hub;
+using JuniorHub.Application.Interns;
 using JuniorHub.Application.Students;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +36,11 @@ public static class DependencyInjection
         services.AddScoped<FinishInterviewHandler>();
         services.AddScoped<AbandonInterviewHandler>();
         services.AddScoped<GetCurrentDiscoveryHandler>();
+        services.AddScoped<GetSquadHandler>();
+        services.AddScoped<GetSprintHandler>();
+        services.AddScoped<GetTasksHandler>();
+        services.AddScoped<MoveTaskHandler>();
+        services.AddScoped<GetLeaderboardHandler>();
 
         return services;
     }

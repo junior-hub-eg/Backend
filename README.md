@@ -46,10 +46,9 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `GET /me`, `GET /hub` | Profile; services hub |
 | `POST /discovery/interviews`, `GET /discovery/interviews/current`, `POST /discovery/interviews/{id}/answers`, `/finish`, `/abandon` | Track Discovery: the AI interview, top 3 tracks with a level each |
 
-Email codes are in demo mode: nothing is sent, the message is written to the log, and in the
-Development and Demo environments every code is `123456` (`OneTimeCodes:DemoCode`; the API refuses to
-start in Production if it is set). The `/auth` endpoints allow 30 requests per minute per IP
-(`RateLimiting:AuthPerMinute`).
+Email codes are cryptographically random six-digit values. In production they are sent through the
+configured SMTP relay; the API refuses to start if `OneTimeCodes:DemoCode` is set. The `/auth`
+endpoints allow 30 requests per minute per IP (`RateLimiting:AuthPerMinute`).
 
 Seeded students waiting for activation (codes valid 30 days after a reset): Salma Fathy `K7M4QZ`,
 Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
@@ -68,6 +67,7 @@ Email__Smtp__Host=<SMTP relay host>
 Email__Smtp__From=<verified sender address>
 Email__Smtp__UserName=<SMTP username, if required>
 Email__Smtp__Password=<SMTP password, if required>
+Email__Smtp__TimeoutSeconds=30
 DiscoveryAi__BaseUrl=https://<AI service>
 DiscoveryAi__SigningKeyPem=<RSA private PEM>
 ```

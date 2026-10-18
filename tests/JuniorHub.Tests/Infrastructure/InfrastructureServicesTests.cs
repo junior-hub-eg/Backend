@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using JuniorHub.Application.Abstractions;
+using JuniorHub.Infrastructure.Email;
 using JuniorHub.Infrastructure;
 using JuniorHub.Infrastructure.Persistence;
 using JuniorHub.Infrastructure.Persistence.Converters;
@@ -56,5 +58,18 @@ public sealed class InfrastructureServicesTests
 
         Assert.Equal(DateTimeKind.Utc, fromDb.Kind);
         Assert.Equal(9, fromDb.Hour);
+    }
+
+    [Fact]
+    public void Enabled_smtp_requires_explicit_credentials()
+    {
+        var options = new SmtpOptions { Enabled = true, Host = "smtp.example.com", From = "no-reply@example.com" };
+        var results = new List<ValidationResult>();
+
+        var valid = Validator.TryValidateObject(options, new ValidationContext(options), results, validateAllProperties: true);
+
+        Assert.False(valid);
+        Assert.Contains(results, result => result.MemberNames.Contains(nameof(SmtpOptions.UserName)));
+        Assert.Contains(results, result => result.MemberNames.Contains(nameof(SmtpOptions.Password)));
     }
 }

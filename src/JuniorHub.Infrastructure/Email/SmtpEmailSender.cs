@@ -1,8 +1,9 @@
-using System.Net;
-using System.Net.Mail;
 using JuniorHub.Application.Abstractions;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MimeKit;
 
 namespace JuniorHub.Infrastructure.Email;
 
@@ -12,13 +13,29 @@ internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<Smt
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         var smtp = options.Value;
-        using var client = new SmtpClient(smtp.Host, smtp.Port)
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(smtp.TimeoutSeconds));
+
+        var mail = new MimeMessage();
+        mail.From.Add(MailboxAddress.Parse(smtp.From));
+        mail.To.Add(MailboxAddress.Parse(message.To));
+        mail.Subject = message.Subject;
+        mail.Body = new TextPart("plain") { Text = message.Body };
+
+        using var client = new SmtpClient();
+        try
         {
-            EnableSsl = smtp.EnableSsl,
-            Credentials = string.IsNullOrEmpty(smtp.UserName) ? CredentialCache.DefaultNetworkCredentials : new NetworkCredential(smtp.UserName, smtp.Password),
-        };
-        using var mail = new MailMessage(smtp.From, message.To, message.Subject, message.Body);
-        await client.SendMailAsync(mail, cancellationToken);
+            await client.ConnectAsync(smtp.Host, smtp.Port,
+                smtp.EnableSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.None, timeout.Token);
+            await client.AuthenticateAsync(smtp.UserName!, smtp.Password!, timeout.Token);
+            await client.SendAsync(mail, timeout.Token);
+            await client.DisconnectAsync(true, timeout.Token);
+        }
+        catch (Exception ex) when (ex is SmtpCommandException or SmtpProtocolException or IOException or OperationCanceledException)
+        {
+            logger.LogError(ex, "SMTP delivery failed for {To}.", message.To);
+            throw;
+        }
         logger.LogInformation("Account email sent to {To}.", message.To);
     }
 }

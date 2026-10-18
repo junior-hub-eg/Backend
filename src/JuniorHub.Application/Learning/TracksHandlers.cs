@@ -1,0 +1,235 @@
+using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
+using JuniorHub.Application.Students;
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Tracks;
+using Microsoft.Extensions.Options;
+
+namespace JuniorHub.Application.Learning;
+
+/// <summary>FR-TRK-01: the 8 tracks with video count, the student's rank and match % from the latest interview, and what they learn.</summary>
+public sealed class GetTracksHandler(ICurrentStudent currentStudent, ILearningRepository learning, IStudentRepository students)
+{
+    public async Task<Result<IReadOnlyList<TrackSummaryDto>>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        if (student is null) return StudentErrors.NotFound;
+
+        var tracks = await learning.GetTracksAsync(cancellationToken);
+        var recommendations = (await learning.GetLatestRecommendationsAsync(student.Id, cancellationToken)).ToDictionary(r => r.TrackId);
+        var learningIds = (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken)).Select(t => t.TrackId).ToHashSet();
+
+        return tracks.Select(t => new TrackSummaryDto(t.Code, t.Name, t.ShortDescription, t.IconKey, t.HasLessons, t.VideoCount,
+                recommendations.TryGetValue(t.Id, out var r) ? new TrackRecommendationDto(r.Rank, r.MatchPercent, r.Level.ToString(), r.Reason) : null,
+                learningIds.Contains(t.Id), student.ActiveTrackId == t.Id))
+            .ToList();
+    }
+}
+
+/// <summary>FR-TRK-02: a track's videos with the student's progress, and its quiz without answers.</summary>
+public sealed class GetTrackHandler(ICurrentStudent currentStudent, ILearningRepository learning)
+{
+    public async Task<Result<TrackDetailDto>> HandleAsync(string code, CancellationToken cancellationToken)
+    {
+        var track = await learning.GetTrackAsync(code, cancellationToken);
+        if (track is null) return LearningErrors.TrackNotFound;
+
+        var views = (await learning.GetVideoViewsAsync(currentStudent.Id, track.Videos.Select(v => v.Id).ToList(), cancellationToken))
+            .ToDictionary(v => v.TrackVideoId);
+        var learningIds = (await learning.GetActiveStudentTracksAsync(currentStudent.Id, cancellationToken)).Select(t => t.TrackId);
+
+        var videos = track.Videos.OrderBy(v => v.SortOrder)
+            .Select(v => new TrackVideoDto(v.Id, v.Title, v.FileUrl, v.PosterUrl, v.DurationSeconds,
+                views.TryGetValue(v.Id, out var view) ? view.WatchedPercent : 0, view?.IsCompleted ?? false))
+            .ToList();
+        var quiz = new TrackQuizDto(
+            videos.Any(v => v.Completed),
+            await learning.HasPassedTrackQuizAsync(currentStudent.Id, track.Id, cancellationToken),
+            track.QuizQuestions.OrderBy(q => q.SortOrder).Select(q => new QuizQuestionDto(q.Id, q.Prompt, q.Options)).ToList());
+
+        return new TrackDetailDto(track.Code, track.Name, track.ShortDescription, track.IconKey, track.HasLessons,
+            learningIds.Contains(track.Id), videos, quiz);
+    }
+}
+
+/// <summary>FR-TRK-03: record how much of a video was watched. At 90% it is completed and awards XP once.</summary>
+public sealed class RecordVideoProgressHandler(
+    ICurrentStudent currentStudent,
+    ILearningRepository learning,
+    IStudentRepository students,
+    IUnitOfWork unitOfWork,
+    IOptions<XpOptions> xp,
+    TimeProvider clock)
+{
+    public async Task<Result<VideoProgressDto>> HandleAsync(string code, Guid videoId, VideoProgressRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Percent is < 0 or > 100) return LearningErrors.InvalidPercent;
+        var track = await learning.GetTrackAsync(code, cancellationToken);
+        var video = track?.Videos.FirstOrDefault(v => v.Id == videoId);
+        if (track is null || video is null) return LearningErrors.VideoNotFound;
+        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        if (student is null) return StudentErrors.NotFound;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var view = (await learning.GetVideoViewsAsync(student.Id, [video.Id], cancellationToken)).SingleOrDefault();
+        if (view is null)
+        {
+            view = new TrackVideoView(student.Id, video.Id);
+            learning.Add(view);
+        }
+
+        var xpAwarded = 0;
+        if (view.RecordProgress(request.Percent, now) && !await learning.HasXpAsync(student.Id, XpReason.VideoWatched, video.Id, cancellationToken))
+        {
+            xpAwarded = xp.Value.VideoWatched;
+            learning.Add(student.AwardXp(XpReason.VideoWatched, video.Id, xpAwarded, now));
+        }
+        student.RecordLearningDay(SchoolCalendar.Today(clock));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new VideoProgressDto(video.Id, view.WatchedPercent, view.IsCompleted, xpAwarded, student.TotalXp);
+    }
+}
+
+/// <summary>
+/// FR-TRK-04: grade the track quiz, only once a video of the track is completed. 2 of 3 is a pass; the first
+/// pass awards XP. Every question comes back with its correct option and explanation.
+/// </summary>
+public sealed class SubmitTrackQuizHandler(
+    ICurrentStudent currentStudent,
+    ILearningRepository learning,
+    IStudentRepository students,
+    IUnitOfWork unitOfWork,
+    IOptions<XpOptions> xp,
+    TimeProvider clock)
+{
+    public async Task<Result<TrackQuizResultDto>> HandleAsync(string code, QuizAnswersRequest request, CancellationToken cancellationToken)
+    {
+        var track = await learning.GetTrackAsync(code, cancellationToken);
+        if (track is null) return LearningErrors.TrackNotFound;
+        var questions = track.QuizQuestions.OrderBy(q => q.SortOrder).ToList();
+        if (request.Answers is null || request.Answers.Count != questions.Count) return LearningErrors.QuizAnswersInvalid;
+
+        var views = await learning.GetVideoViewsAsync(currentStudent.Id, track.Videos.Select(v => v.Id).ToList(), cancellationToken);
+        if (!views.Any(v => v.IsCompleted)) return LearningErrors.QuizLocked;
+        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        if (student is null) return StudentErrors.NotFound;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var results = questions.Select((q, i) => new TrackQuizAnswerDto(q.Id, request.Answers[i], q.CorrectOptionIndex,
+            request.Answers[i] == q.CorrectOptionIndex, q.Explanation)).ToList();
+        var attempt = new TrackQuizAttempt(student.Id, track.Id, request.Answers, results.Count(r => r.Correct), questions.Count, now);
+        learning.Add(attempt);
+
+        var xpAwarded = 0;
+        if (attempt.Passed && !await learning.HasXpAsync(student.Id, XpReason.TrackQuizPassed, track.Id, cancellationToken))
+        {
+            xpAwarded = xp.Value.TrackQuizPassed;
+            learning.Add(student.AwardXp(XpReason.TrackQuizPassed, track.Id, xpAwarded, now));
+            learning.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.TrackQuizPassed, $"Passed the {track.Name} quiz", track.Id, now));
+        }
+        student.RecordLearningDay(SchoolCalendar.Today(clock));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new TrackQuizResultDto(attempt.Score, attempt.Total, attempt.Passed, xpAwarded, student.TotalXp, results);
+    }
+}
+
+/// <summary>
+/// FR-TRK-05 with several tracks at once (decision of 16 Oct 2026): start learning the track if the student is not
+/// already, and put it in focus. The level comes from the latest interview (Beginner without one). Choosing the track
+/// in focus again changes nothing.
+/// </summary>
+public sealed class SelectTrackHandler(
+    ICurrentStudent currentStudent,
+    ILearningRepository learning,
+    IStudentRepository students,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock)
+{
+    public async Task<Result<SelectTrackResponse>> HandleAsync(SelectTrackRequest request, CancellationToken cancellationToken)
+    {
+        var track = await learning.GetTrackAsync(request.TrackCode ?? "", cancellationToken);
+        if (track is null) return LearningErrors.TrackNotFound;
+        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        if (student is null) return StudentErrors.NotFound;
+
+        var active = (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken)).ToList();
+        var current = active.FirstOrDefault(t => t.TrackId == track.Id);
+        var changed = student.ActiveTrackId != track.Id;
+
+        if (current is null)
+        {
+            var recommendation = (await learning.GetLatestRecommendationsAsync(student.Id, cancellationToken)).FirstOrDefault(r => r.TrackId == track.Id);
+            current = new StudentTrack(student.Id, track.Id,
+                recommendation is null ? TrackChoiceSource.ManualChoice : TrackChoiceSource.Recommended,
+                recommendation?.Level ?? TrackLevel.Beginner, clock.GetUtcNow().UtcDateTime);
+            learning.Add(current);
+            active.Add(current);
+        }
+
+        if (changed)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            var switched = student.ActiveTrackId is not null;
+            student.SetActiveTrack(track.Id);
+            learning.Add(new ActivityEvent(student.Id, student.SchoolId, switched ? ActivityType.TrackSwitched : ActivityType.TrackChosen,
+                switched ? $"Switched to the {track.Name} track" : $"Chose the {track.Name} track", track.Id, now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        var codes = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
+        return new SelectTrackResponse(track.Code, current.Level.ToString(), changed, active.Select(t => codes[t.TrackId]).ToList());
+    }
+}
+
+public static class LearningErrors
+{
+    public static readonly Error TrackNotFound = new("TRACK_NOT_FOUND", "We could not find this track.", ErrorType.NotFound);
+    public static readonly Error VideoNotFound = new("VIDEO_NOT_FOUND", "We could not find this video in the track.", ErrorType.NotFound);
+    public static readonly Error InvalidPercent = new("INVALID_PERCENT", "Watched percent must be from 0 to 100.", ErrorType.Validation);
+    public static readonly Error QuizLocked = new("QUIZ_LOCKED", "Watch at least one video of this track to unlock the quiz.", ErrorType.Conflict);
+    public static readonly Error QuizAnswersInvalid = new("QUIZ_ANSWERS_INVALID", "Answer every question once.", ErrorType.Validation);
+    public static readonly Error NoActiveTrack = new("NO_ACTIVE_TRACK", "Choose a track first to see its lessons.", ErrorType.NotFound);
+    public static readonly Error LessonNotFound = new("LESSON_NOT_FOUND", "We could not find this lesson.", ErrorType.NotFound);
+}
+
+/// <param name="Recommendation">From the student's latest completed interview, when the track is in its top 3.</param>
+/// <param name="IsLearning">The student is learning this track now.</param>
+/// <param name="IsFocus">The track Courses opens (Student.ActiveTrackId).</param>
+public sealed record TrackSummaryDto(
+    string Code, string Name, string ShortDescription, string IconKey, bool HasLessons, int VideoCount,
+    TrackRecommendationDto? Recommendation, bool IsLearning, bool IsFocus);
+
+/// <param name="Level">Beginner, Intermediate or Advanced.</param>
+public sealed record TrackRecommendationDto(int Rank, int MatchPercent, string Level, string Reason);
+
+public sealed record TrackDetailDto(
+    string Code, string Name, string ShortDescription, string IconKey, bool HasLessons, bool IsLearning,
+    IReadOnlyList<TrackVideoDto> Videos, TrackQuizDto Quiz);
+
+public sealed record TrackVideoDto(Guid Id, string Title, string FileUrl, string? PosterUrl, int DurationSeconds, int WatchedPercent, bool Completed);
+
+/// <param name="Unlocked">At least one video of the track is completed.</param>
+public sealed record TrackQuizDto(bool Unlocked, bool Passed, IReadOnlyList<QuizQuestionDto> Questions);
+
+/// <summary>A question without its answer (DR-11).</summary>
+public sealed record QuizQuestionDto(Guid Id, string Prompt, IReadOnlyList<string> Options);
+
+public sealed record VideoProgressRequest(int Percent);
+public sealed record VideoProgressDto(Guid VideoId, int WatchedPercent, bool Completed, int XpAwarded, int TotalXp);
+
+/// <summary>The chosen option index per question, in question order.</summary>
+public sealed record QuizAnswersRequest(List<int>? Answers);
+public sealed record TrackQuizResultDto(int Score, int Total, bool Passed, int XpAwarded, int TotalXp, IReadOnlyList<TrackQuizAnswerDto> Results);
+public sealed record TrackQuizAnswerDto(Guid QuestionId, int ChosenOptionIndex, int CorrectOptionIndex, bool Correct, string Explanation);
+
+public sealed record SelectTrackRequest(string? TrackCode);
+
+/// <param name="Focus">The track now in focus.</param>
+/// <param name="Level">The student's level in it.</param>
+/// <param name="Changed">False when the track was already in focus.</param>
+/// <param name="Learning">Every track the student is learning now.</param>
+public sealed record SelectTrackResponse(string Focus, string Level, bool Changed, IReadOnlyList<string> Learning);

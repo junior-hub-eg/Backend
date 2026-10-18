@@ -1,0 +1,38 @@
+using JuniorHub.Api.Http;
+using JuniorHub.Application.Learning;
+using Microsoft.AspNetCore.Mvc;
+
+namespace JuniorHub.Api.Controllers;
+
+/// <summary>Tracks: intro videos and the track quiz (US-15 to US-17).</summary>
+[ApiController]
+[Route("api/v1/tracks")]
+public sealed class TracksController : ControllerBase
+{
+    /// <summary>The 8 tracks with video count, recommendation rank and match %, and which ones the student is learning.</summary>
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<TrackSummaryDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromServices] GetTracksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>A track's videos with the student's progress, and its quiz (no answers) with whether it is unlocked.</summary>
+    [HttpGet("{code}")]
+    [ProducesResponseType<TrackDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Get(string code, [FromServices] GetTrackHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Report the % of a video watched. At 90% it is completed and awards XP once.</summary>
+    [HttpPut("{code}/videos/{videoId:guid}/progress")]
+    [ProducesResponseType<VideoProgressDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> VideoProgress(
+        string code, Guid videoId, [FromBody] VideoProgressRequest request, [FromServices] RecordVideoProgressHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, videoId, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Submit the track quiz: one option index per question. 409 QUIZ_LOCKED before a video is completed.</summary>
+    [HttpPost("{code}/quiz-attempts")]
+    [ProducesResponseType<TrackQuizResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Quiz(
+        string code, [FromBody] QuizAnswersRequest request, [FromServices] SubmitTrackQuizHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, request, cancellationToken)).ToActionResult(this);
+}

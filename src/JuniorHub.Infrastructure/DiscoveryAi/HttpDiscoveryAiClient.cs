@@ -28,10 +28,16 @@ internal sealed class HttpDiscoveryAiClient(
         Converters = { new JsonStringEnumConverter() },
     };
 
+    /// <summary>
+    /// The AI service requires a grade, and students who registered alone have none: they are sent as Grade 9,
+    /// the grade the questions are written for.
+    /// </summary>
+    internal const int DefaultGrade = 9;
+
     public async Task<AiCallResult<AiTurn>> TurnAsync(AiTurnRequest request, CancellationToken cancellationToken)
     {
         var body = new TurnWire(
-            request.InterviewId, request.StudentRef, request.Grade, Tracks(request.Tracks), Exchanges(request.History),
+            request.InterviewId, request.StudentRef, request.Grade ?? DefaultGrade, Tracks(request.Tracks), Exchanges(request.History),
             request.Answer is { } a
                 ? new AnswerWire(a.OrderIndex, a.QuestionText,
                     a.Audio is null ? null : Convert.ToBase64String(a.Audio), a.Audio is null ? null : a.AudioMimeType, a.Transcript)
@@ -50,18 +56,18 @@ internal sealed class HttpDiscoveryAiClient(
 
     public async Task<AiCallResult<AiResult>> ResultAsync(AiResultRequest request, CancellationToken cancellationToken)
     {
-        var body = new ResultWire(request.InterviewId, request.StudentRef, request.Grade, Tracks(request.Tracks), Exchanges(request.Responses),
+        var body = new ResultWire(request.InterviewId, request.StudentRef, request.Grade ?? DefaultGrade, Tracks(request.Tracks), Exchanges(request.Responses),
             request.Path, request.ChosenTrackCode);
 
         var response = await PostAsync<ResultResponseWire>("v1/discovery/results", body, options.Value.ResultTimeoutSeconds, cancellationToken);
         if (response.Value is not { } result) return AiCallResult<AiResult>.Failed(response.FailureReason!);
-        if (result.Recommendations is null || result.Recommendations.Any(r => r.Level is null || r.TrackCode is null))
+        if (result.Recommendations is null || result.Recommendations.Any(r => r.TrackCode is null))
             return AiCallResult<AiResult>.Failed("result missing fields");
 
         Log("result", result.Meta);
         return AiCallResult<AiResult>.Ok(new AiResult(
             result.Recommendations
-                .Select(r => new AiRecommendation(r.Rank, r.TrackCode!, r.MatchPercent, r.Reason ?? "", r.Level!.Value, r.LevelReason ?? ""))
+                .Select(r => new AiRecommendation(r.Rank, r.TrackCode!, r.MatchPercent, r.Reason ?? "", r.Level ?? TrackLevel.Beginner, r.LevelReason ?? ""))
                 .ToList(),
             result.Summary ?? "", result.Meta?.PromptVersion, result.Meta?.ModelId));
     }

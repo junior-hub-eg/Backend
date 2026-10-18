@@ -6,6 +6,7 @@ using JuniorHub.Application.Auth.Registration;
 using JuniorHub.Application.Discovery;
 using JuniorHub.Application.Hub;
 using JuniorHub.Application.Interns;
+using JuniorHub.Application.Learning;
 using JuniorHub.Application.Students;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,6 +42,16 @@ public static class DependencyInjection
         services.AddScoped<GetTasksHandler>();
         services.AddScoped<MoveTaskHandler>();
         services.AddScoped<GetLeaderboardHandler>();
+        services.AddScoped<GetTracksHandler>();
+        services.AddScoped<GetTrackHandler>();
+        services.AddScoped<RecordVideoProgressHandler>();
+        services.AddScoped<SubmitTrackQuizHandler>();
+        services.AddScoped<SelectTrackHandler>();
+        services.AddScoped<GetTrackLessonsHandler>();
+        services.AddScoped<GetLessonHandler>();
+        services.AddScoped<CompleteLessonStepHandler>();
+        services.AddScoped<SubmitLessonQuizHandler>();
+        services.AddScoped<GetAchievementsHandler>();
 
         return services;
     }

@@ -1,5 +1,6 @@
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Hub;
+using JuniorHub.Application.Learning;
 using JuniorHub.Application.Students;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,5 +21,24 @@ public sealed class StudentController : ControllerBase
     [HttpGet("hub")]
     [ProducesResponseType<HubResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Hub([FromServices] GetHubHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Start learning a track and put it in focus (several tracks at once). Choosing the track in focus again changes nothing.</summary>
+    [HttpPut("student/track")]
+    [ProducesResponseType<SelectTrackResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SelectTrack(
+        [FromBody] SelectTrackRequest request, [FromServices] SelectTrackHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Modules and lessons of the track in focus, with each lesson's status ("Lessons coming soon" when it has none).</summary>
+    [HttpGet("student/track/lessons")]
+    [ProducesResponseType<TrackLessonsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> TrackLessons([FromServices] GetTrackLessonsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Total XP, streak and badges with earned dates.</summary>
+    [HttpGet("student/achievements")]
+    [ProducesResponseType<AchievementsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Achievements([FromServices] GetAchievementsHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 }

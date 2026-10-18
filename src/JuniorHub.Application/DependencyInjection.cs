@@ -7,6 +7,7 @@ using JuniorHub.Application.Discovery;
 using JuniorHub.Application.Hub;
 using JuniorHub.Application.Interns;
 using JuniorHub.Application.Learning;
+using JuniorHub.Application.Mentorship;
 using JuniorHub.Application.Students;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -52,6 +53,10 @@ public static class DependencyInjection
         services.AddScoped<CompleteLessonStepHandler>();
         services.AddScoped<SubmitLessonQuizHandler>();
         services.AddScoped<GetAchievementsHandler>();
+        services.AddScoped<GetMentorsHandler>();
+        services.AddScoped<GetMentorHandler>();
+        services.AddScoped<GetMyMentorHandler>();
+        services.AddScoped<ChooseMentorHandler>();
 
         return services;
     }

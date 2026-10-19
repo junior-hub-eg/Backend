@@ -47,13 +47,20 @@ jobs:
           }
           $msdeploy = "C:\Program Files\IIS\Microsoft Web Deploy V3\msdeploy.exe"
           if (-not (Test-Path $msdeploy)) { $msdeploy = "C:\Program Files (x86)\IIS\Microsoft Web Deploy V3\msdeploy.exe" }
-          & $msdeploy -verb:sync `
-            -source:contentPath="$PWD\publish" `
-            -dest:contentPath="$env:SITE",computerName="https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE",userName="$env:DEPLOY_USER",password="$env:DEPLOY_PASSWORD",authType="Basic" `
-            -allowUntrusted `
-            -enableRule:AppOffline `
-            -enableRule:DoNotDeleteRule `
-            -skip:objectName=filePath,absolutePath='\\web\.config$'
+          # Each argument is one string with no quotes inside: PowerShell would pass embedded quotes on to
+          # msdeploy, which then rejects the argument.
+          $dest = "contentPath=$env:SITE,computerName=https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE," +
+                  "userName=$env:DEPLOY_USER,password=$env:DEPLOY_PASSWORD,authType=Basic"
+          $arguments = @(
+            "-verb:sync",
+            "-source:contentPath=$PWD\publish",
+            "-dest:$dest",
+            "-allowUntrusted",
+            "-enableRule:AppOffline",
+            "-enableRule:DoNotDeleteRule",
+            '-skip:objectName=filePath,absolutePath=\\web\.config$'
+          )
+          & $msdeploy @arguments
           if ($LASTEXITCODE -ne 0) { throw "WebDeploy failed with exit code $LASTEXITCODE" }
 
       - name: Check the live API

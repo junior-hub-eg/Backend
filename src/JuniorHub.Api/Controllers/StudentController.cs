@@ -17,6 +17,13 @@ public sealed class StudentController : ControllerBase
     public async Task<IActionResult> Me([FromServices] GetMeHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>Choose one of the cartoon avatars (boy-laughing, boy-blue-cap, girl-orange, boy-thinking, girl-purple-cap, girl-dumbbells, boy-reading).</summary>
+    [HttpPut("me/avatar")]
+    [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChangeAvatar(
+        [FromBody] ChangeAvatarRequest request, [FromServices] ChangeAvatarHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The services hub: XP, streak, the four services and "This week at school" (US-04, US-06).</summary>
     [HttpGet("hub")]
     [ProducesResponseType<HubResponse>(StatusCodes.Status200OK)]

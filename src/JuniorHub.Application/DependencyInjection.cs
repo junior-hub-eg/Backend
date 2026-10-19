@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<VerifyResetCodeHandler>();
         services.AddScoped<ResetPasswordHandler>();
         services.AddScoped<GetMeHandler>();
+        services.AddScoped<ChangeAvatarHandler>();
         services.AddScoped<GetHubHandler>();
         services.AddScoped<StartInterviewHandler>();
         services.AddScoped<SubmitAnswerHandler>();

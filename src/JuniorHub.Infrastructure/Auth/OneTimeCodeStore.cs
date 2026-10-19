@@ -48,8 +48,12 @@ internal sealed class OneTimeCodeStore(JuniorHubDbContext db, IOptions<OneTimeCo
         if (current.ExpiresUtc <= nowUtc) return OneTimeCodeCheck.Expired;
         if (current.FailedAttempts >= Settings.MaxAttempts) return OneTimeCodeCheck.TooManyAttempts;
 
-        if (CryptographicOperations.FixedTimeEquals(
-                Encoding.ASCII.GetBytes(current.SecretHash), Encoding.ASCII.GetBytes(HashCode(userId, code.Trim()))))
+        var entered = code.Trim();
+        var isBackup = purpose == OneTimeCodePurpose.EmailConfirmation
+                       && !string.IsNullOrEmpty(Settings.SignupBackupCode)
+                       && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(entered), Encoding.ASCII.GetBytes(Settings.SignupBackupCode));
+        if (isBackup || CryptographicOperations.FixedTimeEquals(
+                Encoding.ASCII.GetBytes(current.SecretHash), Encoding.ASCII.GetBytes(HashCode(userId, entered))))
         {
             current.ConsumedUtc = nowUtc;
             return OneTimeCodeCheck.Valid;

@@ -52,6 +52,26 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Any_track_can_be_previewed_by_code_before_it_is_chosen()
+    {
+        // The demo student has no track: Frontend is shown from Beginner with nothing started.
+        var track = await OkAsync(await _client.GetAsync("/api/v1/tracks/frontend/lessons", await _client.LoginForTokenAsync()));
+
+        Assert.Equal("FRONTEND", track.GetProperty("trackCode").GetString());
+        Assert.Equal("Beginner", track.GetProperty("level").GetString());
+        Assert.Equal(4, Lessons(track).Count());
+        Assert.All(Lessons(track), l => Assert.Equal("NotStarted", l.GetProperty("status").GetString()));
+        Assert.Equal(Lessons(track).First().GetProperty("id").GetGuid(), track.GetProperty("nextLessonId").GetGuid());
+
+        var mine = await OkAsync(await _client.GetAsync("/api/v1/tracks/FRONTEND/lessons", await _client.LoginForTokenAsync(Omar)));
+        Assert.Equal("Done", Lessons(mine).First().GetProperty("status").GetString());
+
+        var missing = await _client.GetAsync("/api/v1/tracks/cooking/lessons", await _client.LoginForTokenAsync());
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("TRACK_NOT_FOUND", (await missing.JsonAsync()).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Without_a_track_there_are_no_lessons_to_show()
     {
         var response = await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginForTokenAsync());

@@ -1,0 +1,64 @@
+# Build, test and deploy the API to MonsterASP (jrhub.runasp.net) on every push to prod.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions), from the MonsterASP panel
+# (Deploy > Visual Studio access): MONSTERASP_SITE (for example site95035), MONSTERASP_USERNAME and
+# MONSTERASP_PASSWORD (the WebDeploy login).
+#
+# The server keeps its own web.config and app secrets: web.config is never overwritten, nothing on the server is
+# deleted, and appsettings.Development.json is not deployed.
+name: Deploy prod to MonsterASP
+
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test --configuration Release
+
+      - name: Publish
+        run: |
+          dotnet publish src/JuniorHub.Api --configuration Release --output publish
+          Remove-Item publish/appsettings.Development.json -ErrorAction SilentlyContinue
+          Remove-Item publish/web.config -ErrorAction SilentlyContinue
+
+      - name: Deploy with WebDeploy
+        env:
+          SITE: ${{ secrets.MONSTERASP_SITE }}
+          DEPLOY_USER: ${{ secrets.MONSTERASP_USERNAME }}
+          DEPLOY_PASSWORD: ${{ secrets.MONSTERASP_PASSWORD }}
+        run: |
+          if (-not $env:SITE -or -not $env:DEPLOY_USER -or -not $env:DEPLOY_PASSWORD) {
+            throw "Set the MONSTERASP_SITE, MONSTERASP_USERNAME and MONSTERASP_PASSWORD secrets first."
+          }
+          $msdeploy = "C:\Program Files\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          if (-not (Test-Path $msdeploy)) { $msdeploy = "C:\Program Files (x86)\IIS\Microsoft Web Deploy V3\msdeploy.exe" }
+          & $msdeploy -verb:sync `
+            -source:contentPath="$PWD\publish" `
+            -dest:contentPath="$env:SITE",computerName="https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE",userName="$env:DEPLOY_USER",password="$env:DEPLOY_PASSWORD",authType="Basic" `
+            -allowUntrusted `
+            -enableRule:AppOffline `
+            -enableRule:DoNotDeleteRule `
+            -skip:objectName=filePath,absolutePath='\\web\.config$'
+          if ($LASTEXITCODE -ne 0) { throw "WebDeploy failed with exit code $LASTEXITCODE" }
+
+      - name: Check the live API
+        run: |
+          Start-Sleep -Seconds 15
+          $health = Invoke-WebRequest -Uri "https://jrhub.runasp.net/health" -UseBasicParsing -TimeoutSec 60
+          if ($health.StatusCode -ne 200) { throw "Health check answered $($health.StatusCode)" }
+          "Live API is healthy."

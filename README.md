@@ -43,7 +43,7 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `POST /auth/activation/check`, `/auth/activation/complete` | School activation: code or link, then choose a password |
 | `POST /auth/register`, `/auth/register/confirm`, `/auth/codes/resend` | Self sign-up with an email code |
 | `POST /auth/password/forgot`, `/auth/password/verify-code`, `/auth/password/reset` | Forgot password with an email code |
-| `GET /me`, `GET /hub` | Profile; services hub |
+| `GET /me`, `PUT /me/avatar`, `GET /hub` | Profile; choose a cartoon avatar from the catalogue; services hub |
 | `POST /discovery/interviews`, `GET /discovery/interviews/current`, `POST /discovery/interviews/{id}/answers`, `/finish`, `/abandon` | Track Discovery: the AI interview, top 3 tracks with a level each |
 | `GET /tracks`, `GET /tracks/{code}`, `PUT /tracks/{code}/videos/{videoId}/progress`, `POST /tracks/{code}/quiz-attempts`, `PUT /student/track` | Tracks: the 8 tracks with rank and match %, videos (90% completes, 5 XP once), the track quiz (locked until a video is done, 10 XP on the first pass), start learning a track and put it in focus |
 | `GET /student/track/lessons`, `GET /lessons/{id}`, `PUT /lessons/{id}/steps/{step}`, `POST /lessons/{id}/quiz-attempts`, `GET /student/achievements` | Learning: lessons of the track in focus, a lesson with Try it and the school link for the student's grade, steps, the lesson quiz (all correct: Done, 40 XP and the badge once), XP, streak and badges |

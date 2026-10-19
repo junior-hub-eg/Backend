@@ -19,4 +19,11 @@ public sealed class OneTimeCodeOptions
     /// sent; with SMTP on, every code is random and goes to the student's inbox. Never set in Production.
     /// </summary>
     [RegularExpression(@"^\d{6}$")] public string? DemoCode { get; set; }
+
+    /// <summary>
+    /// Temporary, while emails are not reaching students: a code that also confirms a sign-up, next to the emailed one.
+    /// Only for EmailConfirmation, never for password reset (anyone who knows an email could take over the account).
+    /// Remove it once email delivery works.
+    /// </summary>
+    [RegularExpression(@"^\d{6}$")] public string? SignupBackupCode { get; set; }
 }

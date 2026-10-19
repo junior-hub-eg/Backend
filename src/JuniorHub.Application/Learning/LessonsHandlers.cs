@@ -8,16 +8,26 @@ using Microsoft.Extensions.Options;
 
 namespace JuniorHub.Application.Learning;
 
-/// <summary>FR-LRN-01, FR-TRK-06: the track in focus with its modules and lessons, each lesson's status and school link.</summary>
+/// <summary>
+/// FR-LRN-01, FR-TRK-06: a track with its modules and lessons, each lesson's status and school link. Without a code
+/// it is the track in focus; another track can be previewed from Beginner before the student chooses it.
+/// </summary>
 public sealed class GetTrackLessonsHandler(ICurrentStudent currentStudent, ILearningRepository learning, IStudentRepository students)
 {
-    public async Task<Result<TrackLessonsDto>> HandleAsync(CancellationToken cancellationToken)
+    public async Task<Result<TrackLessonsDto>> HandleAsync(CancellationToken cancellationToken) => await HandleAsync(null, cancellationToken);
+
+    public async Task<Result<TrackLessonsDto>> HandleAsync(string? code, CancellationToken cancellationToken)
     {
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
-        if (student.ActiveTrackId is not { } trackId) return LearningErrors.NoActiveTrack;
 
-        var track = (await learning.GetTracksAsync(cancellationToken)).Single(t => t.Id == trackId);
+        var tracks = await learning.GetTracksAsync(cancellationToken);
+        var track = code is null
+            ? tracks.SingleOrDefault(t => t.Id == student.ActiveTrackId)
+            : tracks.SingleOrDefault(t => string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase));
+        if (track is null) return code is null ? LearningErrors.NoActiveTrack : LearningErrors.TrackNotFound;
+        var trackId = track.Id;
+
         var level = (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken))
             .FirstOrDefault(t => t.TrackId == trackId)?.Level ?? TrackLevel.Beginner;
         if (!track.HasLessons) return new TrackLessonsDto(track.Code, track.Name, level.ToString(), false, null, []);

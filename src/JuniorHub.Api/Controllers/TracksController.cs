@@ -21,6 +21,12 @@ public sealed class TracksController : ControllerBase
     public async Task<IActionResult> Get(string code, [FromServices] GetTrackHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(code, cancellationToken)).ToActionResult(this);
 
+    /// <summary>The track's modules and lessons with the student's status, also before the track is chosen.</summary>
+    [HttpGet("{code}/lessons")]
+    [ProducesResponseType<TrackLessonsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Lessons(string code, [FromServices] GetTrackLessonsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, cancellationToken)).ToActionResult(this);
+
     /// <summary>Report the % of a video watched. At 90% it is completed and awards XP once.</summary>
     [HttpPut("{code}/videos/{videoId:guid}/progress")]
     [ProducesResponseType<VideoProgressDto>(StatusCodes.Status200OK)]

@@ -54,6 +54,10 @@ Email codes are cryptographically random six-digit values. In production they ar
 configured SMTP relay; the API refuses to start if `OneTimeCodes:DemoCode` is set. The `/auth`
 endpoints allow 30 requests per minute per IP (`RateLimiting:AuthPerMinute`).
 
+Temporary sign-up backup code: while emails do not reach students, set `OneTimeCodes__SignupBackupCode=123456` on the
+server and that code also confirms a sign-up, next to the emailed one. It never works for password reset. Remove it once
+email delivery works.
+
 Seeded students waiting for activation (codes valid 30 days after a reset): Salma Fathy `K7M4QZ`,
 Adam Nasser `R2T8WX`, Jana Samy `P5H3NB`.
 

@@ -31,11 +31,24 @@ internal sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<Smt
             await client.SendAsync(mail, timeout.Token);
             await client.DisconnectAsync(true, timeout.Token);
         }
-        catch (Exception ex) when (ex is SmtpCommandException or SmtpProtocolException or IOException or OperationCanceledException)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogError(ex, "SMTP delivery failed for {To}.", message.To);
-            throw;
+            // Any failure (connection, TLS, login, a rejected sender or recipient, a timeout) becomes EMAIL_NOT_SENT (503),
+            // so the student is told to try again instead of seeing an unexpected error. The log says why, without secrets.
+            logger.LogError(ex, "SMTP delivery to {To} failed via {Host}:{Port} ({Reason}).",
+                EmailAddresses.Mask(message.To), smtp.Host, smtp.Port, Describe(ex));
+            throw new EmailDeliveryException("The email could not be sent.", ex);
         }
-        logger.LogInformation("Account email sent to {To}.", message.To);
+        logger.LogInformation("Account email sent to {To}.", EmailAddresses.Mask(message.To));
     }
+
+    /// <summary>What went wrong, in the SMTP server's own words where there are some.</summary>
+    internal static string Describe(Exception ex) => ex switch
+    {
+        AuthenticationException => $"login rejected: {ex.Message}",
+        SmtpCommandException c => $"{c.ErrorCode} {(int)c.StatusCode}: {c.Message}",
+        SmtpProtocolException => $"protocol error: {ex.Message}",
+        OperationCanceledException => "timed out",
+        _ => $"{ex.GetType().Name}: {ex.Message}",
+    };
 }

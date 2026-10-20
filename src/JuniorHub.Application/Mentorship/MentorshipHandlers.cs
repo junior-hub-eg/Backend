@@ -1,5 +1,6 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Learning;
 using JuniorHub.Application.Students;
 using JuniorHub.Domain.Activity;
 using JuniorHub.Domain.Enums;
@@ -9,8 +10,8 @@ namespace JuniorHub.Application.Mentorship;
 
 public interface IMentorshipRepository
 {
-    /// <summary>Active mentors with their track code, optionally of one track, by rating then name.</summary>
-    Task<IReadOnlyList<MentorInfo>> GetMentorsAsync(Guid? trackId, CancellationToken cancellationToken);
+    /// <summary>Active mentors, of the given tracks only when trackIds is not null, by rating then name.</summary>
+    Task<IReadOnlyList<MentorInfo>> GetMentorsAsync(IReadOnlyCollection<Guid>? trackIds, CancellationToken cancellationToken);
 
     Task<MentorInfo?> GetMentorAsync(Guid mentorId, CancellationToken cancellationToken);
 
@@ -22,35 +23,46 @@ public interface IMentorshipRepository
     /// <summary>The track id for a code (any case), or null.</summary>
     Task<Guid?> GetTrackIdAsync(string code, CancellationToken cancellationToken);
 
+    /// <summary>Booked sessions of a mentor that start in [fromUtc, toUtc).</summary>
+    Task<IReadOnlyList<MentorSession>> GetMentorSessionsAsync(Guid mentorId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
+
+    /// <summary>The student's booked sessions that start at or after fromUtc, soonest first, with their mentor.</summary>
+    Task<IReadOnlyList<MentorSession>> GetStudentSessionsAsync(Guid studentId, DateTime fromUtc, CancellationToken cancellationToken);
+
+    /// <summary>One of the student's sessions, tracked, or null.</summary>
+    Task<MentorSession?> GetStudentSessionAsync(Guid sessionId, Guid studentId, CancellationToken cancellationToken);
+
     void Add(MentorAssignment assignment);
+    void Add(MentorSession session);
     void Add(ActivityEvent activity);
 }
 
 public sealed record MentorInfo(
-    Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
+    Guid Id, string FullName, string Title, Guid TrackId, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
     string Languages, string Availability, string Bio, string Skills);
 
-/// <summary>FR-MEN-01: active mentors of the track in focus by default, another track with ?track=, or all with ?all=true.</summary>
-public sealed class GetMentorsHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship, IStudentRepository students)
+/// <summary>
+/// FR-MEN-01 with a mentor per track (decision of 21 Oct 2026): by default the mentors of every track the student
+/// learns; another track with ?track=, or all with ?all=true.
+/// </summary>
+public sealed class GetMentorsHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship, ILearningRepository learning)
 {
     public async Task<Result<IReadOnlyList<MentorDto>>> HandleAsync(string? track, bool all, CancellationToken cancellationToken)
     {
-        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
-        if (student is null) return StudentErrors.NotFound;
-
-        Guid? trackId = null;
+        IReadOnlyCollection<Guid>? trackIds = null;
         if (!all && !string.IsNullOrWhiteSpace(track))
         {
-            trackId = await mentorship.GetTrackIdAsync(track, cancellationToken);
+            var trackId = await mentorship.GetTrackIdAsync(track, cancellationToken);
             if (trackId is null) return MentorshipErrors.TrackNotFound;
+            trackIds = [trackId.Value];
         }
         else if (!all)
         {
-            trackId = student.ActiveTrackId;
+            trackIds = await MyTracks.IdsAsync(learning, currentStudent.Id, cancellationToken);
         }
 
-        var current = (await mentorship.GetAssignmentsAsync(student.Id, cancellationToken)).FirstOrDefault(a => a.IsCurrent)?.MentorId;
-        return (await mentorship.GetMentorsAsync(trackId, cancellationToken)).Select(m => MentorDto.From(m, m.Id == current)).ToList();
+        var mine = await MyMentor.CurrentIdsAsync(mentorship, currentStudent.Id, cancellationToken);
+        return (await mentorship.GetMentorsAsync(trackIds, cancellationToken)).Select(m => MentorDto.From(m, mine.Contains(m.Id))).ToList();
     }
 }
 
@@ -62,25 +74,31 @@ public sealed class GetMentorHandler(ICurrentStudent currentStudent, IMentorship
         var mentor = await mentorship.GetMentorAsync(mentorId, cancellationToken);
         if (mentor is null) return MentorshipErrors.MentorNotFound;
 
-        var current = (await mentorship.GetAssignmentsAsync(currentStudent.Id, cancellationToken)).FirstOrDefault(a => a.IsCurrent)?.MentorId;
-        return new MentorProfileDto(MentorDto.From(mentor, mentor.Id == current), await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken));
+        var mine = await MyMentor.CurrentIdsAsync(mentorship, currentStudent.Id, cancellationToken);
+        return new MentorProfileDto(MentorDto.From(mentor, mine.Contains(mentor.Id)), await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken));
     }
 }
 
-/// <summary>FR-MEN-04: the current mentor and the history of assignments.</summary>
-public sealed class GetMyMentorHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship)
+/// <summary>FR-MEN-04: the student's mentor in each track, the one of the track in focus, and the history.</summary>
+public sealed class GetMyMentorHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship, IStudentRepository students)
 {
-    public async Task<Result<MyMentorDto>> HandleAsync(CancellationToken cancellationToken) =>
-        await MyMentor.LoadAsync(mentorship, currentStudent.Id, cancellationToken);
+    public async Task<Result<MyMentorDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        if (student is null) return StudentErrors.NotFound;
+        return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId, cancellationToken);
+    }
 }
 
 /// <summary>
-/// FR-MEN-03 (BR-10): close the open assignment and open a new one in one transaction, and record MentorChosen.
-/// Choosing the current mentor again is a conflict.
+/// FR-MEN-03 with a mentor per track: the mentor must teach one of the student's tracks. Their open assignment in that
+/// track is closed and a new one opened in one transaction, and MentorChosen is recorded. Choosing the current mentor
+/// of the track again is a conflict.
 /// </summary>
 public sealed class ChooseMentorHandler(
     ICurrentStudent currentStudent,
     IMentorshipRepository mentorship,
+    ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
@@ -91,32 +109,45 @@ public sealed class ChooseMentorHandler(
         if (mentor is null) return MentorshipErrors.MentorNotFound;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
+        if (!(await MyTracks.IdsAsync(learning, student.Id, cancellationToken)).Contains(mentor.TrackId)) return MentorshipErrors.NotInYourTracks;
 
-        var open = (await mentorship.GetAssignmentsAsync(student.Id, cancellationToken)).FirstOrDefault(a => a.IsCurrent);
+        var open = (await mentorship.GetAssignmentsAsync(student.Id, cancellationToken)).FirstOrDefault(a => a.IsCurrent && a.TrackId == mentor.TrackId);
         if (open?.MentorId == mentor.Id) return MentorshipErrors.AlreadyYourMentor;
 
         var now = clock.GetUtcNow().UtcDateTime;
         open?.End(now);
-        mentorship.Add(new MentorAssignment(student.Id, mentor.Id, now));
+        mentorship.Add(new MentorAssignment(student.Id, mentor.Id, mentor.TrackId, now));
         mentorship.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.MentorChosen, $"Chose {mentor.FullName} as mentor", mentor.Id, now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await MyMentor.LoadAsync(mentorship, student.Id, cancellationToken);
+        return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId, cancellationToken);
     }
+}
+
+internal static class MyTracks
+{
+    public static async Task<IReadOnlyCollection<Guid>> IdsAsync(ILearningRepository learning, Guid studentId, CancellationToken cancellationToken) =>
+        (await learning.GetActiveStudentTracksAsync(studentId, cancellationToken)).Select(t => t.TrackId).ToHashSet();
 }
 
 internal static class MyMentor
 {
-    public static async Task<MyMentorDto> LoadAsync(IMentorshipRepository mentorship, Guid studentId, CancellationToken cancellationToken)
+    public static async Task<IReadOnlySet<Guid>> CurrentIdsAsync(IMentorshipRepository mentorship, Guid studentId, CancellationToken cancellationToken) =>
+        (await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Where(a => a.IsCurrent).Select(a => a.MentorId).ToHashSet();
+
+    public static async Task<MyMentorDto> LoadAsync(IMentorshipRepository mentorship, Guid studentId, Guid? focusTrackId, CancellationToken cancellationToken)
     {
         var assignments = await mentorship.GetAssignmentsAsync(studentId, cancellationToken);
-        var history = new List<MentorAssignmentDto>();
+        var history = new List<(MentorAssignmentDto Dto, Guid TrackId)>();
         foreach (var a in assignments)
         {
             var mentor = await mentorship.GetMentorAsync(a.MentorId, cancellationToken);
-            if (mentor is not null) history.Add(new MentorAssignmentDto(MentorDto.From(mentor, a.IsCurrent), a.StartedUtc, a.EndedUtc));
+            if (mentor is not null) history.Add((new MentorAssignmentDto(MentorDto.From(mentor, a.IsCurrent), a.StartedUtc, a.EndedUtc), a.TrackId));
         }
-        return new MyMentorDto(history.FirstOrDefault(h => h.EndedUtc is null), history);
+
+        var current = history.Where(h => h.Dto.EndedUtc is null).ToList();
+        var focus = current.FirstOrDefault(h => h.TrackId == focusTrackId).Dto ?? current.FirstOrDefault().Dto;
+        return new MyMentorDto(focus, current.Select(h => h.Dto).ToList(), history.Select(h => h.Dto).ToList());
     }
 }
 
@@ -125,9 +156,17 @@ public static class MentorshipErrors
     public static readonly Error MentorNotFound = new("MENTOR_NOT_FOUND", "We could not find this mentor.", ErrorType.NotFound);
     public static readonly Error TrackNotFound = new("TRACK_NOT_FOUND", "We could not find this track.", ErrorType.NotFound);
     public static readonly Error AlreadyYourMentor = new("ALREADY_YOUR_MENTOR", "This mentor is already your mentor.", ErrorType.Conflict);
+    public static readonly Error SessionInvalid = new("SESSION_INVALID", "Choose the session type and a time.", ErrorType.Validation);
+    public static readonly Error NotAMentorTime = new("NOT_A_MENTOR_TIME", "Choose one of the mentor's times in the next two weeks.", ErrorType.Validation);
+    public static readonly Error TimeTaken = new("SESSION_TIME_TAKEN", "This time was just booked. Please choose another one.", ErrorType.Conflict);
+    public static readonly Error YouAreBusy = new("YOU_HAVE_A_SESSION", "You already have a session at this time.", ErrorType.Conflict);
+    public static readonly Error SessionNotFound = new("SESSION_NOT_FOUND", "We could not find this session.", ErrorType.NotFound);
+    public static readonly Error SessionStarted = new("SESSION_STARTED", "This session has already started.", ErrorType.Conflict);
+    public static readonly Error NotInYourTracks = new(
+        "MENTOR_NOT_IN_YOUR_TRACKS", "This mentor teaches a track you are not learning. Start that track first.", ErrorType.Conflict);
 }
 
-/// <param name="IsMyMentor">The student's current mentor.</param>
+/// <param name="IsMyMentor">The student's current mentor in this mentor's track.</param>
 public sealed record MentorDto(
     Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
     IReadOnlyList<string> Languages, string Availability, string Bio, IReadOnlyList<string> Skills, bool IsMyMentor)
@@ -144,9 +183,10 @@ public sealed record MentorProfileDto(MentorDto Mentor, int CurrentStudents)
     public string Bio => Mentor.Bio;
 }
 
-/// <param name="Current">The open assignment, or null.</param>
+/// <param name="Current">The mentor of the track in focus (or another current one), or null.</param>
+/// <param name="Currents">The student's mentor in each track they learn.</param>
 /// <param name="History">Every assignment, newest first.</param>
-public sealed record MyMentorDto(MentorAssignmentDto? Current, IReadOnlyList<MentorAssignmentDto> History);
+public sealed record MyMentorDto(MentorAssignmentDto? Current, IReadOnlyList<MentorAssignmentDto> Currents, IReadOnlyList<MentorAssignmentDto> History);
 public sealed record MentorAssignmentDto(MentorDto Mentor, DateTime StartedUtc, DateTime? EndedUtc);
 
 public sealed record ChooseMentorRequest(Guid MentorId);

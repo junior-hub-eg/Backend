@@ -27,7 +27,7 @@ internal sealed record SeedContent(
         Read<SquadsFile>("squads.json"),
         Read<JobsFile>("jobs.json"));
 
-    private static T Read<T>(string fileName)
+    internal static T Read<T>(string fileName)
     {
         using var stream = typeof(SeedContent).Assembly.GetManifestResourceStream($"seed/{fileName}")
             ?? throw new InvalidOperationException($"Seed file {fileName} is not embedded.");
@@ -67,7 +67,7 @@ internal sealed record BadgeContent(string Code, string Name, string IconKey);
 internal sealed record MentorsFile(List<MentorContent> Mentors);
 internal sealed record MentorContent(
     string Key, string FullName, string Title, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
-    string Languages, string Availability, string Skills, string Bio);
+    string Languages, string Availability, string Skills, string Bio, Dictionary<DayOfWeek, List<string>>? Schedule = null);
 
 internal sealed record SquadsFile(
     string SprintName, int SprintStartDaysAgo, int SprintLengthDays, string DemoSquadKey,

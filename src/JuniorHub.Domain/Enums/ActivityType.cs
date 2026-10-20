@@ -11,5 +11,6 @@ public enum ActivityType
     BadgeEarned,
     MentorChosen,
     TaskDone,
-    SimulationCompleted
+    SimulationCompleted,
+    MentorSessionBooked
 }

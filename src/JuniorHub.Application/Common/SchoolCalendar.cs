@@ -10,4 +10,8 @@ public static class SchoolCalendar
 
     public static DateOnly Today(TimeProvider clock) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Cairo).DateTime);
+
+    /// <summary>A school day and time (Cairo) as UTC.</summary>
+    public static DateTime ToUtc(DateOnly day, TimeOnly time) =>
+        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time, DateTimeKind.Unspecified), Cairo);
 }

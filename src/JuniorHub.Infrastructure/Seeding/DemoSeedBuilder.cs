@@ -541,7 +541,7 @@ internal sealed class DemoSeedBuilder
         var mentors = _seed.Mentors.Where(m => m.TrackId == track.Id).ToList();
         if (mentors.Count == 0) return;
         var mentor = mentors[index / 2 % mentors.Count];
-        _seed.MentorAssignments.Add(new MentorAssignment(student.Id, mentor.Id, when));
+        _seed.MentorAssignments.Add(new MentorAssignment(student.Id, mentor.Id, track.Id, when));
         Record(student, ActivityType.MentorChosen, $"Chose {mentor.FullName} as mentor", mentor.Id, when);
     }
 

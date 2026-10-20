@@ -34,4 +34,29 @@ public sealed class MentorsController : ControllerBase
     public async Task<IActionResult> Choose(
         [FromBody] ChooseMentorRequest request, [FromServices] ChooseMentorHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The mentor's session times for the next two weeks, with what is still free (1:1, group places).</summary>
+    [HttpGet("mentors/{id:guid}/slots")]
+    [ProducesResponseType<MentorSlotsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Slots(Guid id, [FromServices] GetMentorSlotsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Book a 1:1 or group session with a mentor of one of your tracks, at one of their times.</summary>
+    [HttpPost("student/sessions")]
+    [ProducesResponseType<MentorSessionDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Book(
+        [FromBody] BookSessionRequest request, [FromServices] BookSessionHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Your booked sessions that have not ended, soonest first.</summary>
+    [HttpGet("student/sessions")]
+    [ProducesResponseType<IReadOnlyList<MentorSessionDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Sessions([FromServices] GetMySessionsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Cancel one of your sessions before it starts.</summary>
+    [HttpDelete("student/sessions/{id:guid}")]
+    [ProducesResponseType<MentorSessionDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Cancel(Guid id, [FromServices] CancelSessionHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 }

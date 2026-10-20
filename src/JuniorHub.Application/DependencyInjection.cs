@@ -63,6 +63,10 @@ public static class DependencyInjection
         services.AddScoped<GetMentorHandler>();
         services.AddScoped<GetMyMentorHandler>();
         services.AddScoped<ChooseMentorHandler>();
+        services.AddScoped<GetMentorSlotsHandler>();
+        services.AddScoped<BookSessionHandler>();
+        services.AddScoped<GetMySessionsHandler>();
+        services.AddScoped<CancelSessionHandler>();
 
         return services;
     }

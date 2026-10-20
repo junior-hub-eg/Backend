@@ -1,3 +1,4 @@
+using JuniorHub.Infrastructure.Mentorship;
 using JuniorHub.Infrastructure.Learning;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Auth;
@@ -81,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IInternsRepository, InternsRepository>();
         services.AddSingleton<IPlacementQuestions, PlacementQuestions>();
+        services.AddSingleton<IMentorSchedules, MentorSchedules>();
         services.AddScoped<ILearningRepository, LearningRepository>();
         services.AddScoped<IMentorshipRepository, MentorshipRepository>();
 

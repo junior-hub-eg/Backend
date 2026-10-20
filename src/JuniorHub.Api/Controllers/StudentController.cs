@@ -18,7 +18,7 @@ public sealed class StudentController : ControllerBase
     public async Task<IActionResult> Me([FromServices] GetMeHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
-    /// <summary>Choose one of the cartoon avatars (boy-laughing, boy-blue-cap, girl-orange, boy-thinking, girl-purple-cap, girl-dumbbells, boy-reading).</summary>
+    /// <summary>Choose a cartoon avatar: "{character}-{emotion}", e.g. "girl-1-strong" (boy-1..4, girl-1..4; smile, happy, laughs, good, ok, in-love, reading, thinking, listening, texting, strong, surprised, neutral, sad, scared, crying).</summary>
     [AllowWithoutTrack]
     [HttpPut("me/avatar")]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]

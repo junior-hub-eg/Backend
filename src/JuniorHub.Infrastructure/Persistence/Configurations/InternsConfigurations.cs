@@ -1,3 +1,4 @@
+using JuniorHub.Domain.People;
 using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Interns;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,19 @@ internal sealed class SquadMemberConfiguration : IEntityTypeConfiguration<SquadM
 
         // DR-10: a student is in one squad.
         builder.HasIndex(x => x.StudentId).IsUnique();
+    }
+}
+
+internal sealed class SquadWorkLinkConfiguration : IEntityTypeConfiguration<SquadWorkLink>
+{
+    public void Configure(EntityTypeBuilder<SquadWorkLink> builder)
+    {
+        builder.Property(x => x.Url).HasMaxLength(SquadWorkLink.UrlMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+
+        // One link per member and kind.
+        builder.HasIndex(x => new { x.SquadId, x.StudentId, x.Kind }).IsUnique();
     }
 }
 

@@ -1,0 +1,60 @@
+using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
+
+namespace JuniorHub.Domain.Interns;
+
+/// <summary>
+/// A squad member's link to their work (decision of 20 Oct 2026): each role shares the links that show its part, and
+/// a member is ready for the session when every link of their role is there. One link per member and kind.
+/// </summary>
+public sealed class SquadWorkLink : Entity
+{
+    public const int UrlMaxLength = 500;
+
+    private SquadWorkLink() { }
+
+    public SquadWorkLink(Guid squadId, Guid studentId, WorkLinkKind kind, string url, DateTime nowUtc)
+    {
+        SquadId = squadId;
+        StudentId = studentId;
+        Kind = kind;
+        Change(url, nowUtc);
+    }
+
+    public Guid SquadId { get; private set; }
+    public Guid StudentId { get; private set; }
+    public WorkLinkKind Kind { get; private set; }
+    public string Url { get; private set; } = "";
+    public DateTime UpdatedUtc { get; private set; }
+
+    public void Change(string url, DateTime nowUtc)
+    {
+        if (!IsValid(Kind, url)) throw new DomainException("INVALID_LINK", $"This is not a valid {Kind} link.");
+        Url = url.Trim();
+        UpdatedUtc = nowUtc;
+    }
+
+    /// <summary>The links each role shares.</summary>
+    public static IReadOnlyList<WorkLinkKind> For(SquadRole role) => role switch
+    {
+        SquadRole.UIUX => [WorkLinkKind.Figma],
+        SquadRole.Frontend => [WorkLinkKind.GitHub, WorkLinkKind.LiveSite],
+        SquadRole.Backend => [WorkLinkKind.GitHub, WorkLinkKind.Api],
+        SquadRole.Testing => [WorkLinkKind.TestReport],
+        _ => [WorkLinkKind.GitHub, WorkLinkKind.Demo],
+    };
+
+    /// <summary>An https link; Figma and GitHub links must be on figma.com and github.com.</summary>
+    public static bool IsValid(WorkLinkKind kind, string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || url.Trim().Length > UrlMaxLength) return false;
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return false;
+        var host = uri.Host.ToLowerInvariant();
+        return kind switch
+        {
+            WorkLinkKind.Figma => host == "figma.com" || host.EndsWith(".figma.com", StringComparison.Ordinal),
+            WorkLinkKind.GitHub => host == "github.com" || host == "www.github.com",
+            _ => true,
+        };
+    }
+}

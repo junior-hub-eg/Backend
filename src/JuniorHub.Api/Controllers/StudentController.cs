@@ -26,6 +26,14 @@ public sealed class StudentController : ControllerBase
         [FromBody] ChangeAvatarRequest request, [FromServices] ChangeAvatarHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Boy or girl, once, for a student who was not asked at sign-up or activation ("Male" or "Female").</summary>
+    [AllowWithoutTrack]
+    [HttpPut("me/gender")]
+    [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetGender(
+        [FromBody] SetGenderRequest request, [FromServices] SetGenderHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The services hub: XP, streak, the four services and "This week at school" (US-04, US-06).</summary>
     [AllowWithoutTrack]
     [HttpGet("hub")]

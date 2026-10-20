@@ -64,9 +64,9 @@ public sealed class AccountApiTests(ApiFactory factory) : IClassFixture<ApiFacto
     public async Task The_new_password_must_follow_the_rules_and_match()
     {
         var weak = await _client.PostJsonAsync("/api/v1/auth/activation/complete",
-            new { code = "P5H3NB", password = "short", confirmPassword = "short" });
+            new { code = "P5H3NB", password = "short", confirmPassword = "short", gender = "Female" });
         var mismatch = await _client.PostJsonAsync("/api/v1/auth/activation/complete",
-            new { code = "P5H3NB", password = NewPassword, confirmPassword = "Other-pass-1!" });
+            new { code = "P5H3NB", password = NewPassword, confirmPassword = "Other-pass-1!", gender = "Female" });
 
         await AssertProblemAsync(weak, HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         Assert.True((await weak.JsonAsync()).GetProperty("errors").TryGetProperty("password", out _));
@@ -77,7 +77,7 @@ public sealed class AccountApiTests(ApiFactory factory) : IClassFixture<ApiFacto
     public async Task Activating_lets_the_student_sign_in_and_the_code_works_only_once()
     {
         var complete = await _client.PostJsonAsync("/api/v1/auth/activation/complete",
-            new { code = "P5H3NB", password = NewPassword, confirmPassword = NewPassword });
+            new { code = "P5H3NB", password = NewPassword, confirmPassword = NewPassword, gender = "Female" });
 
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
         Assert.Equal("jana.samy@juniorhub.demo", (await complete.JsonAsync()).GetProperty("email").GetString());
@@ -93,7 +93,7 @@ public sealed class AccountApiTests(ApiFactory factory) : IClassFixture<ApiFacto
     // Self sign-up -----------------------------------------------------------------------------------
 
     private Task<HttpResponseMessage> RegisterAsync(string email, string password = NewPassword) =>
-        _client.PostJsonAsync("/api/v1/auth/register", new { fullName = "Hassan Omar", phone = "01012345678", email, password });
+        _client.PostJsonAsync("/api/v1/auth/register", new { fullName = "Hassan Omar", phone = "01012345678", email, password, gender = "Male" });
 
     [Fact]
     public async Task Sign_up_then_confirm_the_email_code_then_sign_in_as_an_independent_student()

@@ -37,6 +37,16 @@ public sealed class Student : Entity
     public bool IsIndependent => SchoolId is null;
     public string? PhotoUrl { get; set; }
 
+    /// <summary>Boy or girl; empty for a student from before the question, who is asked once.</summary>
+    public Gender? Gender { get; private set; }
+
+    /// <summary>Set once (sign-up, activation or the one-time question).</summary>
+    public void SetGender(Gender gender)
+    {
+        if (Gender is not null && Gender != gender) throw new InvalidOperationException("The gender is already set.");
+        Gender = gender;
+    }
+
     /// <summary>The only identifier sent to the AI service (BR-15).</summary>
     public Guid StudentRef { get; private set; }
 

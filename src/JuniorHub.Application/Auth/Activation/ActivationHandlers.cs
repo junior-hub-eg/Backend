@@ -1,6 +1,7 @@
 using FluentValidation;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Students;
 using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.People;
 
@@ -42,6 +43,7 @@ public sealed class CompleteActivationHandler(
 
         var invite = found.Value!;
         invite.Student.User.Activate(passwordHasher.Hash(request.Password!));
+        if (invite.Student.Gender is null) StudentGender.Apply(invite.Student, request.Gender!.Value);
         invite.MarkUsed(now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

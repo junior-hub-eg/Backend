@@ -1,4 +1,5 @@
 using FluentValidation;
+using JuniorHub.Application.Students;
 using JuniorHub.Domain.People;
 
 namespace JuniorHub.Application.Auth.Activation;
@@ -33,6 +34,7 @@ public sealed class CompleteActivationRequestValidator : AbstractValidator<Compl
         this.AddKeyRules();
         RuleFor(x => x.Password).StrongPassword();
         RuleFor(x => x.ConfirmPassword).Equal(x => x.Password).WithMessage("Passwords don't match.");
+        RuleFor(x => x.Gender).ChooseGender();
     }
 }
 

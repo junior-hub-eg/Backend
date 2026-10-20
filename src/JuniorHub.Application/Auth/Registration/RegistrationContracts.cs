@@ -1,9 +1,11 @@
 using FluentValidation;
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Students;
+using JuniorHub.Domain.Enums;
 
 namespace JuniorHub.Application.Auth.Registration;
 
-public sealed record RegisterRequest(string? FullName, string? Phone, string? Email, string? Password);
+public sealed record RegisterRequest(string? FullName, string? Phone, string? Email, string? Password, Gender? Gender);
 
 public sealed record ConfirmEmailRequest(string? Email, string? Code);
 
@@ -45,6 +47,7 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
             .EmailAddress().WithMessage("Enter a valid email address.");
 
         RuleFor(x => x.Password).StrongPassword();
+        RuleFor(x => x.Gender).ChooseGender();
     }
 }
 

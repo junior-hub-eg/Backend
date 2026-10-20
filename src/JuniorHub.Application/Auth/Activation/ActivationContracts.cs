@@ -1,4 +1,5 @@
 using JuniorHub.Application.Common;
+using JuniorHub.Domain.Enums;
 
 namespace JuniorHub.Application.Auth.Activation;
 
@@ -7,7 +8,7 @@ public record ActivationKey(string? Code, string? Link);
 
 public sealed record CheckActivationRequest(string? Code, string? Link) : ActivationKey(Code, Link);
 
-public sealed record CompleteActivationRequest(string? Code, string? Link, string? Password, string? ConfirmPassword)
+public sealed record CompleteActivationRequest(string? Code, string? Link, string? Password, string? ConfirmPassword, Gender? Gender)
     : ActivationKey(Code, Link);
 
 /// <summary>"Confirm your details" (step 2) and the email shown read-only on "Create your login" (step 3).</summary>

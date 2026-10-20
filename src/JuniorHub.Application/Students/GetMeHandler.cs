@@ -1,5 +1,6 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
+using JuniorHub.Domain.Enums;
 
 namespace JuniorHub.Application.Students;
 
@@ -21,13 +22,14 @@ public sealed class GetMeHandler(ICurrentStudent currentStudent, IStudentReposit
             student.ClassName,
             student.PhotoUrl,
             student.TotalXp,
-            student.CurrentStreak(SchoolCalendar.Today(clock)));
+            student.CurrentStreak(SchoolCalendar.Today(clock)),
+            student.Gender);
     }
 }
 
 public sealed record MeResponse(
     Guid Id, string FullName, string FirstName, string Email, SchoolSummary? School, int? Grade, string? ClassName,
-    string? PhotoUrl, int TotalXp, int StreakDays);
+    string? PhotoUrl, int TotalXp, int StreakDays, Gender? Gender);
 
 public sealed record SchoolSummary(Guid Id, string Name);
 

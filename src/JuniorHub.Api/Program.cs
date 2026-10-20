@@ -1,9 +1,11 @@
 using System.Text.Json.Serialization;
 using JuniorHub.Api.Demo;
 using JuniorHub.Api.Http;
+using JuniorHub.Api.Live;
 using JuniorHub.Application;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Interns;
 using JuniorHub.Infrastructure;
 using JuniorHub.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -30,6 +32,14 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         bearer.TokenValidationParameters = jwt.Value.ValidationParameters();
         bearer.Events = new JwtBearerEvents
         {
+            // WebSockets and server-sent events cannot send a header, so the live channel takes the token from the URL.
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"].ToString();
+                if (token.Length > 0 && context.HttpContext.Request.Path.StartsWithSegments(LiveHub.Path))
+                    context.Token = token;
+                return Task.CompletedTask;
+            },
             // Errors are ProblemDetails with a code, also for a missing or expired token.
             OnChallenge = async context =>
             {
@@ -68,6 +78,10 @@ builder.Services.AddExceptionHandler<ExceptionHandler>();
 builder.Services.AddAuthRateLimits(builder.Configuration);
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 builder.Services.AddSwagger();
+
+// FR-INT-05: live board and leaderboard updates.
+builder.Services.AddSignalR();
+builder.Services.AddScoped<ILiveUpdates, SignalRLiveUpdates>();
 
 if (builder.Environment.IsProduction())
 {
@@ -148,6 +162,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<LiveHub>(LiveHub.Path);
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous().ExcludeFromDescription();
 app.MapGet("/", () => app.Environment.IsProduction()
     ? Results.Ok(new { status = "ok" })

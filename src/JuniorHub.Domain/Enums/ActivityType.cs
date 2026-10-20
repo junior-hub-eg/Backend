@@ -12,5 +12,6 @@ public enum ActivityType
     MentorChosen,
     TaskDone,
     SimulationCompleted,
-    MentorSessionBooked
+    MentorSessionBooked,
+    SquadJoined
 }

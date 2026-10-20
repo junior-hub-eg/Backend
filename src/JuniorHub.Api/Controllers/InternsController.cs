@@ -9,6 +9,28 @@ namespace JuniorHub.Api.Controllers;
 [Route("api/v1/interns")]
 public sealed class InternsController : ControllerBase
 {
+    /// <summary>Whether the Internship is open: in a squad, or the level in focus is finished, with the progress to it.</summary>
+    [HttpGet("access")]
+    [ProducesResponseType<InternshipAccessDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Access([FromServices] GetInternshipAccessHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// Join a squad of students of the same level from other tracks, or a new one with a random project for that level.
+    /// 409 LEVEL_NOT_COMPLETE before the level is finished, ALREADY_IN_SQUAD in a squad.
+    /// </summary>
+    [HttpPost("squad/join")]
+    [ProducesResponseType<SquadResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Join([FromServices] JoinSquadHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Write a task for yourself in the active sprint; it starts in To Do.</summary>
+    [HttpPost("tasks")]
+    [ProducesResponseType<TaskDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateTask(
+        [FromBody] CreateTaskRequest request, [FromServices] CreateTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The squad, its project and members (first name, photo, role).</summary>
     [HttpGet("squad")]
     [ProducesResponseType<SquadResponse>(StatusCodes.Status200OK)]

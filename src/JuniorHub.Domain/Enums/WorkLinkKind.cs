@@ -20,4 +20,7 @@ public enum WorkLinkKind
 
     /// <summary>The test plan or bug report (Testing).</summary>
     TestReport,
+
+    /// <summary>Anything else that shows the work.</summary>
+    Other,
 }

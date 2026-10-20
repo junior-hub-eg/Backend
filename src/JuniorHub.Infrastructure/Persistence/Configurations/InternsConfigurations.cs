@@ -43,8 +43,8 @@ internal sealed class SquadWorkLinkConfiguration : IEntityTypeConfiguration<Squa
         builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
 
-        // One link per member and kind.
-        builder.HasIndex(x => new { x.SquadId, x.StudentId, x.Kind }).IsUnique();
+        // Any number of links per member and kind (decision of 21 Oct 2026).
+        builder.HasIndex(x => new { x.SquadId, x.StudentId });
     }
 }
 

@@ -1,4 +1,5 @@
 using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.People;
 
 namespace JuniorHub.Domain.Interns;
@@ -19,6 +20,9 @@ public sealed class Squad : Entity
     /// squad is formed, since a squad has every track. Not the students' own mentors.
     /// </summary>
     public Guid? MonitorId { get; set; }
+
+    /// <summary>The level every member finished before joining; the project fits it (decision of 21 Oct 2026).</summary>
+    public TrackLevel Level { get; set; } = TrackLevel.Beginner;
 
     public ICollection<SquadMember> Members { get; } = new List<SquadMember>();
     public ICollection<Sprint> Sprints { get; } = new List<Sprint>();

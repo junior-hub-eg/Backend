@@ -6,20 +6,13 @@ using static JuniorHub.Tests.Api.TracksApiTests;
 
 namespace JuniorHub.Tests.Api;
 
-/// <summary>The session page: each squad member shares the links of their role, and is ready once all are there.</summary>
+/// <summary>The session and project pages: each member shares any number of links of any kind, and is ready with one.</summary>
 public sealed class WorkLinksApiTests
 {
-    private static string LinkFor(string kind) => kind switch
-    {
-        "Figma" => "https://www.figma.com/design/abc/Junior-Hub",
-        "GitHub" => "https://github.com/junior-hub-eg/demo",
-        _ => "https://demo-project.vercel.app",
-    };
-
     private static JsonElement Me(JsonElement squad) => squad.GetProperty("members").EnumerateArray().Single(m => m.GetProperty("isMe").GetBoolean());
 
     [Fact]
-    public async Task Members_share_the_links_of_their_role_and_are_ready_when_all_are_there()
+    public async Task Members_share_several_links_of_any_kind_and_are_ready_with_one()
     {
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
@@ -28,40 +21,44 @@ public sealed class WorkLinksApiTests
         var squad = await (await client.GetAsync("/api/v1/interns/squad/links", token)).JsonAsync();
         Assert.True(squad.GetProperty("members").GetArrayLength() > 1);
         Assert.All(squad.GetProperty("members").EnumerateArray(), m => Assert.False(m.GetProperty("ready").GetBoolean()));
-        var kinds = Me(squad).GetProperty("kinds").EnumerateArray().Select(k => k.GetString()!).ToList();
+        Assert.NotEmpty(Me(squad).GetProperty("kinds").EnumerateArray()); // suggestions for the role
 
-        var saved = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token,
-            new { links = kinds.Select(k => new { kind = k, url = LinkFor(k) }) });
+        var links = new object[]
+        {
+            new { kind = "Figma", url = "https://www.figma.com/design/abc/Junior-Hub" },
+            new { kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" },
+            new { kind = "LiveSite", url = "https://demo-project.vercel.app" },
+            new { kind = "Other", url = "https://docs.example.com/plan" },
+        };
+        var saved = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var me = Me(await saved.JsonAsync());
         Assert.True(me.GetProperty("ready").GetBoolean());
-        Assert.Equal(kinds, me.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("kind").GetString()));
+        Assert.Equal(["Figma", "GitHub", "LiveSite", "Other"], me.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("kind").GetString()));
 
-        // Teammates see the links on their page.
-        var again = await (await client.GetAsync("/api/v1/interns/squad/links", token)).JsonAsync();
-        Assert.True(Me(again).GetProperty("ready").GetBoolean());
-
-        // An empty url removes the link.
-        var removed = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = new[] { new { kind = kinds[0], url = "" } } });
-        Assert.False(Me(await removed.JsonAsync()).GetProperty("ready").GetBoolean());
+        // Saving again replaces the list; an empty list removes every link.
+        var two = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = links.Take(2) });
+        Assert.Equal(2, Me(await two.JsonAsync()).GetProperty("links").GetArrayLength());
+        var none = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = Array.Empty<object>() });
+        Assert.False(Me(await none.JsonAsync()).GetProperty("ready").GetBoolean());
     }
 
     [Fact]
-    public async Task Another_roles_link_or_a_wrong_address_is_refused()
+    public async Task A_wrong_address_or_too_many_links_are_refused()
     {
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
         var token = await client.LoginWithTrackAsync();
-        var kinds = Me(await (await client.GetAsync("/api/v1/interns/squad/links", token)).JsonAsync())
-            .GetProperty("kinds").EnumerateArray().Select(k => k.GetString()!).ToList();
-        var other = Enum.GetNames<WorkLinkKind>().First(k => !kinds.Contains(k));
 
-        var wrongKind = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = new[] { new { kind = other, url = LinkFor(other) } } });
-        Assert.Equal(HttpStatusCode.BadRequest, wrongKind.StatusCode);
-
-        var notHttps = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = new[] { new { kind = kinds[0], url = "http://example.com" } } });
+        var notHttps = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = new[] { new { kind = "Other", url = "http://example.com" } } });
         Assert.Equal(HttpStatusCode.BadRequest, notHttps.StatusCode);
         Assert.Equal("VALIDATION_FAILED", (await notHttps.JsonAsync()).GetProperty("code").GetString());
+
+        var notFigma = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = new[] { new { kind = "Figma", url = "https://example.com/x" } } });
+        Assert.Equal(HttpStatusCode.BadRequest, notFigma.StatusCode);
+
+        var many = Enumerable.Range(1, SquadWorkLink.MaxPerMember + 1).Select(i => new { kind = "Other", url = $"https://example.com/{i}" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = many })).StatusCode);
     }
 }
 

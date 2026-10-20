@@ -12,12 +12,14 @@ namespace JuniorHub.Api.Controllers;
 public sealed class StudentController : ControllerBase
 {
     /// <summary>The current student's profile.</summary>
+    [AllowWithoutTrack]
     [HttpGet("me")]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Me([FromServices] GetMeHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
     /// <summary>Choose one of the cartoon avatars (boy-laughing, boy-blue-cap, girl-orange, boy-thinking, girl-purple-cap, girl-dumbbells, boy-reading).</summary>
+    [AllowWithoutTrack]
     [HttpPut("me/avatar")]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ChangeAvatar(
@@ -25,12 +27,14 @@ public sealed class StudentController : ControllerBase
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 
     /// <summary>The services hub: XP, streak, the four services and "This week at school" (US-04, US-06).</summary>
+    [AllowWithoutTrack]
     [HttpGet("hub")]
     [ProducesResponseType<HubResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Hub([FromServices] GetHubHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
     /// <summary>Start learning a track and put it in focus (several tracks at once). Choosing the track in focus again changes nothing.</summary>
+    [AllowWithoutTrack]
     [HttpPut("student/track")]
     [ProducesResponseType<SelectTrackResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SelectTrack(

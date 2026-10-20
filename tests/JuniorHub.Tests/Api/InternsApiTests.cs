@@ -12,7 +12,7 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
 
     private async Task<JsonElement> GetOkAsync(string path, string email = ApiFactory.DemoEmail)
     {
-        var response = await _client.GetAsync(path, await _client.LoginForTokenAsync(email));
+        var response = await _client.GetAsync(path, await _client.LoginWithTrackAsync(email));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.JsonAsync();
     }
@@ -23,7 +23,7 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         {
             Content = JsonContent.Create(new { status }),
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _client.LoginForTokenAsync(email));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _client.LoginWithTrackAsync(email));
         return await _client.SendAsync(request);
     }
 
@@ -100,7 +100,7 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         // FR-INT-04, uses its own database because it changes the board.
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync();
+        var token = await client.LoginWithTrackAsync();
         var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
         var taskId = AllTasks(board).Single(t => t.GetProperty("title").GetString() == "Build the sign-up form").GetProperty("id").GetGuid();
 

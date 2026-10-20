@@ -12,6 +12,19 @@ internal static class ApiTestExtensions
     public static Task<HttpResponseMessage> PostJsonAsync(this HttpClient client, string path, object body) =>
         client.PostAsJsonAsync(path, body);
 
+    /// <summary>
+    /// Signs in and, when the student has no track yet (the demo student), chooses one: every endpoint except Find your
+    /// track needs a track (RequireTrackFilter).
+    /// </summary>
+    public static async Task<string> LoginWithTrackAsync(this HttpClient client, string email = ApiFactory.DemoEmail, string trackCode = "TESTING")
+    {
+        var token = await client.LoginForTokenAsync(email);
+        var hub = await (await client.GetAsync("/api/v1/hub", token)).JsonAsync();
+        if (hub.GetProperty("courses").GetProperty("track").ValueKind == System.Text.Json.JsonValueKind.Null)
+            (await TracksApiTests.SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode })).EnsureSuccessStatusCode();
+        return token;
+    }
+
     public static async Task<string> LoginForTokenAsync(this HttpClient client, string email = ApiFactory.DemoEmail, string password = ApiFactory.Password)
     {
         var response = await client.LoginAsync(email, password);

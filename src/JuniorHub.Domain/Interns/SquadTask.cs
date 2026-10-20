@@ -19,20 +19,22 @@ public sealed class SquadTask : Entity
     public DateTime? CompletedUtc { get; private set; }
 
     /// <summary>
-    /// FR-INT-04: only the assignee may move the task, and only one step forward or back
-    /// (ToDo ↔ InProgress ↔ Review ↔ Done). Returns true when the task has just reached Done.
+    /// FR-INT-04: only the assignee may move the task. Since 21 Oct 2026 the board is dragged freely (for example
+    /// To Do straight to Review, or back after a mistake); only staying in the same column is refused.
+    /// Returns true when the task has just reached Done.
     /// </summary>
     public bool MoveTo(SquadTaskStatus target, Guid actingStudentId, DateTime nowUtc)
     {
         if (AssigneeStudentId != actingStudentId)
             throw new DomainException("NOT_TASK_OWNER", "Only the assignee can move this task.");
-        if (Math.Abs((int)target - (int)Status) != 1)
+        if (target == Status || !Enum.IsDefined(target))
             throw new DomainException("INVALID_TRANSITION", $"A task cannot move from {Status} to {target}.");
 
+        var wasDone = Status == SquadTaskStatus.Done;
         Status = target;
         UpdatedUtc = nowUtc;
         CompletedUtc = target == SquadTaskStatus.Done ? nowUtc : null;
-        return target == SquadTaskStatus.Done;
+        return target == SquadTaskStatus.Done && !wasDone;
     }
 
     /// <summary>Sets the starting status of seeded tasks. Not for student actions; use <see cref="MoveTo"/>.</summary>

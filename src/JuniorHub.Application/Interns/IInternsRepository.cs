@@ -30,6 +30,18 @@ public interface IInternsRepository
     /// <summary>Total XP of each student, for their level on the session page.</summary>
     Task<IReadOnlyDictionary<Guid, int>> GetTotalXpAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken);
 
+    /// <summary>Squads of the school at this level with an active sprint, with their members' roles.</summary>
+    Task<IReadOnlyList<OpenSquadInfo>> GetOpenSquadsAsync(Guid schoolId, TrackLevel level, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<string>> GetSquadNamesAsync(Guid schoolId, CancellationToken cancellationToken);
+
+    /// <summary>A school for a student who signed up without one (the demo school), or null.</summary>
+    Task<Guid?> GetAnySchoolIdAsync(CancellationToken cancellationToken);
+
+    void Add(Squad squad);
+    void Add(Sprint sprint);
+    void Add(SquadMember member);
+    void Add(SquadTask task);
     void Add(SquadWorkLink link);
     void Remove(SquadWorkLink link);
 

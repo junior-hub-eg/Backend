@@ -1,0 +1,21 @@
+{
+  "note": "Projects a new squad gets at random when it is formed (decision of 21 Oct 2026), by the level its students finished. Every project needs every role: designers, frontend, backend, mobile, data, AI, testing and games.",
+  "squadNames": [
+    "Pixel Pioneers", "Bug Busters", "Code Crafters", "Byte Builders", "Logic Lions", "Stack Stars", "Data Dragons", "Swift Sparks",
+    "Cloud Climbers", "Loop Leaders", "Node Ninjas", "Array Aces", "Query Queens", "Script Sharks", "Frame Falcons", "Render Rangers"
+  ],
+  "projects": [
+    { "level": "Beginner", "title": "Class Birthday Board", "description": "A small website and app that lists the class birthdays, reminds everyone on the day and lets classmates leave a message." },
+    { "level": "Beginner", "title": "School Lost and Found", "description": "Students post things they lost or found at school with a photo, and the owner gets a message when someone finds a match." },
+    { "level": "Beginner", "title": "Healthy Snack Tracker", "description": "An app where students log the snacks they eat each day and see a weekly chart with friendly tips." },
+    { "level": "Beginner", "title": "Library Book Finder", "description": "A simple catalogue of the school library: search a book, see if it is free, and reserve it for tomorrow." },
+    { "level": "Intermediate", "title": "School Events App", "description": "Students see upcoming school events, sign up for activities, get reminders and rate the event afterwards." },
+    { "level": "Intermediate", "title": "Homework Planner", "description": "A planner that collects homework from every subject, shows what is due this week and sends reminders before deadlines." },
+    { "level": "Intermediate", "title": "Club Finder", "description": "Students browse school clubs, see when they meet, join one and chat with the club members." },
+    { "level": "Intermediate", "title": "Recycling Rewards", "description": "Students scan what they recycle at school, earn points for their class and see a live class leaderboard." },
+    { "level": "Advanced", "title": "Tutor Match", "description": "Older students offer help in a subject and younger students book a session; the app matches them by subject and free time." },
+    { "level": "Advanced", "title": "Smart Canteen", "description": "Students pre-order lunch, the canteen sees the orders in real time, and a model predicts tomorrow's most popular meals." },
+    { "level": "Advanced", "title": "Study Quest", "description": "A game where students answer quiz questions from their lessons to unlock levels, with a mobile app and a teacher dashboard." },
+    { "level": "Advanced", "title": "School Bus Tracker", "description": "Parents and students see where the school bus is on a map, get an alert before it arrives, and drivers report delays." }
+  ]
+}

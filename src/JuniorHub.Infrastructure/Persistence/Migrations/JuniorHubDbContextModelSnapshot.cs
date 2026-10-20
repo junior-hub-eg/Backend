@@ -242,6 +242,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<Guid?>("MonitorId")
                         .HasColumnType("uniqueidentifier");
 
@@ -375,8 +380,7 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StudentId");
 
-                    b.HasIndex("SquadId", "StudentId", "Kind")
-                        .IsUnique();
+                    b.HasIndex("SquadId", "StudentId");
 
                     b.ToTable("SquadWorkLinks", "jh");
                 });

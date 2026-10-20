@@ -51,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped<RecordVideoProgressHandler>();
         services.AddScoped<SubmitTrackQuizHandler>();
         services.AddScoped<SelectTrackHandler>();
+        services.AddScoped<GetPlacementTestHandler>();
+        services.AddScoped<SubmitPlacementTestHandler>();
         services.AddScoped<GetTrackLessonsHandler>();
         services.AddScoped<GetLessonHandler>();
         services.AddScoped<CompleteLessonStepHandler>();

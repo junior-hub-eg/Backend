@@ -152,9 +152,13 @@ public sealed class SelectTrackHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
-    public async Task<Result<SelectTrackResponse>> HandleAsync(SelectTrackRequest request, CancellationToken cancellationToken)
+    public Task<Result<SelectTrackResponse>> HandleAsync(SelectTrackRequest request, CancellationToken cancellationToken) =>
+        SelectAsync(request.TrackCode ?? "", null, cancellationToken);
+
+    /// <param name="placementLevel">From the placement test: the student's level in this track, replacing any other.</param>
+    public async Task<Result<SelectTrackResponse>> SelectAsync(string trackCode, TrackLevel? placementLevel, CancellationToken cancellationToken)
     {
-        var track = await learning.GetTrackAsync(request.TrackCode ?? "", cancellationToken);
+        var track = await learning.GetTrackAsync(trackCode, cancellationToken);
         if (track is null) return LearningErrors.TrackNotFound;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
@@ -165,12 +169,19 @@ public sealed class SelectTrackHandler(
 
         if (current is null)
         {
-            var recommendation = (await learning.GetLatestRecommendationsAsync(student.Id, cancellationToken)).FirstOrDefault(r => r.TrackId == track.Id);
+            var recommendation = placementLevel is null
+                ? (await learning.GetLatestRecommendationsAsync(student.Id, cancellationToken)).FirstOrDefault(r => r.TrackId == track.Id)
+                : null;
             current = new StudentTrack(student.Id, track.Id,
-                recommendation is null ? TrackChoiceSource.ManualChoice : TrackChoiceSource.Recommended,
-                recommendation?.Level ?? TrackLevel.Beginner, clock.GetUtcNow().UtcDateTime);
+                placementLevel is not null ? TrackChoiceSource.PlacementTest
+                    : recommendation is null ? TrackChoiceSource.ManualChoice : TrackChoiceSource.Recommended,
+                placementLevel ?? recommendation?.Level ?? TrackLevel.Beginner, clock.GetUtcNow().UtcDateTime);
             learning.Add(current);
             active.Add(current);
+        }
+        else if (placementLevel is { } level)
+        {
+            current.SetPlacementLevel(level);
         }
 
         MentorDto? assigned = null;
@@ -182,8 +193,8 @@ public sealed class SelectTrackHandler(
             learning.Add(new ActivityEvent(student.Id, student.SchoolId, switched ? ActivityType.TrackSwitched : ActivityType.TrackChosen,
                 switched ? $"Switched to the {track.Name} track" : $"Chose the {track.Name} track", track.Id, now));
             assigned = await AssignMentorAsync(student.Id, student.SchoolId, track.Id, now, cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
+        if (changed || placementLevel is not null) await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var codes = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
         return new SelectTrackResponse(track.Code, current.Level.ToString(), changed, active.Select(t => codes[t.TrackId]).ToList(), assigned);
@@ -220,6 +231,7 @@ public static class LearningErrors
     public static readonly Error QuizLocked = new("QUIZ_LOCKED", "Watch at least one video of this track to unlock the quiz.", ErrorType.Conflict);
     public static readonly Error QuizAnswersInvalid = new("QUIZ_ANSWERS_INVALID", "Answer every question once.", ErrorType.Validation);
     public static readonly Error NoActiveTrack = new("NO_ACTIVE_TRACK", "Choose a track first to see its lessons.", ErrorType.NotFound);
+    public static readonly Error NoPlacementTest = new("NO_PLACEMENT_TEST", "This track has no placement test yet. Choose it to start from Beginner.", ErrorType.NotFound);
     public static readonly Error LessonNotFound = new("LESSON_NOT_FOUND", "We could not find this lesson.", ErrorType.NotFound);
 }
 

@@ -1,0 +1,93 @@
+{
+  "note": "Placement test for students who already know their track (decision of 21 Oct 2026): 2 Beginner, 2 Intermediate and 2 Advanced questions per track. The level comes from PlacementLevel.From.",
+  "tracks": [
+    {
+      "trackCode": "FRONTEND",
+      "questions": [
+        { "level": "Beginner", "prompt": "Which language gives a web page its structure (headings, paragraphs, images)?", "options": ["HTML", "CSS", "SQL"], "correctOptionIndex": 0, "explanation": "HTML describes what is on the page; CSS styles it." },
+        { "level": "Beginner", "prompt": "Which CSS property changes the colour of the text?", "options": ["background", "color", "font-size"], "correctOptionIndex": 1, "explanation": "color sets the text colour; background sets what is behind it." },
+        { "level": "Intermediate", "prompt": "What does this print? let n = 3; n = n * 2; console.log(n);", "options": ["3", "5", "6"], "correctOptionIndex": 2, "explanation": "n starts at 3, then becomes 3 × 2 = 6." },
+        { "level": "Intermediate", "prompt": "A layout looks fine on a laptop but breaks on a phone. What helps most?", "options": ["Media queries for small screens", "A bigger logo", "More images"], "correctOptionIndex": 0, "explanation": "Media queries apply different styles to different screen sizes." },
+        { "level": "Advanced", "prompt": "What does [1, 2, 3].map(x => x * 2) return?", "options": ["[1, 2, 3]", "[2, 4, 6]", "6"], "correctOptionIndex": 1, "explanation": "map builds a new array by applying the function to every item." },
+        { "level": "Advanced", "prompt": "In React, what makes a component show new data on the screen?", "options": ["Changing its state", "Reloading the browser", "Renaming the file"], "correctOptionIndex": 0, "explanation": "When state changes, React renders the component again with the new value." }
+      ]
+    },
+    {
+      "trackCode": "BACKEND",
+      "questions": [
+        { "level": "Beginner", "prompt": "Where does a backend usually keep the app's data, like users and orders?", "options": ["In a database", "In the browser tab title", "In the logo"], "correctOptionIndex": 0, "explanation": "Backends store data in a database so it is still there tomorrow." },
+        { "level": "Beginner", "prompt": "An app asks the server for a list of products. What is that request called?", "options": ["An API call", "A screenshot", "A font"], "correctOptionIndex": 0, "explanation": "Apps talk to the backend through its API." },
+        { "level": "Intermediate", "prompt": "Which HTTP method is usually used to create something new, like a new account?", "options": ["GET", "POST", "DELETE"], "correctOptionIndex": 1, "explanation": "POST sends new data to the server; GET only reads." },
+        { "level": "Intermediate", "prompt": "What does this SQL do? SELECT name FROM students WHERE grade = 9;", "options": ["Deletes grade 9 students", "Lists the names of grade 9 students", "Adds a student"], "correctOptionIndex": 1, "explanation": "SELECT reads data; WHERE keeps only the rows that match." },
+        { "level": "Advanced", "prompt": "A server answers with status 404. What does it mean?", "options": ["Everything worked", "The thing you asked for was not found", "The server is too fast"], "correctOptionIndex": 1, "explanation": "404 means Not Found; 200 means OK; 500 means a server error." },
+        { "level": "Advanced", "prompt": "Why should a backend never store passwords as plain text?", "options": ["It uses too much space", "Anyone who sees the database could read them", "Plain text is slower to type"], "correctOptionIndex": 1, "explanation": "Passwords are stored as hashes so a leaked database does not reveal them." }
+      ]
+    },
+    {
+      "trackCode": "MOBILE",
+      "questions": [
+        { "level": "Beginner", "prompt": "What do mobile developers mainly build?", "options": ["Apps for phones and tablets", "Printers", "Posters"], "correctOptionIndex": 0, "explanation": "Mobile developers build the apps you install on phones and tablets." },
+        { "level": "Beginner", "prompt": "Why should buttons in a phone app be big enough?", "options": ["So fingers can tap them easily", "So the app is heavier", "So it uses more battery"], "correctOptionIndex": 0, "explanation": "People tap with fingers, so small buttons are hard to hit." },
+        { "level": "Intermediate", "prompt": "An app needs to work on Android and iPhone from one codebase. Which tool helps?", "options": ["Flutter or React Native", "Photoshop", "Excel"], "correctOptionIndex": 0, "explanation": "Cross-platform frameworks build both apps from the same code." },
+        { "level": "Intermediate", "prompt": "The app shows a list of 1,000 messages. What keeps it smooth?", "options": ["Only drawing the rows on screen", "Drawing all 1,000 at once", "Making the font smaller"], "correctOptionIndex": 0, "explanation": "Lists draw only the visible rows and reuse them while you scroll." },
+        { "level": "Advanced", "prompt": "The phone has no internet. What should a good app do?", "options": ["Crash", "Show saved data and say it is offline", "Delete everything"], "correctOptionIndex": 1, "explanation": "Good apps cache data and explain that the connection is missing." },
+        { "level": "Advanced", "prompt": "Before an app can use the camera, what must it do?", "options": ["Ask the user for permission", "Restart the phone", "Turn off the screen"], "correctOptionIndex": 0, "explanation": "Phones protect the camera: the app must ask and the user must allow it." }
+      ]
+    },
+    {
+      "trackCode": "UIUX",
+      "questions": [
+        { "level": "Beginner", "prompt": "What is a wireframe?", "options": ["A simple sketch of a screen's layout", "A cable for the computer", "The final coloured design"], "correctOptionIndex": 0, "explanation": "A wireframe shows where things go before colours and details." },
+        { "level": "Beginner", "prompt": "Which tool do many designers use to design app screens?", "options": ["Figma", "Calculator", "Notepad"], "correctOptionIndex": 0, "explanation": "Figma is a popular tool for designing and sharing screens." },
+        { "level": "Intermediate", "prompt": "Users cannot find the Sign up button. What should you do first?", "options": ["Make it stand out and place it where people look", "Remove the button", "Add more text around it"], "correctOptionIndex": 0, "explanation": "Contrast, size and position help people notice the main action." },
+        { "level": "Intermediate", "prompt": "Why do designers test a design with real users?", "options": ["To see where people get stuck", "To choose a font name", "To make the file smaller"], "correctOptionIndex": 0, "explanation": "Watching real users shows problems designers did not expect." },
+        { "level": "Advanced", "prompt": "Grey text on a light grey background is hard to read. Which idea is this about?", "options": ["Colour contrast and accessibility", "Animation speed", "File format"], "correctOptionIndex": 0, "explanation": "Enough contrast lets everyone, including people with low vision, read the text." },
+        { "level": "Advanced", "prompt": "What is a design system?", "options": ["Shared colours, fonts and components used across all screens", "A computer for designers", "One single screen"], "correctOptionIndex": 0, "explanation": "A design system keeps every screen consistent and faster to build." }
+      ]
+    },
+    {
+      "trackCode": "AI",
+      "questions": [
+        { "level": "Beginner", "prompt": "How does an AI model learn to tell cats from dogs?", "options": ["From many labelled example pictures", "By guessing once", "From the picture's file name only"], "correctOptionIndex": 0, "explanation": "Models learn patterns from many examples with the right answers." },
+        { "level": "Beginner", "prompt": "Which of these uses AI?", "options": ["A phone unlocking with your face", "A paper notebook", "A light switch"], "correctOptionIndex": 0, "explanation": "Face unlock uses a model trained to recognise faces." },
+        { "level": "Intermediate", "prompt": "A model is great on its training pictures but bad on new ones. What is this called?", "options": ["Overfitting", "Charging", "Formatting"], "correctOptionIndex": 0, "explanation": "Overfitting means the model memorised examples instead of learning the pattern." },
+        { "level": "Intermediate", "prompt": "Why do we keep some data aside as a test set?", "options": ["To check the model on data it never saw", "To make training slower", "To save disk space"], "correctOptionIndex": 0, "explanation": "A test set shows how the model will do on new data." },
+        { "level": "Advanced", "prompt": "A model trained only on photos of one group of people works badly for others. What is the problem?", "options": ["Biased training data", "The screen is too small", "The internet is slow"], "correctOptionIndex": 0, "explanation": "If training data is not varied, the model learns a biased picture of the world." },
+        { "level": "Advanced", "prompt": "Predicting a house price from its size is which kind of task?", "options": ["Regression (predicting a number)", "Sorting files", "Drawing"], "correctOptionIndex": 0, "explanation": "Regression predicts a number; classification predicts a category." }
+      ]
+    },
+    {
+      "trackCode": "TESTING",
+      "questions": [
+        { "level": "Beginner", "prompt": "What is a bug?", "options": ["A mistake that makes software behave wrongly", "A new feature", "A type of keyboard"], "correctOptionIndex": 0, "explanation": "A bug is when the software does not do what it should." },
+        { "level": "Beginner", "prompt": "You find a bug. What makes your report useful?", "options": ["Clear steps to make the bug happen again", "Only the word broken", "A joke"], "correctOptionIndex": 0, "explanation": "Developers fix bugs faster when they can repeat them." },
+        { "level": "Intermediate", "prompt": "An age field accepts 1 to 99. Which values are best to test?", "options": ["0, 1, 99 and 100", "Only 50", "Only 1"], "correctOptionIndex": 0, "explanation": "Bugs hide at the edges, so test just inside and just outside the limits." },
+        { "level": "Intermediate", "prompt": "What is a test case?", "options": ["Steps, input and the expected result for one check", "A box for laptops", "A list of colours"], "correctOptionIndex": 0, "explanation": "A test case says what to do and what should happen." },
+        { "level": "Advanced", "prompt": "After fixing one bug, why run the old tests again?", "options": ["To make sure the fix did not break something else", "To use more electricity", "Because tests expire"], "correctOptionIndex": 0, "explanation": "This is regression testing: checking that old features still work." },
+        { "level": "Advanced", "prompt": "Why do teams automate some tests?", "options": ["So they can run often and fast without a person clicking", "So nobody writes code", "So bugs are hidden"], "correctOptionIndex": 0, "explanation": "Automated tests run on every change and catch problems early." }
+      ]
+    },
+    {
+      "trackCode": "DATA",
+      "questions": [
+        { "level": "Beginner", "prompt": "Scores were 6, 8 and 10. What is the average?", "options": ["8", "24", "10"], "correctOptionIndex": 0, "explanation": "Add them (24) and divide by how many there are (3): 8." },
+        { "level": "Beginner", "prompt": "Which chart is best to show how sales changed each month?", "options": ["A line chart", "A single number", "A logo"], "correctOptionIndex": 0, "explanation": "Line charts show change over time clearly." },
+        { "level": "Intermediate", "prompt": "A spreadsheet has the same student listed twice. What is this step of fixing it called?", "options": ["Cleaning the data", "Printing the data", "Colouring the data"], "correctOptionIndex": 0, "explanation": "Data cleaning removes duplicates, typos and missing values before analysis." },
+        { "level": "Intermediate", "prompt": "Ice cream sales and sunburns rise together. What is the best conclusion?", "options": ["Something else, like hot weather, may cause both", "Ice cream causes sunburn", "Sunburn causes ice cream sales"], "correctOptionIndex": 0, "explanation": "Things that move together are not always cause and effect." },
+        { "level": "Advanced", "prompt": "Salaries are 3, 3, 4, 4 and 50. Which number describes a typical salary better?", "options": ["The median (4)", "The average (12.8)", "The largest (50)"], "correctOptionIndex": 0, "explanation": "One very large value pulls the average up; the median is not affected." },
+        { "level": "Advanced", "prompt": "You asked only your friends and found everyone loves your app. What is wrong?", "options": ["The sample is not representative", "The question was too short", "Nothing is wrong"], "correctOptionIndex": 0, "explanation": "A biased sample does not tell you what everyone thinks." }
+      ]
+    },
+    {
+      "trackCode": "GAMING",
+      "questions": [
+        { "level": "Beginner", "prompt": "What is a game engine, like Unity or Godot?", "options": ["Software that helps build and run games", "A car part", "A gaming chair"], "correctOptionIndex": 0, "explanation": "Engines handle graphics, physics and input so you can focus on the game." },
+        { "level": "Beginner", "prompt": "What is a game loop?", "options": ["Code that repeats every frame: read input, update, draw", "A level with a circle shape", "The game's music"], "correctOptionIndex": 0, "explanation": "Games repeat input, update and draw many times every second." },
+        { "level": "Intermediate", "prompt": "A player moves 5 units per frame. Why is this a problem on faster computers?", "options": ["The player moves faster when there are more frames", "The colours change", "Nothing happens"], "correctOptionIndex": 0, "explanation": "Movement should use the time between frames, not count frames." },
+        { "level": "Intermediate", "prompt": "How does a game know the player touched a coin?", "options": ["Collision detection between their shapes", "It asks the player", "It waits for the music"], "correctOptionIndex": 0, "explanation": "The engine checks when two shapes (colliders) overlap." },
+        { "level": "Advanced", "prompt": "Players say a level is too hard. What do designers do?", "options": ["Playtest and adjust the difficulty", "Delete the level", "Make the screen darker"], "correctOptionIndex": 0, "explanation": "Playtesting shows where players struggle so the challenge can be balanced." },
+        { "level": "Advanced", "prompt": "An enemy chases the player around walls. Which idea makes it find a path?", "options": ["Pathfinding, for example A*", "Sorting by name", "Changing the font"], "correctOptionIndex": 0, "explanation": "Pathfinding algorithms find a route around obstacles." }
+      ]
+    }
+  ]
+}

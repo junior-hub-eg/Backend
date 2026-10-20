@@ -22,6 +22,21 @@ public sealed class TracksController : ControllerBase
     public async Task<IActionResult> Get(string code, [FromServices] GetTrackHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(code, cancellationToken)).ToActionResult(this);
 
+    /// <summary>"I know my track": the track's 6 technical questions (2 per level), without the answers.</summary>
+    [AllowWithoutTrack]
+    [HttpGet("{code}/placement")]
+    [ProducesResponseType<PlacementTestDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Placement(string code, [FromServices] GetPlacementTestHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Submit the placement test: one option index per question. Finds the level and starts the track at it.</summary>
+    [AllowWithoutTrack]
+    [HttpPost("{code}/placement")]
+    [ProducesResponseType<PlacementResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SubmitPlacement(
+        string code, [FromBody] QuizAnswersRequest request, [FromServices] SubmitPlacementTestHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The track's modules and lessons with the student's status, also before the track is chosen.</summary>
     [HttpGet("{code}/lessons")]
     [ProducesResponseType<TrackLessonsDto>(StatusCodes.Status200OK)]

@@ -34,6 +34,13 @@ public sealed class StudentTrack : Entity
     public DateTime SelectedUtc { get; private set; }
     public DateTime? EndedUtc { get; private set; }
 
+    /// <summary>The placement test found the student's level in this track.</summary>
+    public void SetPlacementLevel(TrackLevel level)
+    {
+        Level = level;
+        Source = TrackChoiceSource.PlacementTest;
+    }
+
     public void End(DateTime nowUtc)
     {
         if (Status == StudentTrackStatus.Inactive) throw new DomainException("TRACK_NOT_ACTIVE", "This track is not the active one.");

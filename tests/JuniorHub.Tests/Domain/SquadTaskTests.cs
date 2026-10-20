@@ -38,9 +38,16 @@ public sealed class SquadTaskTests
     }
 
     [Fact]
-    public void Skipping_a_status_is_rejected()
+    public void The_board_is_dragged_freely_but_not_onto_the_same_column()
     {
-        var ex = Assert.Throws<DomainException>(() => TaskIn(SquadTaskStatus.ToDo).MoveTo(SquadTaskStatus.Review, Owner, Now));
+        // Decision of 21 Oct 2026: To Do straight to Review, and back after a mistake.
+        var task = TaskIn(SquadTaskStatus.ToDo);
+        Assert.False(task.MoveTo(SquadTaskStatus.Review, Owner, Now));
+        Assert.True(task.MoveTo(SquadTaskStatus.Done, Owner, Now));
+        Assert.False(task.MoveTo(SquadTaskStatus.ToDo, Owner, Now));
+        Assert.Equal(SquadTaskStatus.ToDo, task.Status);
+
+        var ex = Assert.Throws<DomainException>(() => task.MoveTo(SquadTaskStatus.ToDo, Owner, Now));
         Assert.Equal("INVALID_TRANSITION", ex.Code);
     }
 

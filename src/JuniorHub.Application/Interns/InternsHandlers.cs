@@ -16,11 +16,14 @@ public sealed class GetSquadHandler(ICurrentStudent currentStudent, IInternsRepo
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
 
-        return new SquadResponse(squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription,
-            squad.Members.Select(m => new SquadMemberDto(m.StudentId, Names.FirstName(m.FullName), m.FullName, m.PhotoUrl,
-                m.Role.ToString(), m.StudentId == currentStudent.Id)).ToList(),
-            SquadMonitorDto.From(squad.Monitor));
+        return ToResponse(squad, currentStudent.Id);
     }
+
+    internal static SquadResponse ToResponse(SquadInfo squad, Guid me) =>
+        new(squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription,
+            squad.Members.Select(m => new SquadMemberDto(m.StudentId, Names.FirstName(m.FullName), m.FullName, m.PhotoUrl,
+                m.Role.ToString(), m.StudentId == me)).ToList(),
+            SquadMonitorDto.From(squad.Monitor));
 }
 
 /// <summary>FR-INT-02: the active sprint with its progress, tasks and story points (US-32).</summary>
@@ -148,6 +151,10 @@ public static class InternsErrors
     public static readonly Error NoSquad = new("NO_SQUAD", "You are not in a squad yet.", ErrorType.NotFound);
     public static readonly Error NoActiveSprint = new("NO_ACTIVE_SPRINT", "Your squad has no sprint running right now.", ErrorType.NotFound);
     public static readonly Error TaskNotFound = new("TASK_NOT_FOUND", "We could not find this task in your squad's sprint.", ErrorType.NotFound);
+    public static readonly Error AlreadyInSquad = new("ALREADY_IN_SQUAD", "You are already in a squad.", ErrorType.Conflict);
+    public static readonly Error LevelNotComplete = new(
+        "LEVEL_NOT_COMPLETE", "Finish your level first: complete its lessons (or the track quiz) to join a squad.", ErrorType.Conflict);
+    public static readonly Error NoSquadAvailable = new("NO_SQUAD_AVAILABLE", "We could not form a squad right now. Please try again later.", ErrorType.Conflict);
     public static readonly Error NotTaskOwner = new("NOT_TASK_OWNER", "Only the student the task is assigned to can move it.", ErrorType.Forbidden);
 }
 

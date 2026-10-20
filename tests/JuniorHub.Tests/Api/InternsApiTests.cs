@@ -142,11 +142,11 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
     }
 
     [Fact]
-    public async Task A_task_moves_only_one_step_at_a_time()
+    public async Task A_task_cannot_be_dropped_on_its_own_column()
     {
         var reviewTask = await TaskIdAsync("Build the sign-up form");
 
-        var response = await MoveAsync(reviewTask, "ToDo");
+        var response = await MoveAsync(reviewTask, "Review");
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("INVALID_TRANSITION", (await response.JsonAsync()).GetProperty("code").GetString());

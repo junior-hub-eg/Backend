@@ -4,8 +4,8 @@ using JuniorHub.Domain.Enums;
 namespace JuniorHub.Domain.Interns;
 
 /// <summary>
-/// A squad member's link to their work (decision of 20 Oct 2026): each role shares the links that show its part, and
-/// a member is ready for the session when every link of their role is there. One link per member and kind.
+/// A squad member's link to their work (decisions of 20 and 21 Oct 2026): any number of links of any kind (Figma, a
+/// repository, the live site, the API, ...). A member is ready once they shared at least one.
 /// </summary>
 public sealed class SquadWorkLink : Entity
 {
@@ -34,7 +34,9 @@ public sealed class SquadWorkLink : Entity
         UpdatedUtc = nowUtc;
     }
 
-    /// <summary>The links each role shares.</summary>
+    public const int MaxPerMember = 10;
+
+    /// <summary>The links each role usually shares, suggested first.</summary>
     public static IReadOnlyList<WorkLinkKind> For(SquadRole role) => role switch
     {
         SquadRole.UIUX => [WorkLinkKind.Figma],

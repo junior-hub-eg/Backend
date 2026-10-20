@@ -1,3 +1,4 @@
+using JuniorHub.Domain.Tracks;
 using JuniorHub.Domain.Mentorship;
 using JuniorHub.Domain.People;
 using Microsoft.EntityFrameworkCore;
@@ -30,8 +31,21 @@ internal sealed class MentorAssignmentConfiguration : IEntityTypeConfiguration<M
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
         builder.HasOne(x => x.Mentor).WithMany().HasForeignKey(x => x.MentorId);
 
-        // DR-03: at most one open assignment per student.
-        builder.HasIndex(x => x.StudentId).IsUnique()
+        builder.HasOne<Track>().WithMany().HasForeignKey(x => x.TrackId);
+
+        // At most one open assignment per student and track (decision of 21 Oct 2026, replacing DR-03).
+        builder.HasIndex(x => new { x.StudentId, x.TrackId }).IsUnique()
             .HasFilter($"[{nameof(MentorAssignment.EndedUtc)}] IS NULL");
+    }
+}
+
+internal sealed class MentorSessionConfiguration : IEntityTypeConfiguration<MentorSession>
+{
+    public void Configure(EntityTypeBuilder<MentorSession> builder)
+    {
+        builder.HasOne(x => x.Mentor).WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => new { x.MentorId, x.StartsUtc });
+        builder.HasIndex(x => new { x.StudentId, x.StartsUtc });
     }
 }

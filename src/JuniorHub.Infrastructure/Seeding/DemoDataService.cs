@@ -21,10 +21,45 @@ internal sealed class DemoDataService(
     public async Task<bool> SeedAsync(CancellationToken cancellationToken = default)
     {
         await db.Database.MigrateAsync(cancellationToken);
-        if (await db.Schools.AnyAsync(cancellationToken)) return false;
+        if (await db.Schools.AnyAsync(cancellationToken))
+        {
+            await AddNewMentorsAsync(cancellationToken);
+            return false;
+        }
 
         await LoadAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Mentors added to mentors.json after the database was loaded (for example the Testing and Gaming mentors of
+    /// 21 Oct 2026) are added without touching anything else.
+    /// </summary>
+    private async Task AddNewMentorsAsync(CancellationToken cancellationToken)
+    {
+        var existing = await db.Mentors.Select(m => m.Id).ToListAsync(cancellationToken);
+        var tracks = await db.Tracks.ToDictionaryAsync(t => t.Code, t => t.Id, cancellationToken);
+        var missing = SeedContent.Read<MentorsFile>("mentors.json").Mentors
+            .Where(m => !existing.Contains(SeedIds.For("mentor", m.Key)) && tracks.ContainsKey(m.TrackCode))
+            .Select(m => new Domain.Mentorship.Mentor
+            {
+                Id = SeedIds.For("mentor", m.Key),
+                FullName = m.FullName,
+                Title = m.Title,
+                TrackId = tracks[m.TrackCode],
+                PhotoUrl = m.PhotoUrl,
+                YearsOfExperience = m.YearsOfExperience,
+                Rating = m.Rating,
+                Languages = m.Languages,
+                Availability = m.Availability,
+                Bio = m.Bio,
+                Skills = m.Skills,
+                IsActive = true,
+            })
+            .ToList();
+        if (missing.Count == 0) return;
+        db.Mentors.AddRange(missing);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task ResetAsync(CancellationToken cancellationToken = default)

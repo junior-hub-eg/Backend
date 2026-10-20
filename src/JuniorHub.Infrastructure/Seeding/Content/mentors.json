@@ -1,11 +1,217 @@
 {
   "mentors": [
-    { "key": "sara-elmasry", "fullName": "Sara El-Masry", "title": "Senior Frontend Engineer", "trackCode": "FRONTEND", "photoUrl": "/media/mentors/sara-elmasry.jpg", "yearsOfExperience": 8, "rating": 4.9, "languages": "English, Arabic", "availability": "Tue and Thu evenings", "skills": "JavaScript, React, CSS, Accessibility", "bio": "Sara builds web apps used by millions of people. She loves helping beginners turn their first idea into a real page and believes every good developer starts by being curious." },
-    { "key": "omar-fawzy", "fullName": "Omar Fawzy", "title": "Frontend Developer", "trackCode": "FRONTEND", "photoUrl": "/media/mentors/omar-fawzy.jpg", "yearsOfExperience": 4, "rating": 4.7, "languages": "Arabic, English", "availability": "Sat and Mon afternoons", "skills": "HTML, CSS, JavaScript, Animations", "bio": "Omar started coding at school by making small games in the browser. Today he builds websites for startups and enjoys explaining code with simple, everyday examples." },
-    { "key": "nadia-hassan", "fullName": "Nadia Hassan", "title": "Backend Engineer", "trackCode": "BACKEND", "photoUrl": "/media/mentors/nadia-hassan.jpg", "yearsOfExperience": 7, "rating": 4.8, "languages": "English, Arabic", "availability": "Wed evenings", "skills": "C#, .NET, SQL, APIs", "bio": "Nadia designs the systems that keep apps running behind the scenes. She enjoys logic puzzles and teaching students how data moves through an app." },
-    { "key": "layla-adel", "fullName": "Layla Adel", "title": "Product Designer", "trackCode": "UIUX", "photoUrl": "/media/mentors/layla-adel.jpg", "yearsOfExperience": 6, "rating": 4.9, "languages": "English, Arabic", "availability": "Sun and Tue evenings", "skills": "Figma, User research, Prototyping", "bio": "Layla designs apps that are simple and friendly. She teaches students to watch how people use things and to sketch many ideas before choosing one." },
-    { "key": "karim-nabil", "fullName": "Karim Nabil", "title": "Machine Learning Engineer", "trackCode": "AI", "photoUrl": "/media/mentors/karim-nabil.jpg", "yearsOfExperience": 5, "rating": 4.6, "languages": "English", "availability": "Thu evenings", "skills": "Python, Machine learning, Data", "bio": "Karim teaches computers to recognise images and speech. He likes showing students that the maths they learn at school is what makes AI work." },
-    { "key": "hana-youssef", "fullName": "Hana Youssef", "title": "Data Analyst", "trackCode": "DATA", "photoUrl": "/media/mentors/hana-youssef.jpg", "yearsOfExperience": 4, "rating": 4.7, "languages": "Arabic, English", "availability": "Mon and Wed afternoons", "skills": "SQL, Spreadsheets, Charts, Python", "bio": "Hana finds stories hidden in numbers. She helps students ask good questions and answer them with clear charts." },
-    { "key": "tarek-mansour", "fullName": "Tarek Mansour", "title": "Mobile Developer", "trackCode": "MOBILE", "photoUrl": "/media/mentors/tarek-mansour.jpg", "yearsOfExperience": 6, "rating": 4.8, "languages": "English, Arabic", "availability": "Sat mornings", "skills": "Flutter, Kotlin, Swift", "bio": "Tarek has built apps for shops, schools and clinics. He loves seeing students install their first app on their own phone." }
+    {
+      "key": "sara-elmasry",
+      "fullName": "Sara El-Masry",
+      "title": "Senior Frontend Engineer",
+      "trackCode": "FRONTEND",
+      "photoUrl": "/media/mentors/sara-elmasry.jpg",
+      "yearsOfExperience": 8,
+      "rating": 4.9,
+      "languages": "English, Arabic",
+      "availability": "Tue and Thu evenings",
+      "skills": "JavaScript, React, CSS, Accessibility",
+      "bio": "Sara builds web apps used by millions of people. She loves helping beginners turn their first idea into a real page and believes every good developer starts by being curious.",
+      "schedule": {
+        "Tuesday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Thursday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "omar-fawzy",
+      "fullName": "Omar Fawzy",
+      "title": "Frontend Developer",
+      "trackCode": "FRONTEND",
+      "photoUrl": "/media/mentors/omar-fawzy.jpg",
+      "yearsOfExperience": 4,
+      "rating": 4.7,
+      "languages": "Arabic, English",
+      "availability": "Sat and Mon afternoons",
+      "skills": "HTML, CSS, JavaScript, Animations",
+      "bio": "Omar started coding at school by making small games in the browser. Today he builds websites for startups and enjoys explaining code with simple, everyday examples.",
+      "schedule": {
+        "Saturday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ],
+        "Monday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ]
+      }
+    },
+    {
+      "key": "nadia-hassan",
+      "fullName": "Nadia Hassan",
+      "title": "Backend Engineer",
+      "trackCode": "BACKEND",
+      "photoUrl": "/media/mentors/nadia-hassan.jpg",
+      "yearsOfExperience": 7,
+      "rating": 4.8,
+      "languages": "English, Arabic",
+      "availability": "Wed evenings",
+      "skills": "C#, .NET, SQL, APIs",
+      "bio": "Nadia designs the systems that keep apps running behind the scenes. She enjoys logic puzzles and teaching students how data moves through an app.",
+      "schedule": {
+        "Wednesday": [
+          "18:00",
+          "19:00",
+          "20:00",
+          "21:00"
+        ]
+      }
+    },
+    {
+      "key": "layla-adel",
+      "fullName": "Layla Adel",
+      "title": "Product Designer",
+      "trackCode": "UIUX",
+      "photoUrl": "/media/mentors/layla-adel.jpg",
+      "yearsOfExperience": 6,
+      "rating": 4.9,
+      "languages": "English, Arabic",
+      "availability": "Sun and Tue evenings",
+      "skills": "Figma, User research, Prototyping",
+      "bio": "Layla designs apps that are simple and friendly. She teaches students to watch how people use things and to sketch many ideas before choosing one.",
+      "schedule": {
+        "Sunday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Tuesday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "karim-nabil",
+      "fullName": "Karim Nabil",
+      "title": "Machine Learning Engineer",
+      "trackCode": "AI",
+      "photoUrl": "/media/mentors/karim-nabil.jpg",
+      "yearsOfExperience": 5,
+      "rating": 4.6,
+      "languages": "English",
+      "availability": "Thu evenings",
+      "skills": "Python, Machine learning, Data",
+      "bio": "Karim teaches computers to recognise images and speech. He likes showing students that the maths they learn at school is what makes AI work.",
+      "schedule": {
+        "Thursday": [
+          "18:00",
+          "19:00",
+          "20:00",
+          "21:00"
+        ]
+      }
+    },
+    {
+      "key": "hana-youssef",
+      "fullName": "Hana Youssef",
+      "title": "Data Analyst",
+      "trackCode": "DATA",
+      "photoUrl": "/media/mentors/hana-youssef.jpg",
+      "yearsOfExperience": 4,
+      "rating": 4.7,
+      "languages": "Arabic, English",
+      "availability": "Mon and Wed afternoons",
+      "skills": "SQL, Spreadsheets, Charts, Python",
+      "bio": "Hana finds stories hidden in numbers. She helps students ask good questions and answer them with clear charts.",
+      "schedule": {
+        "Monday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ],
+        "Wednesday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ]
+      }
+    },
+    {
+      "key": "tarek-mansour",
+      "fullName": "Tarek Mansour",
+      "title": "Mobile Developer",
+      "trackCode": "MOBILE",
+      "photoUrl": "/media/mentors/tarek-mansour.jpg",
+      "yearsOfExperience": 6,
+      "rating": 4.8,
+      "languages": "English, Arabic",
+      "availability": "Sat mornings",
+      "skills": "Flutter, Kotlin, Swift",
+      "bio": "Tarek has built apps for shops, schools and clinics. He loves seeing students install their first app on their own phone.",
+      "schedule": {
+        "Saturday": [
+          "10:00",
+          "11:00",
+          "12:00",
+          "13:00"
+        ]
+      }
+    },
+    {
+      "key": "mariam-said",
+      "fullName": "Mariam Said",
+      "title": "QA Engineer",
+      "trackCode": "TESTING",
+      "photoUrl": "/media/mentors/mariam-said.jpg",
+      "yearsOfExperience": 6,
+      "rating": 4.8,
+      "languages": "English, Arabic",
+      "availability": "Sun and Wed evenings",
+      "skills": "Test cases, Bug reports, Automation",
+      "bio": "Mariam finds the bugs before users do. She teaches students to think like detectives: try the edge cases, write clear steps, and never trust that it just works.",
+      "schedule": {
+        "Sunday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Wednesday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "youssef-amin",
+      "fullName": "Youssef Amin",
+      "title": "Game Developer",
+      "trackCode": "GAMING",
+      "photoUrl": "/media/mentors/youssef-amin.jpg",
+      "yearsOfExperience": 7,
+      "rating": 4.7,
+      "languages": "English, Arabic",
+      "availability": "Fri and Sat afternoons",
+      "skills": "Unity, C#, Game design",
+      "bio": "Youssef has shipped mobile games played by thousands of people. He helps students turn a fun idea into a small playable game, one level at a time.",
+      "schedule": {
+        "Friday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ],
+        "Saturday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ]
+      }
+    }
   ]
 }

@@ -1,5 +1,7 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Mentorship;
+using JuniorHub.Domain.Mentorship;
 using JuniorHub.Application.Students;
 using JuniorHub.Domain.Activity;
 using JuniorHub.Domain.Common;
@@ -146,6 +148,7 @@ public sealed class SelectTrackHandler(
     ICurrentStudent currentStudent,
     ILearningRepository learning,
     IStudentRepository students,
+    IMentorshipRepository mentorship,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -170,6 +173,7 @@ public sealed class SelectTrackHandler(
             active.Add(current);
         }
 
+        MentorDto? assigned = null;
         if (changed)
         {
             var now = clock.GetUtcNow().UtcDateTime;
@@ -177,11 +181,34 @@ public sealed class SelectTrackHandler(
             student.SetActiveTrack(track.Id);
             learning.Add(new ActivityEvent(student.Id, student.SchoolId, switched ? ActivityType.TrackSwitched : ActivityType.TrackChosen,
                 switched ? $"Switched to the {track.Name} track" : $"Chose the {track.Name} track", track.Id, now));
+            assigned = await AssignMentorAsync(student.Id, student.SchoolId, track.Id, now, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         var codes = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
-        return new SelectTrackResponse(track.Code, current.Level.ToString(), changed, active.Select(t => codes[t.TrackId]).ToList());
+        return new SelectTrackResponse(track.Code, current.Level.ToString(), changed, active.Select(t => codes[t.TrackId]).ToList(), assigned);
+    }
+
+    /// <summary>
+    /// A student without a mentor gets one of the new track's mentors (decision of 20 Oct 2026): the one with the fewest
+    /// students now, then the best rated. They can change mentor later. Null when they have one or the track has none.
+    /// </summary>
+    private async Task<MentorDto?> AssignMentorAsync(Guid studentId, Guid? schoolId, Guid trackId, DateTime now, CancellationToken cancellationToken)
+    {
+        if ((await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Any(a => a.IsCurrent)) return null;
+
+        MentorInfo? best = null;
+        var bestLoad = int.MaxValue;
+        foreach (var mentor in await mentorship.GetMentorsAsync(trackId, cancellationToken)) // by rating, then name
+        {
+            var load = await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken);
+            if (load < bestLoad) (best, bestLoad) = (mentor, load);
+        }
+        if (best is null) return null;
+
+        mentorship.Add(new MentorAssignment(studentId, best.Id, now));
+        mentorship.Add(new ActivityEvent(studentId, schoolId, ActivityType.MentorChosen, $"Matched with {best.FullName} as mentor", best.Id, now));
+        return MentorDto.From(best, isMine: true);
     }
 }
 
@@ -232,4 +259,5 @@ public sealed record SelectTrackRequest(string? TrackCode);
 /// <param name="Level">The student's level in it.</param>
 /// <param name="Changed">False when the track was already in focus.</param>
 /// <param name="Learning">Every track the student is learning now.</param>
-public sealed record SelectTrackResponse(string Focus, string Level, bool Changed, IReadOnlyList<string> Learning);
+/// <param name="AssignedMentor">The mentor of this track given to the student now, when they had none.</param>
+public sealed record SelectTrackResponse(string Focus, string Level, bool Changed, IReadOnlyList<string> Learning, MentorDto? AssignedMentor = null);

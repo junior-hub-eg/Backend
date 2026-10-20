@@ -35,7 +35,9 @@ public sealed class RegisterHandler(
         {
             user = User.Register(Guid.NewGuid(), request.Email!, passwordHasher.Hash(request.Password!), request.FullName!, request.Phone!, now);
             users.Add(user);
-            students.Add(Student.CreateIndependent(user.Id, Guid.NewGuid()));
+            var student = Student.CreateIndependent(user.Id, Guid.NewGuid());
+            StudentGender.Apply(student, request.Gender!.Value);
+            students.Add(student);
         }
 
         var code = await codes.IssueCodeAsync(user.Id, OneTimeCodePurpose.EmailConfirmation, now, cancellationToken);

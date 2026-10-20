@@ -1,5 +1,6 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
+using JuniorHub.Domain.Enums;
 
 namespace JuniorHub.Application.Students;
 
@@ -26,6 +27,13 @@ public sealed class ChangeAvatarHandler(ICurrentStudent currentStudent, IStudent
 
     public static string PathOf(string avatar) => $"/images/avatars/{avatar}.webp";
 
+    /// <summary>The avatar a student of this gender starts with.</summary>
+    public static string DefaultFor(Gender gender) => gender == Gender.Male ? "boy-1-smile" : "girl-1-smile";
+
+    /// <summary>Whether a saved avatar path (this catalogue or the first one, e.g. "girl-orange.png") fits the gender.</summary>
+    public static bool IsFor(string? photoUrl, Gender gender) =>
+        photoUrl is not null && photoUrl.StartsWith("/images/avatars/" + (gender == Gender.Male ? "boy-" : "girl-"), StringComparison.Ordinal);
+
     public async Task<Result<MeResponse>> HandleAsync(ChangeAvatarRequest request, CancellationToken cancellationToken)
     {
         var avatar = request.Avatar?.Trim().ToLowerInvariant();
@@ -33,6 +41,7 @@ public sealed class ChangeAvatarHandler(ICurrentStudent currentStudent, IStudent
 
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
+        if (student.Gender is { } gender && !IsFor(PathOf(avatar), gender)) return AvatarErrors.WrongGender;
 
         student.PhotoUrl = PathOf(avatar);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -45,4 +54,6 @@ public sealed record ChangeAvatarRequest(string? Avatar);
 public static class AvatarErrors
 {
     public static readonly Error Unknown = new("AVATAR_UNKNOWN", "Choose one of the avatars on the list.", ErrorType.Validation);
+
+    public static readonly Error WrongGender = new("AVATAR_WRONG_GENDER", "Choose one of the avatars for you.", ErrorType.Validation);
 }

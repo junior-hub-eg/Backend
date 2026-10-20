@@ -205,8 +205,10 @@ public sealed class FinishInterviewHandler(
         if (ordered.Any(r => r.Reason.Length > 300 || r.LevelReason.Length > 300)) return null;
 
         var recommendations = ordered
-            .Select(r => new TrackRecommendation(byCode[r.TrackCode].Id, r.MatchPercent, r.Reason, r.Level, r.LevelReason))
+            .Select(r => new TrackRecommendation(byCode[r.TrackCode].Id, r.MatchPercent, r.Reason, r.Level,
+                string.IsNullOrWhiteSpace(r.LevelReason) ? DefaultLevelReason(r.Level) : r.LevelReason))
             .ToList();
+        if (interview.ChosenTrackId is { } chosenId) recommendations = ChosenFirst(chosenId, recommendations);
         try
         {
             return interview.ApplyPathRules(recommendations);
@@ -215,6 +217,28 @@ public sealed class FinishInterviewHandler(
         {
             return null;
         }
+    }
+
+    /// <summary>The AI service does not always explain the level (its current contract has none): a plain reason instead.</summary>
+    private static string DefaultLevelReason(TrackLevel level) => level switch
+    {
+        TrackLevel.Beginner => "You will start from the first steps.",
+        TrackLevel.Intermediate => "You already know the basics, so you will start from the middle.",
+        _ => "You already know a lot, so you will start from the advanced lessons.",
+    };
+
+    /// <summary>
+    /// KnowsTrack: the chosen track first, with the AI's level and reason when the AI ranked it, then the AI's two best
+    /// other tracks to explore. The AI service may rank the chosen track lower or leave it out.
+    /// </summary>
+    private static List<TrackRecommendation> ChosenFirst(Guid chosenId, List<TrackRecommendation> fromAi)
+    {
+        var chosen = fromAi.FirstOrDefault(r => r.TrackId == chosenId);
+        var top = Math.Max(fromAi.Max(r => r.MatchPercent), chosen?.MatchPercent ?? 0);
+        var first = chosen is null
+            ? new TrackRecommendation(chosenId, top, "This is the track you told us you want.", TrackLevel.Beginner, DefaultLevelReason(TrackLevel.Beginner))
+            : chosen with { MatchPercent = top };
+        return [first, .. fromAi.Where(r => r.TrackId != chosenId).Take(2)];
     }
 
     /// <summary>The prepared result. On the KnowsTrack path the chosen track goes first, so the student still gets the track they asked for.</summary>

@@ -155,6 +155,16 @@ public static class InternsErrors
     public static readonly Error LevelNotComplete = new(
         "LEVEL_NOT_COMPLETE", "Finish your level first: complete its lessons (or the track quiz) to join a squad.", ErrorType.Conflict);
     public static readonly Error NoSquadAvailable = new("NO_SQUAD_AVAILABLE", "We could not form a squad right now. Please try again later.", ErrorType.Conflict);
+    public static readonly Error ProjectNotInProgress = new(
+        "PROJECT_NOT_IN_PROGRESS", "Your project is with the monitor or already completed.", ErrorType.Conflict);
+    public static readonly Error ProjectNotInReview = new(
+        "PROJECT_NOT_IN_REVIEW", "This project is not waiting for a review: every member must submit first.", ErrorType.Conflict);
+    public static readonly Error SubmitNeedsLinks = new("SUBMIT_NEEDS_LINKS", "Share at least one link to your work before you submit.", ErrorType.Conflict);
+    public static readonly Error SubmitTasksOpen = new(
+        "SUBMIT_TASKS_OPEN", "Move every task of yours to Done before you submit (and write at least one).", ErrorType.Conflict);
+    public static readonly Error NotYourSquad = new("NOT_YOUR_SQUAD", "You do not monitor this squad.", ErrorType.NotFound);
+    public static readonly Error ReviewInvalid = new(
+        "REVIEW_INVALID", "Choose Approve or Request changes and write your review (up to 2000 characters).", ErrorType.Validation);
     public static readonly Error NotTaskOwner = new("NOT_TASK_OWNER", "Only the student the task is assigned to can move it.", ErrorType.Forbidden);
 }
 

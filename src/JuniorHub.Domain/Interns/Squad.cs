@@ -24,6 +24,10 @@ public sealed class Squad : Entity
     /// <summary>The level every member finished before joining; the project fits it (decision of 21 Oct 2026).</summary>
     public TrackLevel Level { get; set; } = TrackLevel.Beginner;
 
+    /// <summary>In progress until every member submitted, then in review, then completed by the monitor.</summary>
+    public ProjectStatus ProjectStatus { get; set; } = ProjectStatus.InProgress;
+    public DateTime? CompletedUtc { get; set; }
+
     public ICollection<SquadMember> Members { get; } = new List<SquadMember>();
     public ICollection<Sprint> Sprints { get; } = new List<Sprint>();
 }

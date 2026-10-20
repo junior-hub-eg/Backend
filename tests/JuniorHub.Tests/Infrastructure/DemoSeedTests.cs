@@ -28,7 +28,9 @@ public sealed class DemoSeedTests : IDisposable
     public void Seed_matches_the_content_list_of_the_data_schema()
     {
         Assert.Single(_seed.Schools);
-        Assert.Equal(24, _seed.Users.Count(u => u.IsActive));
+        // 24 students and the 9 mentors' accounts (21 Oct 2026).
+        Assert.Equal(24, _seed.Users.Count(u => u.IsActive && u.Role == UserRole.Student));
+        Assert.Equal(_seed.Mentors.Count, _seed.Users.Count(u => u.Role == UserRole.Mentor));
         Assert.Equal(27, _seed.Students.Count);
         Assert.Equal(3, _seed.ActivationInvites.Count);
         Assert.Equal(_seed.Students.Count, _seed.Parents.Count);
@@ -250,6 +252,7 @@ public sealed class DemoSeedTests : IDisposable
         {
             "[Status] = N'Active'" => row.GetType().GetProperty("Status")!.GetValue(row)!.ToString() == "Active",
             "[EndedUtc] IS NULL" => row.GetType().GetProperty("EndedUtc")!.GetValue(row) is null,
+            "[LeftUtc] IS NULL" => row.GetType().GetProperty("LeftUtc")!.GetValue(row) is null,
             _ => throw new InvalidOperationException($"Add the filter {filter} to {nameof(MatchesFilter)}."),
         };
     }

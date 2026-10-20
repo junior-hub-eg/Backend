@@ -3,7 +3,11 @@ namespace JuniorHub.Application.Auth;
 public sealed record LoginRequest(string? Email, string? Password, bool RememberMe = false);
 
 /// <summary>JH-SRS §5.3 "Log in".</summary>
-public sealed record AuthResponse(string AccessToken, int ExpiresIn, StudentSummary Student);
+/// <param name="Role">Student or Mentor (decision of 21 Oct 2026): a student account has Student, a mentor account Mentor.</param>
+public sealed record AuthResponse(string AccessToken, int ExpiresIn, StudentSummary? Student, string Role = "Student", MentorSummary? Mentor = null);
+
+/// <summary>A mentor's account: the mentor who also monitors squads.</summary>
+public sealed record MentorSummary(Guid Id, string FirstName, string FullName, string Title, string TrackCode);
 
 /// <summary>Grade and class are empty for an independent student.</summary>
 public sealed record StudentSummary(Guid Id, string FirstName, int? Grade, string? ClassName);

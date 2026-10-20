@@ -59,7 +59,7 @@ internal sealed class HubReader(JuniorHubDbContext db) : IHubReader
             .FirstOrDefaultAsync(cancellationToken);
 
         var squad = await db.SquadMembers.AsNoTracking()
-            .Where(m => m.StudentId == studentId)
+            .Where(m => m.StudentId == studentId && m.LeftUtc == null)
             .Select(m => new
             {
                 m.Squad.Id,

@@ -2,6 +2,7 @@ using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
 using JuniorHub.Application.Students;
 using Microsoft.AspNetCore.Authorization;
+using JuniorHub.Infrastructure.Auth;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace JuniorHub.Api.Http;
@@ -23,7 +24,8 @@ public sealed class RequireTrackFilter(ICurrentStudent currentStudent, IStudentR
     {
         var metadata = context.ActionDescriptor.EndpointMetadata;
         var open = metadata.OfType<IAllowAnonymous>().Any() || metadata.OfType<AllowWithoutTrackAttribute>().Any();
-        if (!open && context.HttpContext.User.Identity?.IsAuthenticated == true
+        // Only students need a track; a mentor's account has none.
+        if (!open && context.HttpContext.User.IsInRole(JwtClaims.StudentRole)
             && !await students.HasActiveTrackAsync(currentStudent.Id, context.HttpContext.RequestAborted))
         {
             context.Result = TrackRequired.ToProblem(context.HttpContext);

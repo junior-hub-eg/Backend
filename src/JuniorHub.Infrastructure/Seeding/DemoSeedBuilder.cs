@@ -264,7 +264,8 @@ internal sealed class DemoSeedBuilder
 
     // M4 ------------------------------------------------------------------------------------------
 
-    private void AddMentors() =>
+    private void AddMentors()
+    {
         _seed.Mentors.AddRange(_content.Mentors.Mentors.Select(m => new Mentor
         {
             Id = SeedIds.For("mentor", m.Key),
@@ -280,6 +281,14 @@ internal sealed class DemoSeedBuilder
             Skills = m.Skills,
             IsActive = true,
         }));
+        // Each mentor signs in to monitor their squads (decision of 21 Oct 2026), with the demo password.
+        _seed.Users.AddRange(_content.Mentors.Mentors.Select(m =>
+            User.CreateMentor(SeedIds.For("mentor", m.Key), MentorEmail(m.Key), _passwordHash, m.FullName, _now.AddDays(-60))));
+    }
+
+    /// <summary>"sara-elmasry" signs in as sara.elmasry@mentors.juniorhub.demo.</summary>
+    internal static string MentorEmail(string key) => $"{key.Replace('-', '.')}@mentors.juniorhub.demo";
+
 
     // M5 ------------------------------------------------------------------------------------------
 

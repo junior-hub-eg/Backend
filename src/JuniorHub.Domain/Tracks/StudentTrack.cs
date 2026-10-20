@@ -41,6 +41,13 @@ public sealed class StudentTrack : Entity
         Source = TrackChoiceSource.PlacementTest;
     }
 
+    /// <summary>The next level after a completed project (decision of 21 Oct 2026); Advanced stays Advanced.</summary>
+    public TrackLevel LevelUp()
+    {
+        if (Level < TrackLevel.Advanced) Level++;
+        return Level;
+    }
+
     public void End(DateTime nowUtc)
     {
         if (Status == StudentTrackStatus.Inactive) throw new DomainException("TRACK_NOT_ACTIVE", "This track is not the active one.");

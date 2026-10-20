@@ -66,7 +66,8 @@ public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepo
 
 /// <summary>
 /// FR-INT-04: the assignee moves a task one step. Reaching Done awards the TaskDone XP once and records
-/// the activity; moving back and forward again awards nothing more (DR-04).
+/// the activity; moving back and forward again awards nothing more (DR-04). The squad's open boards hear about
+/// the move, and the school's leaderboards when the progress changed (FR-INT-05).
 /// </summary>
 public sealed class MoveTaskHandler(
     ICurrentStudent currentStudent,
@@ -74,6 +75,7 @@ public sealed class MoveTaskHandler(
     IStudentRepository students,
     IUnitOfWork unitOfWork,
     IOptions<XpOptions> xp,
+    ILiveUpdates live,
     TimeProvider clock)
 {
     public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, MoveTaskRequest request, CancellationToken cancellationToken)
@@ -85,6 +87,7 @@ public sealed class MoveTaskHandler(
         if (task.AssigneeStudentId != currentStudent.Id) return InternsErrors.NotTaskOwner;
 
         var now = clock.GetUtcNow().UtcDateTime;
+        var wasDone = task.Status == SquadTaskStatus.Done;
         var becameDone = task.MoveTo(request.Status, currentStudent.Id, now);
 
         var xpAwarded = 0;
@@ -102,8 +105,14 @@ public sealed class MoveTaskHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var (done, total) = await interns.CountTasksAsync(task.SprintId, cancellationToken);
-        return new MoveTaskResponse(task.Id, task.Status.ToString(), xpAwarded,
-            new SprintProgressDto(Sprint.CalculateProgressPercent(done, total), done, total));
+        var progress = new SprintProgressDto(Sprint.CalculateProgressPercent(done, total), done, total);
+
+        await live.TaskUpdatedAsync(squad.Id,
+            new TaskUpdatedEvent(task.Id, task.Status.ToString(), task.AssigneeStudentId, progress), cancellationToken);
+        if (wasDone != (task.Status == SquadTaskStatus.Done))
+            await live.LeaderboardUpdatedAsync(squad.SchoolId, new LeaderboardUpdatedEvent(squad.Id, progress.ProgressPercent), cancellationToken);
+
+        return new MoveTaskResponse(task.Id, task.Status.ToString(), xpAwarded, progress);
     }
 }
 

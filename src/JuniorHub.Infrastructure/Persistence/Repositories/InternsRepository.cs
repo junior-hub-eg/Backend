@@ -9,6 +9,16 @@ namespace JuniorHub.Infrastructure.Persistence.Repositories;
 
 internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsRepository
 {
+    public async Task<IReadOnlyList<SquadWorkLink>> GetWorkLinksAsync(Guid squadId, CancellationToken cancellationToken) =>
+        await db.SquadWorkLinks.Where(l => l.SquadId == squadId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> GetTotalXpAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken) =>
+        await db.Students.AsNoTracking().Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.TotalXp, cancellationToken);
+
+    public void Add(SquadWorkLink link) => db.SquadWorkLinks.Add(link);
+
+    public void Remove(SquadWorkLink link) => db.SquadWorkLinks.Remove(link);
+
     public async Task<SquadInfo?> GetSquadAsync(Guid studentId, CancellationToken cancellationToken)
     {
         var squad = await db.SquadMembers.AsNoTracking()

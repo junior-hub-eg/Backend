@@ -8,6 +8,7 @@ namespace JuniorHub.Api.Controllers;
 /// <summary>Track Discovery: the AI voice interview that recommends the top 3 tracks with a level each (US-07 to US-14).</summary>
 [ApiController]
 [Route("api/v1/discovery/interviews")]
+[AllowWithoutTrack]
 public sealed class DiscoveryController : ControllerBase
 {
     /// <summary>Start an interview and get question 1, or resume the one in progress. startAgain abandons it and starts over.</summary>

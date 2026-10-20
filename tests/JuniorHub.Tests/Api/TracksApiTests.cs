@@ -26,7 +26,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     public async Task All_eight_tracks_are_listed_in_order_with_video_counts()
     {
         // FR-TRK-01
-        var tracks = await OkAsync(await _client.GetAsync("/api/v1/tracks", await _client.LoginForTokenAsync()));
+        var tracks = await OkAsync(await _client.GetAsync("/api/v1/tracks", await _client.LoginWithTrackAsync()));
 
         var list = tracks.EnumerateArray().ToList();
         Assert.Equal(["MOBILE", "FRONTEND", "BACKEND", "UIUX", "AI", "TESTING", "DATA", "GAMING"], list.Select(t => t.GetProperty("code").GetString()));
@@ -41,7 +41,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     [Fact]
     public async Task A_student_with_an_interview_sees_rank_and_match_on_their_tracks()
     {
-        var tracks = await OkAsync(await _client.GetAsync("/api/v1/tracks", await _client.LoginForTokenAsync("omar.khaled@juniorhub.demo")));
+        var tracks = await OkAsync(await _client.GetAsync("/api/v1/tracks", await _client.LoginWithTrackAsync("omar.khaled@juniorhub.demo")));
 
         var recommended = tracks.EnumerateArray().Where(t => t.GetProperty("recommendation").ValueKind != JsonValueKind.Null).ToList();
         Assert.Equal([1, 2, 3], recommended.Select(t => t.GetProperty("recommendation").GetProperty("rank").GetInt32()).Order());
@@ -54,7 +54,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     public async Task A_track_has_its_videos_and_a_locked_quiz_without_answers()
     {
         // FR-TRK-02
-        var track = await OkAsync(await _client.GetAsync("/api/v1/tracks/frontend", await _client.LoginForTokenAsync()));
+        var track = await OkAsync(await _client.GetAsync("/api/v1/tracks/frontend", await _client.LoginWithTrackAsync()));
 
         Assert.Equal("Frontend", track.GetProperty("name").GetString());
         Assert.Equal(2, track.GetProperty("videos").GetArrayLength());
@@ -69,7 +69,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     [Fact]
     public async Task An_unknown_track_is_not_found()
     {
-        var response = await _client.GetAsync("/api/v1/tracks/cooking", await _client.LoginForTokenAsync());
+        var response = await _client.GetAsync("/api/v1/tracks/cooking", await _client.LoginWithTrackAsync());
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("TRACK_NOT_FOUND", (await response.JsonAsync()).GetProperty("code").GetString());
@@ -81,7 +81,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         // FR-TRK-03, FR-TRK-04: own database because it changes progress.
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync();
+        var token = await client.LoginWithTrackAsync();
         var track = await OkAsync(await client.GetAsync("/api/v1/tracks/FRONTEND", token));
         var videoId = track.GetProperty("videos")[0].GetProperty("id").GetGuid();
         var path = $"/api/v1/tracks/FRONTEND/videos/{videoId}/progress";
@@ -109,7 +109,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     [Fact]
     public async Task The_quiz_is_locked_until_a_video_is_completed()
     {
-        var response = await SendAsync(_client, HttpMethod.Post, "/api/v1/tracks/FRONTEND/quiz-attempts", await _client.LoginForTokenAsync(),
+        var response = await SendAsync(_client, HttpMethod.Post, "/api/v1/tracks/FRONTEND/quiz-attempts", await _client.LoginWithTrackAsync(),
             new { answers = new[] { 0, 1, 2 } });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -121,7 +121,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     {
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync();
+        var token = await client.LoginWithTrackAsync();
         var track = await OkAsync(await client.GetAsync("/api/v1/tracks/FRONTEND", token));
         var videoId = track.GetProperty("videos")[0].GetProperty("id").GetGuid();
         await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/tracks/FRONTEND/videos/{videoId}/progress", token, new { percent = 100 }));
@@ -144,7 +144,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     [Fact]
     public async Task The_quiz_needs_one_answer_per_question()
     {
-        var response = await SendAsync(_client, HttpMethod.Post, "/api/v1/tracks/FRONTEND/quiz-attempts", await _client.LoginForTokenAsync("omar.khaled@juniorhub.demo"),
+        var response = await SendAsync(_client, HttpMethod.Post, "/api/v1/tracks/FRONTEND/quiz-attempts", await _client.LoginWithTrackAsync("omar.khaled@juniorhub.demo"),
             new { answers = new[] { 0 } });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -180,7 +180,7 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     [Fact]
     public async Task Choosing_an_unknown_track_is_not_found()
     {
-        var response = await SendAsync(_client, HttpMethod.Put, "/api/v1/student/track", await _client.LoginForTokenAsync(), new { trackCode = "COOKING" });
+        var response = await SendAsync(_client, HttpMethod.Put, "/api/v1/student/track", await _client.LoginWithTrackAsync(), new { trackCode = "COOKING" });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

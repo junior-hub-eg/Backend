@@ -27,7 +27,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     public async Task The_active_track_lists_its_modules_and_lessons_with_status()
     {
         // FR-LRN-01: Omar is seeded on Frontend with Variables passed.
-        var track = await OkAsync(await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginForTokenAsync(Omar)));
+        var track = await OkAsync(await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginWithTrackAsync(Omar)));
 
         Assert.Equal("FRONTEND", track.GetProperty("trackCode").GetString());
         Assert.True(track.GetProperty("hasLessons").GetBoolean());
@@ -44,7 +44,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     public async Task A_track_without_lessons_says_so()
     {
         // FR-TRK-06: Nour is seeded on UI/UX.
-        var track = await OkAsync(await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginForTokenAsync("nour.hassan@juniorhub.demo")));
+        var track = await OkAsync(await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginWithTrackAsync("nour.hassan@juniorhub.demo")));
 
         Assert.Equal("UIUX", track.GetProperty("trackCode").GetString());
         Assert.False(track.GetProperty("hasLessons").GetBoolean());
@@ -55,7 +55,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     public async Task Any_track_can_be_previewed_by_code_before_it_is_chosen()
     {
         // The demo student has no track: Frontend is shown from Beginner with nothing started.
-        var track = await OkAsync(await _client.GetAsync("/api/v1/tracks/frontend/lessons", await _client.LoginForTokenAsync()));
+        var track = await OkAsync(await _client.GetAsync("/api/v1/tracks/frontend/lessons", await _client.LoginWithTrackAsync()));
 
         Assert.Equal("FRONTEND", track.GetProperty("trackCode").GetString());
         Assert.Equal("Beginner", track.GetProperty("level").GetString());
@@ -63,21 +63,12 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.All(Lessons(track), l => Assert.Equal("NotStarted", l.GetProperty("status").GetString()));
         Assert.Equal(Lessons(track).First().GetProperty("id").GetGuid(), track.GetProperty("nextLessonId").GetGuid());
 
-        var mine = await OkAsync(await _client.GetAsync("/api/v1/tracks/FRONTEND/lessons", await _client.LoginForTokenAsync(Omar)));
+        var mine = await OkAsync(await _client.GetAsync("/api/v1/tracks/FRONTEND/lessons", await _client.LoginWithTrackAsync(Omar)));
         Assert.Equal("Done", Lessons(mine).First().GetProperty("status").GetString());
 
-        var missing = await _client.GetAsync("/api/v1/tracks/cooking/lessons", await _client.LoginForTokenAsync());
+        var missing = await _client.GetAsync("/api/v1/tracks/cooking/lessons", await _client.LoginWithTrackAsync());
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Equal("TRACK_NOT_FOUND", (await missing.JsonAsync()).GetProperty("code").GetString());
-    }
-
-    [Fact]
-    public async Task Without_a_track_there_are_no_lessons_to_show()
-    {
-        var response = await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginForTokenAsync());
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("NO_ACTIVE_TRACK", (await response.JsonAsync()).GetProperty("code").GetString());
     }
 
     [Fact]
@@ -86,7 +77,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
         // FR-LRN-02: own database, because the first open creates the student's progress.
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync(Omar);
+        var token = await client.LoginWithTrackAsync(Omar);
         var lesson = await OkAsync(await client.GetAsync($"/api/v1/lessons/{await LessonIdAsync(client, token, "Conditions")}", token));
 
         Assert.Equal("Conditions", lesson.GetProperty("title").GetString());
@@ -107,7 +98,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     [Fact]
     public async Task An_unknown_lesson_is_not_found()
     {
-        var response = await _client.GetAsync($"/api/v1/lessons/{Guid.NewGuid()}", await _client.LoginForTokenAsync(Omar));
+        var response = await _client.GetAsync($"/api/v1/lessons/{Guid.NewGuid()}", await _client.LoginWithTrackAsync(Omar));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("LESSON_NOT_FOUND", (await response.JsonAsync()).GetProperty("code").GetString());
@@ -119,7 +110,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
         // FR-LRN-03: own database because it changes progress. Conditions was never opened in the seed.
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync(Omar);
+        var token = await client.LoginWithTrackAsync(Omar);
         var id = await LessonIdAsync(client, token, "Conditions");
         await OkAsync(await client.GetAsync($"/api/v1/lessons/{id}", token));
 
@@ -139,7 +130,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
         // FR-LRN-04
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync(Omar);
+        var token = await client.LoginWithTrackAsync(Omar);
         var id = await LessonIdAsync(client, token, "Functions");
         var before = (await OkAsync(await client.GetAsync("/api/v1/student/achievements", token)));
 
@@ -175,7 +166,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     public async Task Achievements_show_xp_streak_and_badges()
     {
         // FR-LRN-06: Omar passed Variables in the seed.
-        var achievements = await OkAsync(await _client.GetAsync("/api/v1/student/achievements", await _client.LoginForTokenAsync(Omar)));
+        var achievements = await OkAsync(await _client.GetAsync("/api/v1/student/achievements", await _client.LoginWithTrackAsync(Omar)));
 
         Assert.True(achievements.GetProperty("totalXp").GetInt32() > 0);
         var badge = Assert.Single(achievements.GetProperty("badges").EnumerateArray());

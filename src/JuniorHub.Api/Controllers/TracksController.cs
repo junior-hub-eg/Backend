@@ -10,6 +10,7 @@ namespace JuniorHub.Api.Controllers;
 public sealed class TracksController : ControllerBase
 {
     /// <summary>The 8 tracks with video count, recommendation rank and match %, and which ones the student is learning.</summary>
+    [AllowWithoutTrack]
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<TrackSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromServices] GetTracksHandler handler, CancellationToken cancellationToken) =>

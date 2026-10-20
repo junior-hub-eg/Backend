@@ -102,3 +102,40 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
+
+/// <summary>Decision of 20 Oct 2026: choosing a track gives a student without a mentor one of that track's mentors.</summary>
+public sealed class MentorAutoAssignApiTests
+{
+    [Fact]
+    public async Task Choosing_a_track_assigns_a_mentor_of_that_track_once()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var token = await client.LoginForTokenAsync();
+
+        var chosen = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })).JsonAsync();
+        var assigned = chosen.GetProperty("assignedMentor");
+        Assert.Equal("FRONTEND", assigned.GetProperty("trackCode").GetString());
+
+        var mine = await (await client.GetAsync("/api/v1/student/mentor", token)).JsonAsync();
+        Assert.Equal(assigned.GetProperty("id").GetGuid(), mine.GetProperty("current").GetProperty("mentor").GetProperty("id").GetGuid());
+
+        // Another track later keeps the mentor: the student changes them on the mentor page if they want.
+        var switched = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "BACKEND" })).JsonAsync();
+        Assert.Equal(JsonValueKind.Null, switched.GetProperty("assignedMentor").ValueKind);
+        var still = await (await client.GetAsync("/api/v1/student/mentor", token)).JsonAsync();
+        Assert.Equal(assigned.GetProperty("id").GetGuid(), still.GetProperty("current").GetProperty("mentor").GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_track_without_mentors_assigns_none()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var token = await client.LoginForTokenAsync();
+
+        var chosen = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "GAMING" })).JsonAsync();
+
+        Assert.Equal(JsonValueKind.Null, chosen.GetProperty("assignedMentor").ValueKind);
+    }
+}

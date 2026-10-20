@@ -9,11 +9,22 @@ namespace JuniorHub.Application.Students;
 /// </summary>
 public sealed class ChangeAvatarHandler(ICurrentStudent currentStudent, IStudentRepository students, IUnitOfWork unitOfWork, GetMeHandler me)
 {
-    /// <summary>The avatars under /images/avatars on the frontend.</summary>
-    public static readonly IReadOnlyList<string> Avatars =
-        ["boy-laughing", "boy-blue-cap", "girl-orange", "boy-thinking", "girl-purple-cap", "girl-dumbbells", "boy-reading"];
+    /// <summary>The young characters of the avatar pack (frontend lib/avatars.ts).</summary>
+    public static readonly IReadOnlyList<string> Characters =
+        ["boy-1", "boy-2", "boy-3", "boy-4", "girl-1", "girl-2", "girl-3", "girl-4"];
 
-    public static string PathOf(string avatar) => $"/images/avatars/{avatar}.png";
+    /// <summary>Every character comes with each of these faces.</summary>
+    public static readonly IReadOnlyList<string> Emotions =
+    [
+        "smile", "happy", "laughs", "good", "ok", "in-love", "reading", "thinking",
+        "listening", "texting", "strong", "surprised", "neutral", "sad", "scared", "crying",
+    ];
+
+    /// <summary>The avatars under /images/avatars on the frontend: "{character}-{emotion}", e.g. "girl-1-strong".</summary>
+    public static readonly IReadOnlyList<string> Avatars =
+        [.. Characters.SelectMany(character => Emotions.Select(emotion => $"{character}-{emotion}"))];
+
+    public static string PathOf(string avatar) => $"/images/avatars/{avatar}.webp";
 
     public async Task<Result<MeResponse>> HandleAsync(ChangeAvatarRequest request, CancellationToken cancellationToken)
     {

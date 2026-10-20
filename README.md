@@ -50,6 +50,11 @@ token (`Authorization: Bearer ...`) unless it is under `/auth`.
 | `GET /mentors?track=&all=`, `GET /mentors/{id}`, `GET /student/mentor`, `PUT /student/mentor` | Mentorship: mentors of the track in focus (or another track, or all), a profile with current students, the current mentor and history, choose or change mentor |
 | `GET /interns/squad`, `/interns/sprint`, `/interns/tasks`, `/interns/leaderboard`; `PATCH /interns/tasks/{id}` | Interns: squad and members, active sprint progress, task board, move an own task one step (Done awards 20 XP once), the school's top 5 squads plus the student's own |
 
+Live updates (FR-INT-05): SignalR at `/hubs/live`, with the access token as `?access_token=`. A student joins their squad and
+school and hears `TaskUpdated` (`taskId`, `status`, `assigneeStudentId`, `sprint`) when a squad task moves, and
+`LeaderboardUpdated` (`squadId`, `progressPercent`) when a squad of the school gains or loses a Done task; reload
+`GET /interns/leaderboard` then.
+
 Email codes are cryptographically random six-digit values. In production they are sent through the
 configured SMTP relay; the API refuses to start if `OneTimeCodes:DemoCode` is set. The `/auth`
 endpoints allow 30 requests per minute per IP (`RateLimiting:AuthPerMinute`).

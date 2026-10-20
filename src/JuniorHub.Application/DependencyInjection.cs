@@ -40,6 +40,8 @@ public static class DependencyInjection
         services.AddScoped<AbandonInterviewHandler>();
         services.AddScoped<GetCurrentDiscoveryHandler>();
         services.AddScoped<GetSquadHandler>();
+        services.AddScoped<GetWorkLinksHandler>();
+        services.AddScoped<SaveWorkLinksHandler>();
         services.AddScoped<GetSprintHandler>();
         services.AddScoped<GetTasksHandler>();
         services.AddScoped<MoveTaskHandler>();

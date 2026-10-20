@@ -24,6 +24,15 @@ public interface IInternsRepository
 
     Task<bool> HasXpAsync(Guid studentId, XpReason reason, Guid sourceId, CancellationToken cancellationToken);
 
+    /// <summary>The squad's work links, tracked for changes.</summary>
+    Task<IReadOnlyList<SquadWorkLink>> GetWorkLinksAsync(Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>Total XP of each student, for their level on the session page.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> GetTotalXpAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken);
+
+    void Add(SquadWorkLink link);
+    void Remove(SquadWorkLink link);
+
     void AddXp(XpTransaction transaction);
 
     void AddActivity(ActivityEvent activity);

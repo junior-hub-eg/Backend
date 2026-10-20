@@ -15,6 +15,19 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Squad([FromServices] GetSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>The session page: every member with the links their role shares (Figma, GitHub, LiveSite, Api, Demo, TestReport) and Ready.</summary>
+    [HttpGet("squad/links")]
+    [ProducesResponseType<SquadLinksResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Links([FromServices] GetWorkLinksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Save your own links, one per kind of your role. An empty url removes it.</summary>
+    [HttpPut("squad/links")]
+    [ProducesResponseType<SquadLinksResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveLinks(
+        [FromBody] SaveWorkLinksRequest request, [FromServices] SaveWorkLinksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The active sprint: dates, days left, progress %, tasks and story points done of total.</summary>
     [HttpGet("sprint")]
     [ProducesResponseType<SprintResponse>(StatusCodes.Status200OK)]

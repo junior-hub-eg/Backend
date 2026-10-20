@@ -23,7 +23,7 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     {
         var squad = await db.SquadMembers.AsNoTracking()
             .Where(m => m.StudentId == studentId)
-            .Select(m => new { m.Squad.Id, m.Squad.SchoolId, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription })
+            .Select(m => new { m.Squad.Id, m.Squad.SchoolId, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription, m.Squad.MonitorId })
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
 
@@ -33,7 +33,13 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
             .Select(m => new SquadMemberInfo(m.StudentId, m.Student.User.FullName, m.Student.PhotoUrl, m.Role))
             .ToListAsync(cancellationToken);
 
-        return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members);
+        var monitor = squad.MonitorId is { } monitorId
+            ? await db.Mentors.AsNoTracking().Where(x => x.Id == monitorId)
+                .Select(x => new SquadMonitorInfo(x.Id, x.FullName, x.Title, x.Track.Code, x.PhotoUrl))
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
+
+        return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members, monitor);
     }
 
     public async Task<SprintInfo?> GetActiveSprintAsync(Guid squadId, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using JuniorHub.Domain.Mentorship;
 using JuniorHub.Domain.People;
 using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Interns;
@@ -19,6 +20,7 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
         builder.HasMany(x => x.Members).WithOne(x => x.Squad).HasForeignKey(x => x.SquadId);
         builder.HasMany(x => x.Sprints).WithOne().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MonitorId);
     }
 }
 

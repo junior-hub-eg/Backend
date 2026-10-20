@@ -18,7 +18,8 @@ public sealed class GetSquadHandler(ICurrentStudent currentStudent, IInternsRepo
 
         return new SquadResponse(squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription,
             squad.Members.Select(m => new SquadMemberDto(m.StudentId, Names.FirstName(m.FullName), m.FullName, m.PhotoUrl,
-                m.Role.ToString(), m.StudentId == currentStudent.Id)).ToList());
+                m.Role.ToString(), m.StudentId == currentStudent.Id)).ToList(),
+            SquadMonitorDto.From(squad.Monitor));
     }
 }
 
@@ -151,7 +152,14 @@ public static class InternsErrors
 }
 
 /// <summary>Role: Frontend, Backend, UIUX, AI, Testing, Data, Mobile or Gaming.</summary>
-public sealed record SquadResponse(Guid Id, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberDto> Members);
+/// <param name="Monitor">The mentor who supervises the project (not the student's own mentor), or null.</param>
+public sealed record SquadResponse(
+    Guid Id, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberDto> Members, SquadMonitorDto? Monitor);
+
+public sealed record SquadMonitorDto(Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl)
+{
+    public static SquadMonitorDto? From(SquadMonitorInfo? m) => m is null ? null : new(m.Id, m.FullName, m.Title, m.TrackCode, m.PhotoUrl);
+}
 public sealed record SquadMemberDto(Guid StudentId, string FirstName, string FullName, string? PhotoUrl, string Role, bool IsMe);
 
 public sealed record SprintResponse(

@@ -290,6 +290,10 @@ internal sealed class DemoSeedBuilder
         var sprintStart = today.AddDays(-content.SprintStartDaysAgo);
         var sprintStartUtc = sprintStart.ToDateTime(new TimeOnly(8, 0), DateTimeKind.Utc);
 
+        // A random monitor per squad, the same one after every reset.
+        var monitorPicker = new Random(2026);
+        var monitors = _seed.Mentors.Where(m => m.IsActive).ToList();
+
         foreach (var s in content.Squads)
         {
             var squad = new Squad
@@ -299,6 +303,7 @@ internal sealed class DemoSeedBuilder
                 Name = s.Name,
                 ProjectTitle = s.ProjectTitle,
                 ProjectDescription = s.ProjectDescription,
+                MonitorId = monitors.Count > 0 ? monitors[monitorPicker.Next(monitors.Count)].Id : null,
             };
             _seed.Squads.Add(squad);
             if (s.Key == content.DemoSquadKey) _seed.DemoSquadId = squad.Id;

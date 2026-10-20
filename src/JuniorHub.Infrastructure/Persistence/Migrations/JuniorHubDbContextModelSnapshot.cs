@@ -242,6 +242,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("CompletedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Level")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -259,6 +262,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ProjectStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("ProjectTitle")
                         .IsRequired()
@@ -285,6 +293,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("JoinedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("LeftUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -296,14 +307,51 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("SubmittedUtc")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SquadId");
 
                     b.HasIndex("StudentId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[LeftUtc] IS NULL");
 
                     b.ToTable("SquadMembers", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.SquadReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Feedback")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MentorId");
+
+                    b.HasIndex("SquadId", "CreatedUtc");
+
+                    b.ToTable("SquadReviews", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.SquadTask", b =>
@@ -1581,6 +1629,21 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Squad");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.SquadReview", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Interns.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.SquadTask", b =>

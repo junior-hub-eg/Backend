@@ -28,7 +28,7 @@ public sealed class PersistenceModelTests : IDisposable
 
         // The 34 JH-DCS entities, plus ActivationInvite for the school activation pages and SquadWorkLink for the
         // session page (decision of 20 Oct 2026).
-        Assert.Equal(37, domainEntities.Count); // + MentorSession (21 Oct 2026)
+        Assert.Equal(38, domainEntities.Count); // + MentorSession, SquadReview (21 Oct 2026)
         Assert.Subset(mapped, domainEntities);
         Assert.Equal(["StoredOneTimeCode", "StoredRefreshToken"], technical.Order());
     }
@@ -58,7 +58,7 @@ public sealed class PersistenceModelTests : IDisposable
         { "DiscoveryRecommendations", ["InterviewId", "Rank"], null },      // DR-06
         { "DiscoveryAnswers", ["InterviewId", "OrderIndex"], null },        // DR-07
         { "Sprints", ["SquadId"], "[Status] = N'Active'" },                 // DR-09
-        { "SquadMembers", ["StudentId"], null },                            // DR-10
+        { "SquadMembers", ["StudentId"], "[LeftUtc] IS NULL" },             // DR-10: one current squad (21 Oct 2026)
         { "Students", ["StudentRef"], null },
         { "Tracks", ["Code"], null },
         { "Badges", ["Code"], null },

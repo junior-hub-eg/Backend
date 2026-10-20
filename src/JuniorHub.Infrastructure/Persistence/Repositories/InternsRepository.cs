@@ -18,8 +18,9 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     public async Task<IReadOnlyList<OpenSquadInfo>> GetOpenSquadsAsync(Guid schoolId, TrackLevel level, CancellationToken cancellationToken)
     {
         var squads = await db.Squads.AsNoTracking()
-            .Where(s => s.SchoolId == schoolId && s.Level == level && s.Sprints.Any(p => p.Status == SprintStatus.Active))
-            .Select(s => new { s.Id, Roles = s.Members.Select(m => m.Role).ToList() })
+            .Where(s => s.SchoolId == schoolId && s.Level == level && s.ProjectStatus == ProjectStatus.InProgress
+                && s.Sprints.Any(p => p.Status == SprintStatus.Active))
+            .Select(s => new { s.Id, Roles = s.Members.Where(m => m.LeftUtc == null).Select(m => m.Role).ToList() })
             .ToListAsync(cancellationToken);
         return squads.Select(s => new OpenSquadInfo(s.Id, s.Roles)).ToList();
     }
@@ -30,6 +31,30 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     public async Task<Guid?> GetAnySchoolIdAsync(CancellationToken cancellationToken) =>
         await db.Schools.AsNoTracking().OrderBy(s => s.Name).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<Squad?> GetSquadEntityAsync(Guid squadId, CancellationToken cancellationToken) =>
+        db.Squads.SingleOrDefaultAsync(s => s.Id == squadId, cancellationToken);
+
+    public async Task<IReadOnlyList<SquadMember>> GetCurrentMembersAsync(Guid squadId, CancellationToken cancellationToken) =>
+        await db.SquadMembers.Where(m => m.SquadId == squadId && m.LeftUtc == null).ToListAsync(cancellationToken);
+
+    public Task<Sprint?> GetActiveSprintEntityAsync(Guid squadId, CancellationToken cancellationToken) =>
+        db.Sprints.SingleOrDefaultAsync(s => s.SquadId == squadId && s.Status == SprintStatus.Active, cancellationToken);
+
+    public async Task<IReadOnlyList<SquadReviewInfo>> GetReviewsAsync(Guid squadId, CancellationToken cancellationToken) =>
+        await db.SquadReviews.AsNoTracking().Where(r => r.SquadId == squadId).OrderByDescending(r => r.CreatedUtc)
+            .Join(db.Mentors, r => r.MentorId, m => m.Id, (r, m) => new SquadReviewInfo(r.Decision, r.Feedback, m.FullName, r.CreatedUtc))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> GetMonitoredSquadIdsAsync(Guid mentorId, CancellationToken cancellationToken) =>
+        await db.Squads.AsNoTracking().Where(s => s.MonitorId == mentorId)
+            .OrderBy(s => s.ProjectStatus == ProjectStatus.InReview ? 0 : s.ProjectStatus == ProjectStatus.InProgress ? 1 : 2).ThenBy(s => s.Name)
+            .Select(s => s.Id).ToListAsync(cancellationToken);
+
+    public async Task<Guid?> GetLastCompletedSquadIdAsync(Guid studentId, CancellationToken cancellationToken) =>
+        await db.SquadMembers.AsNoTracking().Where(m => m.StudentId == studentId && m.LeftUtc != null)
+            .OrderByDescending(m => m.LeftUtc).Select(m => (Guid?)m.SquadId).FirstOrDefaultAsync(cancellationToken);
+
+    public void Add(SquadReview review) => db.SquadReviews.Add(review);
     public void Add(Squad squad) => db.Squads.Add(squad);
     public void Add(Sprint sprint) => db.Sprints.Add(sprint);
     public void Add(SquadMember member) => db.SquadMembers.Add(member);
@@ -40,16 +65,27 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
 
     public async Task<SquadInfo?> GetSquadAsync(Guid studentId, CancellationToken cancellationToken)
     {
-        var squad = await db.SquadMembers.AsNoTracking()
-            .Where(m => m.StudentId == studentId)
-            .Select(m => new { m.Squad.Id, m.Squad.SchoolId, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription, m.Squad.MonitorId })
+        var squadId = await db.SquadMembers.AsNoTracking()
+            .Where(m => m.StudentId == studentId && m.LeftUtc == null)
+            .Select(m => (Guid?)m.SquadId)
+            .SingleOrDefaultAsync(cancellationToken);
+        return squadId is { } id ? await GetSquadByIdAsync(id, cancellationToken) : null;
+    }
+
+    public async Task<SquadInfo?> GetSquadByIdAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var squad = await db.Squads.AsNoTracking()
+            .Where(s => s.Id == squadId)
+            .Select(s => new { s.Id, s.SchoolId, s.Name, s.ProjectTitle, s.ProjectDescription, s.MonitorId, s.Level, s.ProjectStatus })
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
 
+        // The current members; after completion, the members who did the project.
+        var current = await db.SquadMembers.AnyAsync(m => m.SquadId == squad.Id && m.LeftUtc == null, cancellationToken);
         var members = await db.SquadMembers.AsNoTracking()
-            .Where(m => m.SquadId == squad.Id)
+            .Where(m => m.SquadId == squad.Id && (m.LeftUtc == null || !current))
             .OrderBy(m => m.JoinedUtc).ThenBy(m => m.Student.User.FullName)
-            .Select(m => new SquadMemberInfo(m.StudentId, m.Student.User.FullName, m.Student.PhotoUrl, m.Role))
+            .Select(m => new SquadMemberInfo(m.StudentId, m.Student.User.FullName, m.Student.PhotoUrl, m.Role, m.SubmittedUtc))
             .ToListAsync(cancellationToken);
 
         var monitor = squad.MonitorId is { } monitorId
@@ -58,7 +94,8 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
 
-        return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members, monitor);
+        return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members, monitor,
+            squad.Level, squad.ProjectStatus);
     }
 
     public async Task<SprintInfo?> GetActiveSprintAsync(Guid squadId, CancellationToken cancellationToken)

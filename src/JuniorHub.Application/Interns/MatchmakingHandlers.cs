@@ -70,7 +70,16 @@ public sealed class GetInternshipAccessHandler(
 
         var inSquad = await interns.GetSquadAsync(student.Id, cancellationToken) is not null;
         var level = await LevelProgress.ForAsync(learning, student.Id, student.ActiveTrackId, cancellationToken);
-        return new InternshipAccessDto(inSquad, inSquad || level?.Complete == true, level);
+
+        // The project the monitor approved last, so the student sees the review and their new level.
+        LastProjectDto? last = null;
+        if (await interns.GetLastCompletedSquadIdAsync(student.Id, cancellationToken) is { } lastId
+            && await interns.GetSquadByIdAsync(lastId, cancellationToken) is { } done)
+        {
+            var review = (await interns.GetReviewsAsync(done.Id, cancellationToken)).FirstOrDefault(r => r.Decision == ReviewDecision.Approved);
+            last = new LastProjectDto(done.Name, done.ProjectTitle, done.Level.ToString(), review?.Feedback, review?.MonitorName, review?.CreatedUtc);
+        }
+        return new InternshipAccessDto(inSquad, inSquad || level?.Complete == true, level, last);
     }
 }
 
@@ -192,4 +201,8 @@ public sealed record CreateTaskRequest(string? Title, int? StoryPoints);
 public sealed record LevelProgressDto(string TrackCode, string TrackName, string Level, int Done, int Total, int Percent, bool Complete, string Basis);
 
 /// <param name="Open">The student can open the Internship (in a squad, or the level is finished).</param>
-public sealed record InternshipAccessDto(bool InSquad, bool Open, LevelProgressDto? Level);
+/// <param name="LastProject">The last project the monitor approved, or null.</param>
+public sealed record InternshipAccessDto(bool InSquad, bool Open, LevelProgressDto? Level, LastProjectDto? LastProject = null);
+
+/// <param name="Level">The level the project was for (the student has moved up from it).</param>
+public sealed record LastProjectDto(string SquadName, string ProjectTitle, string Level, string? Feedback, string? MonitorName, DateTime? ApprovedUtc);

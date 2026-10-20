@@ -38,6 +38,26 @@ public interface IInternsRepository
     /// <summary>A school for a student who signed up without one (the demo school), or null.</summary>
     Task<Guid?> GetAnySchoolIdAsync(CancellationToken cancellationToken);
 
+    /// <summary>A squad by id (the monitor's view): its members, monitor, level and project status.</summary>
+    Task<SquadInfo?> GetSquadByIdAsync(Guid squadId, CancellationToken cancellationToken);
+
+    Task<Squad?> GetSquadEntityAsync(Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>The squad's current members, tracked.</summary>
+    Task<IReadOnlyList<SquadMember>> GetCurrentMembersAsync(Guid squadId, CancellationToken cancellationToken);
+
+    Task<Sprint?> GetActiveSprintEntityAsync(Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>The monitor's reviews of the squad, newest first.</summary>
+    Task<IReadOnlyList<SquadReviewInfo>> GetReviewsAsync(Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>The squads a mentor monitors: in review first, then in progress, then completed.</summary>
+    Task<IReadOnlyList<Guid>> GetMonitoredSquadIdsAsync(Guid mentorId, CancellationToken cancellationToken);
+
+    /// <summary>The squad of the student's last completed project, or null.</summary>
+    Task<Guid?> GetLastCompletedSquadIdAsync(Guid studentId, CancellationToken cancellationToken);
+
+    void Add(SquadReview review);
     void Add(Squad squad);
     void Add(Sprint sprint);
     void Add(SquadMember member);
@@ -53,11 +73,13 @@ public interface IInternsRepository
 /// <param name="Monitor">The mentor who supervises the project, or null.</param>
 public sealed record SquadInfo(
     Guid Id, Guid SchoolId, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberInfo> Members,
-    SquadMonitorInfo? Monitor = null);
+    SquadMonitorInfo? Monitor = null, TrackLevel Level = TrackLevel.Beginner, ProjectStatus ProjectStatus = ProjectStatus.InProgress);
+
+public sealed record SquadReviewInfo(ReviewDecision Decision, string Feedback, string MonitorName, DateTime CreatedUtc);
 
 public sealed record SquadMonitorInfo(Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl);
 
-public sealed record SquadMemberInfo(Guid StudentId, string FullName, string? PhotoUrl, SquadRole Role);
+public sealed record SquadMemberInfo(Guid StudentId, string FullName, string? PhotoUrl, SquadRole Role, DateTime? SubmittedUtc = null);
 
 public sealed record SprintInfo(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, IReadOnlyList<SprintTaskInfo> Tasks);
 

@@ -24,6 +24,24 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Join([FromServices] JoinSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>Your project: InProgress, InReview or Completed, who submitted, and the monitor's reviews.</summary>
+    [HttpGet("project")]
+    [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Project([FromServices] GetProjectStatusHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>"I submitted my work" (a link shared, every own task Done). The last member sends the project to the monitor.</summary>
+    [HttpPost("project/submit")]
+    [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submit([FromServices] SubmitWorkHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Take your submission back while the squad is still working.</summary>
+    [HttpDelete("project/submit")]
+    [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Withdraw([FromServices] WithdrawSubmissionHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>Write a task for yourself in the active sprint; it starts in To Do.</summary>
     [HttpPost("tasks")]
     [ProducesResponseType<TaskDto>(StatusCodes.Status200OK)]

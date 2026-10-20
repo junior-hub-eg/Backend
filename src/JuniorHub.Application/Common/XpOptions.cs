@@ -10,4 +10,7 @@ public sealed class XpOptions
     public int LessonPassed { get; init; } = 40;
     public int TaskDone { get; init; } = 20;
     public int SimulationCompleted { get; init; } = 30;
+
+    /// <summary>The monitor approved the squad's project (decision of 21 Oct 2026).</summary>
+    public int ProjectCompleted { get; init; } = 100;
 }

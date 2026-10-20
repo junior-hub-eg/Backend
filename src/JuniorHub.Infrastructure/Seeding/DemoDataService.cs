@@ -1,3 +1,4 @@
+using JuniorHub.Domain.Enums;
 using System.Reflection;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
@@ -57,8 +58,19 @@ internal sealed class DemoDataService(
                 IsActive = true,
             })
             .ToList();
-        if (missing.Count == 0) return;
         db.Mentors.AddRange(missing);
+
+        // Mentor accounts (21 Oct 2026) for mentors who have none yet, with the demo password.
+        var password = seedOptions.Value.StudentPassword;
+        if (!string.IsNullOrWhiteSpace(password))
+        {
+            var withAccount = await db.Users.Where(u => u.Role == UserRole.Mentor).Select(u => u.Id).ToListAsync(cancellationToken);
+            var hash = passwordHasher.Hash(password);
+            var now = clock.GetUtcNow().UtcDateTime;
+            db.Users.AddRange(SeedContent.Read<MentorsFile>("mentors.json").Mentors
+                .Where(m => !withAccount.Contains(SeedIds.For("mentor", m.Key)))
+                .Select(m => Domain.People.User.CreateMentor(SeedIds.For("mentor", m.Key), DemoSeedBuilder.MentorEmail(m.Key), hash, m.FullName, now)));
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 

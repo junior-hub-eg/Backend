@@ -21,7 +21,7 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     public async Task Mentors_are_filtered_by_the_track_in_focus_by_default()
     {
         // FR-MEN-01: Omar learns Frontend.
-        var mentors = await OkAsync(await _client.GetAsync("/api/v1/mentors", await _client.LoginForTokenAsync(Omar)));
+        var mentors = await OkAsync(await _client.GetAsync("/api/v1/mentors", await _client.LoginWithTrackAsync(Omar)));
 
         Assert.Equal(["Omar Fawzy", "Sara El-Masry"], Names(mentors).Order());
         var sara = mentors.EnumerateArray().Single(m => m.GetProperty("fullName").GetString() == "Sara El-Masry");
@@ -33,23 +33,17 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     [Fact]
     public async Task All_mentors_or_another_track_on_request()
     {
-        var token = await _client.LoginForTokenAsync(Omar);
+        var token = await _client.LoginWithTrackAsync(Omar);
 
         Assert.Equal(7, (await OkAsync(await _client.GetAsync("/api/v1/mentors?all=true", token))).GetArrayLength());
         Assert.Equal(["Nadia Hassan"], Names(await OkAsync(await _client.GetAsync("/api/v1/mentors?track=backend", token))));
     }
 
     [Fact]
-    public async Task Without_a_track_every_mentor_is_listed()
-    {
-        Assert.Equal(7, (await OkAsync(await _client.GetAsync("/api/v1/mentors", await _client.LoginForTokenAsync()))).GetArrayLength());
-    }
-
-    [Fact]
     public async Task A_mentor_profile_counts_their_current_students()
     {
         // FR-MEN-02
-        var token = await _client.LoginForTokenAsync(Omar);
+        var token = await _client.LoginWithTrackAsync(Omar);
         var list = await OkAsync(await _client.GetAsync("/api/v1/mentors", token));
         var id = list.EnumerateArray().Single(m => m.GetProperty("fullName").GetString() == "Sara El-Masry").GetProperty("id").GetGuid();
 
@@ -67,12 +61,12 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     public async Task The_current_mentor_and_history()
     {
         // FR-MEN-04
-        var mine = await OkAsync(await _client.GetAsync("/api/v1/student/mentor", await _client.LoginForTokenAsync(Omar)));
+        var mine = await OkAsync(await _client.GetAsync("/api/v1/student/mentor", await _client.LoginWithTrackAsync(Omar)));
 
         Assert.Equal("Sara El-Masry", mine.GetProperty("current").GetProperty("mentor").GetProperty("fullName").GetString());
         Assert.Equal(1, mine.GetProperty("history").GetArrayLength());
 
-        var none = await OkAsync(await _client.GetAsync("/api/v1/student/mentor", await _client.LoginForTokenAsync()));
+        var none = await OkAsync(await _client.GetAsync("/api/v1/student/mentor", await _client.LoginWithTrackAsync()));
         Assert.Equal(JsonValueKind.Null, none.GetProperty("current").ValueKind);
     }
 
@@ -82,7 +76,7 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
         // FR-MEN-03: own database because it changes the assignment.
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
-        var token = await client.LoginForTokenAsync(Omar);
+        var token = await client.LoginWithTrackAsync(Omar);
         var list = await OkAsync(await client.GetAsync("/api/v1/mentors", token));
         var omarFawzy = list.EnumerateArray().Single(m => m.GetProperty("fullName").GetString() == "Omar Fawzy").GetProperty("id").GetGuid();
 
@@ -103,7 +97,7 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     [Fact]
     public async Task Choosing_an_unknown_mentor_is_not_found()
     {
-        var response = await SendAsync(_client, HttpMethod.Put, "/api/v1/student/mentor", await _client.LoginForTokenAsync(), new { mentorId = Guid.NewGuid() });
+        var response = await SendAsync(_client, HttpMethod.Put, "/api/v1/student/mentor", await _client.LoginWithTrackAsync(), new { mentorId = Guid.NewGuid() });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

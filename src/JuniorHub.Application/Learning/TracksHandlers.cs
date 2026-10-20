@@ -201,23 +201,24 @@ public sealed class SelectTrackHandler(
     }
 
     /// <summary>
-    /// A student without a mentor gets one of the new track's mentors (decision of 20 Oct 2026): the one with the fewest
-    /// students now, then the best rated. They can change mentor later. Null when they have one or the track has none.
+    /// The student gets one of the new track's mentors when they have none in it (decisions of 20 and 21 Oct 2026: a
+    /// mentor per track): the one with the fewest students now, then the best rated. They can change mentor later.
+    /// Null when they already have one in the track or the track has none.
     /// </summary>
     private async Task<MentorDto?> AssignMentorAsync(Guid studentId, Guid? schoolId, Guid trackId, DateTime now, CancellationToken cancellationToken)
     {
-        if ((await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Any(a => a.IsCurrent)) return null;
+        if ((await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Any(a => a.IsCurrent && a.TrackId == trackId)) return null;
 
         MentorInfo? best = null;
         var bestLoad = int.MaxValue;
-        foreach (var mentor in await mentorship.GetMentorsAsync(trackId, cancellationToken)) // by rating, then name
+        foreach (var mentor in await mentorship.GetMentorsAsync([trackId], cancellationToken)) // by rating, then name
         {
             var load = await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken);
             if (load < bestLoad) (best, bestLoad) = (mentor, load);
         }
         if (best is null) return null;
 
-        mentorship.Add(new MentorAssignment(studentId, best.Id, now));
+        mentorship.Add(new MentorAssignment(studentId, best.Id, trackId, now));
         mentorship.Add(new ActivityEvent(studentId, schoolId, ActivityType.MentorChosen, $"Matched with {best.FullName} as mentor", best.Id, now));
         return MentorDto.From(best, isMine: true);
     }

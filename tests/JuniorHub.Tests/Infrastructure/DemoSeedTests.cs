@@ -40,7 +40,9 @@ public sealed class DemoSeedTests : IDisposable
         Assert.Equal(3, _seed.SchoolLessons.Count(l => l.Subject == SchoolSubject.Math));
         Assert.Equal(1, _seed.SchoolLessons.Count(l => l.Subject == SchoolSubject.Science));
         Assert.All(_seed.SchoolLessons, l => Assert.Equal(9, l.Grade));
-        Assert.InRange(_seed.Mentors.Count, 6, 8);
+        // Every track has a mentor since 21 Oct 2026 (a mentor per track).
+        Assert.Equal(9, _seed.Mentors.Count);
+        Assert.All(_seed.Tracks, t => Assert.Contains(_seed.Mentors, m => m.TrackId == t.Id));
         Assert.True(_seed.Mentors.Count(m => m.TrackId == TrackId("FRONTEND")) >= 2);
         Assert.Equal(6, _seed.Squads.Count);
         Assert.All(_seed.Sprints, s => Assert.Equal(8, _seed.SquadTasks.Count(t => t.SprintId == s.Id)));

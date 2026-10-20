@@ -35,7 +35,7 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = await _client.LoginWithTrackAsync(Omar);
 
-        Assert.Equal(7, (await OkAsync(await _client.GetAsync("/api/v1/mentors?all=true", token))).GetArrayLength());
+        Assert.Equal(9, (await OkAsync(await _client.GetAsync("/api/v1/mentors?all=true", token))).GetArrayLength());
         Assert.Equal(["Nadia Hassan"], Names(await OkAsync(await _client.GetAsync("/api/v1/mentors?track=backend", token))));
     }
 
@@ -66,8 +66,9 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal("Sara El-Masry", mine.GetProperty("current").GetProperty("mentor").GetProperty("fullName").GetString());
         Assert.Equal(1, mine.GetProperty("history").GetArrayLength());
 
-        var none = await OkAsync(await _client.GetAsync("/api/v1/student/mentor", await _client.LoginWithTrackAsync()));
-        Assert.Equal(JsonValueKind.Null, none.GetProperty("current").ValueKind);
+        // The demo student chose Testing for these tests, so they got its mentor.
+        var tester = await OkAsync(await _client.GetAsync("/api/v1/student/mentor", await _client.LoginWithTrackAsync()));
+        Assert.Equal("TESTING", tester.GetProperty("current").GetProperty("mentor").GetProperty("trackCode").GetString());
     }
 
     [Fact]
@@ -103,39 +104,58 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 }
 
-/// <summary>Decision of 20 Oct 2026: choosing a track gives a student without a mentor one of that track's mentors.</summary>
+/// <summary>Decisions of 20 and 21 Oct 2026: the student gets a mentor in each track they start, and sees only those tracks' mentors.</summary>
 public sealed class MentorAutoAssignApiTests
 {
     [Fact]
-    public async Task Choosing_a_track_assigns_a_mentor_of_that_track_once()
+    public async Task Each_track_gets_its_own_mentor_and_keeps_it()
     {
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
         var token = await client.LoginForTokenAsync();
 
-        var chosen = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })).JsonAsync();
-        var assigned = chosen.GetProperty("assignedMentor");
-        Assert.Equal("FRONTEND", assigned.GetProperty("trackCode").GetString());
+        var frontend = (await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })).JsonAsync())
+            .GetProperty("assignedMentor");
+        Assert.Equal("FRONTEND", frontend.GetProperty("trackCode").GetString());
+
+        // A second track gets a mentor of its own; the Frontend mentor stays.
+        var backend = (await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "BACKEND" })).JsonAsync())
+            .GetProperty("assignedMentor");
+        Assert.Equal("BACKEND", backend.GetProperty("trackCode").GetString());
 
         var mine = await (await client.GetAsync("/api/v1/student/mentor", token)).JsonAsync();
-        Assert.Equal(assigned.GetProperty("id").GetGuid(), mine.GetProperty("current").GetProperty("mentor").GetProperty("id").GetGuid());
+        Assert.Equal(backend.GetProperty("id").GetGuid(), mine.GetProperty("current").GetProperty("mentor").GetProperty("id").GetGuid()); // the track in focus
+        Assert.Equal(["BACKEND", "FRONTEND"],
+            mine.GetProperty("currents").EnumerateArray().Select(c => c.GetProperty("mentor").GetProperty("trackCode").GetString()).Order());
 
-        // Another track later keeps the mentor: the student changes them on the mentor page if they want.
-        var switched = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "BACKEND" })).JsonAsync();
-        Assert.Equal(JsonValueKind.Null, switched.GetProperty("assignedMentor").ValueKind);
-        var still = await (await client.GetAsync("/api/v1/student/mentor", token)).JsonAsync();
-        Assert.Equal(assigned.GetProperty("id").GetGuid(), still.GetProperty("current").GetProperty("mentor").GetProperty("id").GetGuid());
+        // Back to Frontend: no new mentor, the hub shows the Frontend one.
+        var again = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })).JsonAsync();
+        Assert.Equal(JsonValueKind.Null, again.GetProperty("assignedMentor").ValueKind);
+        var hub = await (await client.GetAsync("/api/v1/hub", token)).JsonAsync();
+        Assert.Equal(frontend.GetProperty("id").GetGuid(), hub.GetProperty("mentorship").GetProperty("mentor").GetProperty("id").GetGuid());
+
+        // Only the mentors of the student's tracks are listed, and changing one keeps the other.
+        var listed = await (await client.GetAsync("/api/v1/mentors", token)).JsonAsync();
+        Assert.All(listed.EnumerateArray(), m => Assert.Contains(m.GetProperty("trackCode").GetString(), new[] { "FRONTEND", "BACKEND" }));
+        var otherFrontend = listed.EnumerateArray().First(m => m.GetProperty("trackCode").GetString() == "FRONTEND" && !m.GetProperty("isMyMentor").GetBoolean());
+        var changed = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = otherFrontend.GetProperty("id").GetGuid() })).JsonAsync();
+        Assert.Equal(2, changed.GetProperty("currents").GetArrayLength());
     }
 
     [Fact]
-    public async Task A_track_without_mentors_assigns_none()
+    public async Task A_mentor_of_a_track_the_student_does_not_learn_cannot_be_chosen()
     {
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
-        var token = await client.LoginForTokenAsync();
+        var token = await client.LoginWithTrackAsync(trackCode: "GAMING");
+        Assert.Equal("GAMING", (await (await client.GetAsync("/api/v1/student/mentor", token)).JsonAsync())
+            .GetProperty("current").GetProperty("mentor").GetProperty("trackCode").GetString());
 
-        var chosen = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "GAMING" })).JsonAsync();
+        var all = await (await client.GetAsync("/api/v1/mentors?all=true", token)).JsonAsync();
+        var frontendMentor = all.EnumerateArray().First(m => m.GetProperty("trackCode").GetString() == "FRONTEND").GetProperty("id").GetGuid();
+        var response = await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = frontendMentor });
 
-        Assert.Equal(JsonValueKind.Null, chosen.GetProperty("assignedMentor").ValueKind);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("MENTOR_NOT_IN_YOUR_TRACKS", (await response.JsonAsync()).GetProperty("code").GetString());
     }
 }

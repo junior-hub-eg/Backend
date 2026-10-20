@@ -242,6 +242,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("MonitorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -261,6 +264,8 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MonitorId");
 
                     b.HasIndex("SchoolId");
 
@@ -1498,6 +1503,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.Squad", b =>
                 {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("MonitorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("JuniorHub.Domain.People.School", "School")
                         .WithMany()
                         .HasForeignKey("SchoolId")

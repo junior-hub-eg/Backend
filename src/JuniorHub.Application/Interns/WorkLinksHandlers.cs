@@ -73,7 +73,7 @@ internal static class WorkLinks
         var links = (await interns.GetWorkLinksAsync(squad.Id, cancellationToken)).ToLookup(l => l.StudentId);
         var xp = await interns.GetTotalXpAsync(squad.Members.Select(m => m.StudentId).ToList(), cancellationToken);
 
-        return new SquadLinksResponse(squad.Id, squad.Name, squad.Members.Select(m =>
+        return new SquadLinksResponse(squad.Id, squad.Name, SquadMonitorDto.From(squad.Monitor), squad.Members.Select(m =>
         {
             var kinds = SquadWorkLink.For(m.Role);
             var own = links[m.StudentId].Where(l => kinds.Contains(l.Kind)).OrderBy(l => kinds.ToList().IndexOf(l.Kind))
@@ -89,7 +89,8 @@ internal static class WorkLinks
 public sealed record WorkLinkInput(WorkLinkKind? Kind, string? Url);
 public sealed record SaveWorkLinksRequest(List<WorkLinkInput>? Links);
 
-public sealed record SquadLinksResponse(Guid SquadId, string SquadName, IReadOnlyList<SquadMemberLinksDto> Members);
+/// <param name="Monitor">The mentor who supervises the project, or null.</param>
+public sealed record SquadLinksResponse(Guid SquadId, string SquadName, SquadMonitorDto? Monitor, IReadOnlyList<SquadMemberLinksDto> Members);
 
 /// <param name="Kinds">The links this member's role shares, in order.</param>
 /// <param name="Ready">Every link of the role is there.</param>

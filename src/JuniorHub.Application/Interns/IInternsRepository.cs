@@ -38,8 +38,12 @@ public interface IInternsRepository
     void AddActivity(ActivityEvent activity);
 }
 
+/// <param name="Monitor">The mentor who supervises the project, or null.</param>
 public sealed record SquadInfo(
-    Guid Id, Guid SchoolId, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberInfo> Members);
+    Guid Id, Guid SchoolId, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberInfo> Members,
+    SquadMonitorInfo? Monitor = null);
+
+public sealed record SquadMonitorInfo(Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl);
 
 public sealed record SquadMemberInfo(Guid StudentId, string FullName, string? PhotoUrl, SquadRole Role);
 

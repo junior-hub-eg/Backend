@@ -14,6 +14,12 @@ public sealed class Squad : Entity
     public required string ProjectTitle { get; set; }
     public required string ProjectDescription { get; set; }
 
+    /// <summary>
+    /// The mentor who supervises the project (decision of 21 Oct 2026). Picked at random from the mentors when the
+    /// squad is formed, since a squad has every track. Not the students' own mentors.
+    /// </summary>
+    public Guid? MonitorId { get; set; }
+
     public ICollection<SquadMember> Members { get; } = new List<SquadMember>();
     public ICollection<Sprint> Sprints { get; } = new List<Sprint>();
 }

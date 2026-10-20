@@ -1,0 +1,200 @@
+using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Common;
+using JuniorHub.Application.Learning;
+using JuniorHub.Application.Mentorship;
+using JuniorHub.Application.Students;
+using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using Microsoft.Extensions.Options;
+
+namespace JuniorHub.Application.Interns;
+
+/*
+ * Decision of 21 Oct 2026: a project is done when every member submitted their work (their links shared and their
+ * tasks Done) and the squad's monitor approved it. The monitor can also send it back with what to change.
+ */
+
+internal static class ProjectViews
+{
+    public static async Task<ProjectStatusDto> StatusAsync(IInternsRepository interns, SquadInfo squad, Guid? me, CancellationToken cancellationToken)
+    {
+        var reviews = await interns.GetReviewsAsync(squad.Id, cancellationToken);
+        return new ProjectStatusDto(squad.Id, squad.Name, squad.ProjectTitle, squad.Level.ToString(), squad.ProjectStatus.ToString(),
+            squad.Members.Count(m => m.SubmittedUtc is not null), squad.Members.Count,
+            me is { } id ? squad.Members.FirstOrDefault(m => m.StudentId == id)?.SubmittedUtc : null,
+            reviews.Select(r => new ReviewDto(r.Decision.ToString(), r.Feedback, r.MonitorName, r.CreatedUtc)).ToList());
+    }
+}
+
+/// <summary>The student's project: its status, who submitted, and the monitor's reviews.</summary>
+public sealed class GetProjectStatusHandler(ICurrentStudent currentStudent, IInternsRepository interns)
+{
+    public async Task<Result<ProjectStatusDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (squad is null) return InternsErrors.NoSquad;
+        return await ProjectViews.StatusAsync(interns, squad, currentStudent.Id, cancellationToken);
+    }
+}
+
+/// <summary>
+/// "I submitted my work": the student shared at least one link and every task they own in the sprint is Done. When the
+/// last member submits, the project goes to the monitor (InReview).
+/// </summary>
+public sealed class SubmitWorkHandler(ICurrentStudent currentStudent, IInternsRepository interns, IStudentRepository students, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<ProjectStatusDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var info = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (info is null) return InternsErrors.NoSquad;
+        var squad = (await interns.GetSquadEntityAsync(info.Id, cancellationToken))!;
+        if (squad.ProjectStatus != ProjectStatus.InProgress) return InternsErrors.ProjectNotInProgress;
+
+        if (!(await interns.GetWorkLinksAsync(squad.Id, cancellationToken)).Any(l => l.StudentId == currentStudent.Id))
+            return InternsErrors.SubmitNeedsLinks;
+        var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
+        var mine = sprint?.Tasks.Where(t => t.AssigneeStudentId == currentStudent.Id).ToList() ?? [];
+        if (mine.Count == 0 || mine.Any(t => t.Status != SquadTaskStatus.Done)) return InternsErrors.SubmitTasksOpen;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);
+        members.Single(m => m.StudentId == currentStudent.Id).SubmittedUtc ??= now;
+        if (members.All(m => m.SubmittedUtc is not null)) squad.ProjectStatus = ProjectStatus.InReview;
+
+        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        interns.AddActivity(new ActivityEvent(currentStudent.Id, student?.SchoolId, ActivityType.ProjectSubmitted,
+            $"Submitted their work on {squad.ProjectTitle}", squad.Id, now));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await ProjectViews.StatusAsync(interns, (await interns.GetSquadByIdAsync(squad.Id, cancellationToken))!, currentStudent.Id, cancellationToken);
+    }
+}
+
+/// <summary>Takes the student's submission back while the squad is still working (to add or fix something).</summary>
+public sealed class WithdrawSubmissionHandler(ICurrentStudent currentStudent, IInternsRepository interns, IUnitOfWork unitOfWork)
+{
+    public async Task<Result<ProjectStatusDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var info = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (info is null) return InternsErrors.NoSquad;
+        var squad = (await interns.GetSquadEntityAsync(info.Id, cancellationToken))!;
+        if (squad.ProjectStatus != ProjectStatus.InProgress) return InternsErrors.ProjectNotInProgress;
+
+        (await interns.GetCurrentMembersAsync(squad.Id, cancellationToken)).Single(m => m.StudentId == currentStudent.Id).SubmittedUtc = null;
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await ProjectViews.StatusAsync(interns, (await interns.GetSquadByIdAsync(squad.Id, cancellationToken))!, currentStudent.Id, cancellationToken);
+    }
+}
+
+/// <summary>The squads the signed-in mentor monitors, in review first.</summary>
+public sealed class GetMonitoredSquadsHandler(ICurrentMentor currentMentor, IInternsRepository interns)
+{
+    public async Task<Result<IReadOnlyList<ProjectStatusDto>>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var list = new List<ProjectStatusDto>();
+        foreach (var id in await interns.GetMonitoredSquadIdsAsync(currentMentor.Id, cancellationToken))
+            if (await interns.GetSquadByIdAsync(id, cancellationToken) is { } squad)
+                list.Add(await ProjectViews.StatusAsync(interns, squad, null, cancellationToken));
+        return list;
+    }
+}
+
+/// <summary>One monitored squad: the project, each member's links, tasks and submission, and the reviews.</summary>
+public sealed class GetMonitoredSquadHandler(ICurrentMentor currentMentor, IInternsRepository interns)
+{
+    public async Task<Result<MonitoredSquadDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var squad = await interns.GetSquadByIdAsync(squadId, cancellationToken);
+        if (squad is null || squad.Monitor?.Id != currentMentor.Id) return InternsErrors.NotYourSquad;
+
+        var links = (await interns.GetWorkLinksAsync(squad.Id, cancellationToken)).ToLookup(l => l.StudentId);
+        var tasks = (await interns.GetActiveSprintAsync(squad.Id, cancellationToken))?.Tasks.ToLookup(t => t.AssigneeStudentId);
+        var project = await ProjectViews.StatusAsync(interns, squad, null, cancellationToken);
+        return new MonitoredSquadDto(project, squad.ProjectDescription, squad.Members.Select(m => new MonitoredMemberDto(
+            m.StudentId, m.FullName, m.PhotoUrl, m.Role.ToString(), m.SubmittedUtc,
+            links[m.StudentId].OrderBy(l => l.UpdatedUtc).Select(l => new WorkLinkDto(l.Kind.ToString(), l.Url)).ToList(),
+            tasks?[m.StudentId].Select(t => new MonitoredTaskDto(t.Title, t.Status.ToString(), t.StoryPoints)).ToList() ?? [])).ToList());
+    }
+}
+
+/// <summary>
+/// The monitor's review of a submitted project. Approved: the project is completed, the sprint closed, and each
+/// member leaves the squad (keeping it as a past project), moves up a level in their track and gets XP once. Changes
+/// requested: the project goes back to the squad with the feedback, and everyone submits again.
+/// </summary>
+public sealed class ReviewProjectHandler(
+    ICurrentMentor currentMentor,
+    IInternsRepository interns,
+    ILearningRepository learning,
+    IStudentRepository students,
+    IUnitOfWork unitOfWork,
+    IOptions<XpOptions> xp,
+    TimeProvider clock)
+{
+    public async Task<Result<ProjectStatusDto>> HandleAsync(Guid squadId, ReviewProjectRequest request, CancellationToken cancellationToken)
+    {
+        var info = await interns.GetSquadByIdAsync(squadId, cancellationToken);
+        if (info is null || info.Monitor?.Id != currentMentor.Id) return InternsErrors.NotYourSquad;
+        if (request.Decision is not { } decision) return InternsErrors.ReviewInvalid;
+        var feedback = request.Feedback?.Trim() ?? "";
+        if (feedback.Length is 0 or > SquadReview.FeedbackMaxLength) return InternsErrors.ReviewInvalid;
+        var squad = (await interns.GetSquadEntityAsync(squadId, cancellationToken))!;
+        if (squad.ProjectStatus != ProjectStatus.InReview) return InternsErrors.ProjectNotInReview;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        interns.Add(new SquadReview(squad.Id, currentMentor.Id, decision, feedback, now));
+        var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);
+
+        if (decision == ReviewDecision.ChangesRequested)
+        {
+            squad.ProjectStatus = ProjectStatus.InProgress;
+            foreach (var m in members) m.SubmittedUtc = null;
+        }
+        else
+        {
+            squad.ProjectStatus = ProjectStatus.Completed;
+            squad.CompletedUtc = now;
+            if (await interns.GetActiveSprintEntityAsync(squad.Id, cancellationToken) is { } sprint) sprint.Status = SprintStatus.Closed;
+
+            var trackIds = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Code, t => t.Id);
+            foreach (var member in members)
+            {
+                member.LeftUtc = now;
+                var student = await students.GetWithUserAndSchoolAsync(member.StudentId, cancellationToken);
+                if (student is null) continue;
+
+                var trackId = trackIds.GetValueOrDefault(member.Role.ToString().ToUpperInvariant());
+                (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken)).FirstOrDefault(t => t.TrackId == trackId)?.LevelUp();
+                if (!await interns.HasXpAsync(student.Id, XpReason.ProjectCompleted, squad.Id, cancellationToken))
+                    interns.AddXp(student.AwardXp(XpReason.ProjectCompleted, squad.Id, xp.Value.ProjectCompleted, now));
+                interns.AddActivity(new ActivityEvent(student.Id, student.SchoolId, ActivityType.ProjectCompleted,
+                    $"Completed the project {squad.ProjectTitle}", squad.Id, now));
+            }
+        }
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await ProjectViews.StatusAsync(interns, (await interns.GetSquadByIdAsync(squad.Id, cancellationToken))!, null, cancellationToken);
+    }
+}
+
+/// <param name="Decision">Approved or ChangesRequested.</param>
+public sealed record ReviewProjectRequest(ReviewDecision? Decision, string? Feedback);
+
+/// <param name="Status">InProgress, InReview or Completed.</param>
+/// <param name="MySubmittedUtc">When the signed-in student submitted, or null.</param>
+/// <param name="Reviews">The monitor's reviews, newest first.</param>
+public sealed record ProjectStatusDto(
+    Guid SquadId, string SquadName, string ProjectTitle, string Level, string Status, int Submitted, int Members,
+    DateTime? MySubmittedUtc, IReadOnlyList<ReviewDto> Reviews);
+
+/// <param name="Decision">Approved or ChangesRequested.</param>
+public sealed record ReviewDto(string Decision, string Feedback, string MonitorName, DateTime CreatedUtc);
+
+public sealed record MonitoredSquadDto(ProjectStatusDto Project, string ProjectDescription, IReadOnlyList<MonitoredMemberDto> Members);
+
+public sealed record MonitoredMemberDto(
+    Guid StudentId, string FullName, string? PhotoUrl, string Role, DateTime? SubmittedUtc, IReadOnlyList<WorkLinkDto> Links,
+    IReadOnlyList<MonitoredTaskDto> Tasks);
+
+public sealed record MonitoredTaskDto(string Title, string Status, int StoryPoints);

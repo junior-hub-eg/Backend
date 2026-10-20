@@ -7,5 +7,6 @@ public enum XpReason
     TrackQuizPassed,
     LessonPassed,
     TaskDone,
-    SimulationCompleted
+    SimulationCompleted,
+    ProjectCompleted
 }

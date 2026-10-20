@@ -30,8 +30,19 @@ internal sealed class SquadMemberConfiguration : IEntityTypeConfiguration<SquadM
     {
         builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
 
-        // DR-10: a student is in one squad.
-        builder.HasIndex(x => x.StudentId).IsUnique();
+        // DR-10: a student is in one current squad; past squads (left when the project was completed) are kept.
+        builder.HasIndex(x => x.StudentId).IsUnique().HasFilter($"[{nameof(SquadMember.LeftUtc)}] IS NULL");
+    }
+}
+
+internal sealed class SquadReviewConfiguration : IEntityTypeConfiguration<SquadReview>
+{
+    public void Configure(EntityTypeBuilder<SquadReview> builder)
+    {
+        builder.Property(x => x.Feedback).HasMaxLength(SquadReview.FeedbackMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.SquadId, x.CreatedUtc });
     }
 }
 

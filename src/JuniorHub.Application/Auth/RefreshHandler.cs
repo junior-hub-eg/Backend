@@ -8,6 +8,7 @@ namespace JuniorHub.Application.Auth;
 public sealed class RefreshHandler(
     IUserRepository users,
     IStudentRepository students,
+    Mentorship.IMentorshipRepository mentors,
     ITokenService tokens,
     IRefreshTokenStore refreshTokens,
     IUnitOfWork unitOfWork,
@@ -22,8 +23,10 @@ public sealed class RefreshHandler(
         if (userId is null) return AuthErrors.SessionExpired;
 
         var user = await users.FindByIdAsync(userId.Value, cancellationToken);
-        var student = user is { IsActive: true } ? await students.GetWithUserAndSchoolAsync(user.Id, cancellationToken) : null;
-        if (user is null || student is null || user.IsLockedOut(now))
+        var response = user is { IsActive: true } && !user.IsLockedOut(now)
+            ? await AuthResponses.ForAsync(user, students, mentors, tokens.CreateAccessToken(user, now), cancellationToken)
+            : null;
+        if (user is null || response is null)
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return AuthErrors.SessionExpired;
@@ -32,6 +35,6 @@ public sealed class RefreshHandler(
         var replacement = refreshTokens.Issue(user.Id, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new AuthSession(AuthResponses.For(user, student, tokens.CreateAccessToken(user, now)), replacement);
+        return new AuthSession(response, replacement);
     }
 }

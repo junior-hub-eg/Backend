@@ -1,3 +1,4 @@
+using JuniorHub.Application.Mentorship;
 using FluentValidation;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
@@ -12,6 +13,7 @@ public sealed class LoginHandler(
     IValidator<LoginRequest> validator,
     IUserRepository users,
     IStudentRepository students,
+    IMentorshipRepository mentors,
     IPasswordHasher passwordHasher,
     ITokenService tokens,
     IRefreshTokenStore refreshTokens,
@@ -37,14 +39,14 @@ public sealed class LoginHandler(
         // Only after the right password, so the answer does not reveal unconfirmed accounts.
         if (user.Status == UserStatus.PendingEmailConfirmation) return AuthErrors.EmailNotConfirmed;
 
-        var student = await students.GetWithUserAndSchoolAsync(user.Id, cancellationToken);
-        if (student is null) return AuthErrors.NotAStudent;
+        var response = await AuthResponses.ForAsync(user, students, mentors, tokens.CreateAccessToken(user, now), cancellationToken);
+        if (response is null) return AuthErrors.NotAStudent;
 
         user.RecordSuccessfulLogin(now);
         var refreshToken = request.RememberMe ? refreshTokens.Issue(user.Id, now) : null;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new AuthSession(AuthResponses.For(user, student, tokens.CreateAccessToken(user, now)), refreshToken);
+        return new AuthSession(response, refreshToken);
     }
 
     private static Error Locked(User user, DateTime now) =>
@@ -56,4 +58,18 @@ internal static class AuthResponses
     public static AuthResponse For(User user, Student student, AccessToken token) =>
         new(token.Token, token.ExpiresInSeconds,
             new StudentSummary(student.Id, Names.FirstName(user.FullName), student.Grade, student.ClassName));
+
+    /// <summary>The response for a student or a mentor account; null when the account is neither.</summary>
+    public static async Task<AuthResponse?> ForAsync(
+        User user, IStudentRepository students, IMentorshipRepository mentors, AccessToken token, CancellationToken cancellationToken)
+    {
+        if (user.Role == UserRole.Mentor)
+        {
+            var mentor = await mentors.GetMentorAsync(user.Id, cancellationToken);
+            return mentor is null ? null : new AuthResponse(token.Token, token.ExpiresInSeconds, null, nameof(UserRole.Mentor),
+                new MentorSummary(mentor.Id, Names.FirstName(mentor.FullName), mentor.FullName, mentor.Title, mentor.TrackCode));
+        }
+        var student = await students.GetWithUserAndSchoolAsync(user.Id, cancellationToken);
+        return student is null ? null : For(user, student, token);
+    }
 }

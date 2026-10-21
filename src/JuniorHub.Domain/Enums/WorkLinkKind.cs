@@ -21,6 +21,12 @@ public enum WorkLinkKind
     /// <summary>The test plan or bug report (Testing).</summary>
     TestReport,
 
+    /// <summary>The squad's daily standup meeting, for example Google Meet or Zoom.</summary>
+    Standup,
+
+    /// <summary>The squad's backlog grooming meeting, for example Google Meet or Zoom.</summary>
+    Grooming,
+
     /// <summary>Anything else that shows the work.</summary>
     Other,
 }

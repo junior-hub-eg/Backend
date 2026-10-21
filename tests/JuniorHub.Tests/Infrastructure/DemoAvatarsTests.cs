@@ -129,3 +129,77 @@ public sealed class DemoHistoryFillTests
         Assert.Equal(expected.Certificates, await db.SimulationCertificates.CountAsync());
     }
 }
+
+/// <summary>Real accounts of team-accounts.json join their demo squad at start-up (21 Oct 2026).</summary>
+public sealed class TeamAccountsTests
+{
+    private const string Email = "ayshakassem59@gmail.com";
+
+    [Fact]
+    public async Task A_student_alone_in_their_squad_joins_the_demo_squad_with_tasks_history_and_a_certificate()
+    {
+        await using var factory = new ApiFactory();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+
+        // A self-registered Frontend student who formed a squad alone, without a gender saved.
+        var frontend = await db.Tracks.SingleAsync(t => t.Code == "FRONTEND");
+        var user = new JuniorHub.Domain.People.User(Guid.NewGuid(), Email, "hash", "Aysha Kassem", DateTime.UtcNow.AddDays(-5));
+        var student = JuniorHub.Domain.People.Student.CreateIndependent(user.Id, Guid.NewGuid());
+        student.SetActiveTrack(frontend.Id);
+        var solo = new Squad { SchoolId = await db.Schools.Select(s => s.Id).FirstAsync(), Name = "Alone", ProjectTitle = "Solo", ProjectDescription = "Solo" };
+        var sprint = new Sprint { SquadId = solo.Id, Name = "Sprint 01", StartDate = DateOnly.FromDateTime(DateTime.UtcNow), EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(13)), Status = SprintStatus.Active };
+        db.AddRange(user, student, solo, sprint, new SquadMember { SquadId = solo.Id, StudentId = student.Id, Role = SquadRole.Frontend, JoinedUtc = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var service = (DemoDataService)scope.ServiceProvider.GetRequiredService<IDemoDataService>();
+        await service.PlaceTeamAccountsAsync(CancellationToken.None);
+        await service.FixGendersAndAvatarsAsync(CancellationToken.None);
+        await service.PlaceTeamAccountsAsync(CancellationToken.None); // a second start-up changes nothing
+        db.ChangeTracker.Clear();
+
+        var crafters = SeedIds.For("squad", "squad-40");
+        var membership = await db.SquadMembers.SingleAsync(m => m.StudentId == student.Id && m.LeftUtc == null);
+        Assert.Equal(crafters, membership.SquadId);
+        Assert.Equal(SquadRole.Frontend, membership.Role);
+        Assert.Equal(5, await db.SquadMembers.CountAsync(m => m.SquadId == crafters && m.LeftUtc == null));
+        Assert.False(await db.Squads.AnyAsync(q => q.Id == solo.Id));
+        var crafterSprints = await db.Sprints.Where(x => x.SquadId == crafters).Select(x => x.Id).ToListAsync();
+        Assert.Equal(3, await db.SquadTasks.CountAsync(t => t.AssigneeStudentId == student.Id && crafterSprints.Contains(t.SprintId)));
+        // Teammates have shared links; the completed project of the team now has her too, with her links.
+        Assert.True(await db.SquadWorkLinks.AnyAsync(l => l.SquadId == crafters && l.StudentId != student.Id));
+        var past = await db.SquadMembers.SingleAsync(m => m.StudentId == student.Id && m.LeftUtc != null);
+        Assert.True(await db.SquadWorkLinks.AnyAsync(l => l.SquadId == past.SquadId && l.StudentId == student.Id));
+        Assert.Single(await db.SimulationCertificates.Where(c => db.SimulationAttempts.Any(a => a.Id == c.SimulationAttemptId
+            && db.JobApplications.Any(j => j.Id == a.JobApplicationId && j.StudentId == student.Id))).ToListAsync());
+
+        var saved = await db.Students.SingleAsync(s => s.Id == student.Id);
+        Assert.Equal(Gender.Female, saved.Gender);
+        Assert.StartsWith("/images/avatars/girl-", saved.PhotoUrl);
+        Assert.Equal(saved.TotalXp, await db.XpTransactions.Where(x => x.StudentId == student.Id).SumAsync(x => x.Points));
+    }
+
+    [Fact]
+    public async Task Every_student_and_mentor_shows_an_avatar_of_their_gender_after_start_up()
+    {
+        await using var factory = new ApiFactory();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        var service = (DemoDataService)scope.ServiceProvider.GetRequiredService<IDemoDataService>();
+
+        // Start-up on a database that already has data runs every fill step.
+        await service.UpdateExistingAsync(CancellationToken.None);
+        await service.UpdateExistingAsync(CancellationToken.None);
+        db.ChangeTracker.Clear();
+
+        var students = await db.Students.Include(s => s.User).Where(s => s.User.Status == UserStatus.Active).ToListAsync();
+        Assert.All(students.Where(s => s.Gender is not null), s =>
+            Assert.StartsWith("/images/avatars/" + (s.Gender == Gender.Male ? "boy-" : "girl-"), s.PhotoUrl));
+        var tarek = await db.Mentors.SingleAsync(m => m.FullName == "Tarek Mansour");
+        var sara = await db.Mentors.SingleAsync(m => m.FullName == "Sara El-Masry");
+        Assert.StartsWith("/images/avatars/mentors/man-", tarek.PhotoUrl);
+        Assert.StartsWith("/images/avatars/mentors/woman-", sara.PhotoUrl);
+        Assert.Equal(16, (await db.Mentors.Select(m => m.PhotoUrl).ToListAsync()).Distinct().Count());
+    }
+}

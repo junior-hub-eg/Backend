@@ -1,0 +1,10 @@
+{
+  "note": "Real accounts placed in a demo squad at start-up (21 Oct 2026), with their tasks, links and history. A student alone in a squad they formed moves here; one already in a squad with others stays.",
+  "accounts": [
+    {
+      "email": "ayshakassem59@gmail.com",
+      "squadKey": "squad-40",
+      "role": "Frontend"
+    }
+  ]
+}

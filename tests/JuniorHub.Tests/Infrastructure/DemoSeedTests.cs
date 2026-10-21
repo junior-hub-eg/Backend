@@ -28,10 +28,10 @@ public sealed class DemoSeedTests : IDisposable
     public void Seed_matches_the_content_list_of_the_data_schema()
     {
         Assert.Single(_seed.Schools);
-        // 24 students and the 9 mentors' accounts (21 Oct 2026).
-        Assert.Equal(24, _seed.Users.Count(u => u.IsActive && u.Role == UserRole.Student));
+        // 28 students (with the Code Crafters) and the mentors' accounts (21 Oct 2026).
+        Assert.Equal(28, _seed.Users.Count(u => u.IsActive && u.Role == UserRole.Student));
         Assert.Equal(_seed.Mentors.Count, _seed.Users.Count(u => u.Role == UserRole.Mentor));
-        Assert.Equal(27, _seed.Students.Count);
+        Assert.Equal(31, _seed.Students.Count);
         Assert.Equal(3, _seed.ActivationInvites.Count);
         Assert.Equal(_seed.Students.Count, _seed.Parents.Count);
         Assert.Equal(8, _seed.Tracks.Count);
@@ -48,9 +48,9 @@ public sealed class DemoSeedTests : IDisposable
         Assert.Equal(16, _seed.Mentors.Count);
         Assert.All(_seed.Tracks, t => Assert.True(_seed.Mentors.Count(m => m.TrackId == t.Id) >= 2));
         Assert.True(_seed.Mentors.Count(m => m.TrackId == TrackId("FRONTEND")) >= 2);
-        // 6 squads working now, and 4 completed projects for My Projects (2 of the demo squad's members).
-        Assert.Equal(6, _seed.Squads.Count(s => s.ProjectStatus != ProjectStatus.Completed));
-        Assert.Equal(4, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.Completed));
+        // 7 squads working now (Code Crafters still needs a Frontend member), and 5 completed projects for My Projects.
+        Assert.Equal(7, _seed.Squads.Count(s => s.ProjectStatus != ProjectStatus.Completed));
+        Assert.Equal(5, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.Completed));
         Assert.All(_seed.Sprints, s => Assert.Equal(8, _seed.SquadTasks.Count(t => t.SprintId == s.Id)));
         Assert.Equal(8, _seed.JobPostings.Count);
         Assert.Equal(_seed.Tracks.Select(t => t.Id).Order(), _seed.JobPostings.Select(j => j.TrackId).Distinct().Order());

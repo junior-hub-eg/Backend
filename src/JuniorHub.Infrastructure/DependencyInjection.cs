@@ -2,6 +2,7 @@ using JuniorHub.Infrastructure.Interns;
 using JuniorHub.Infrastructure.Mentorship;
 using JuniorHub.Infrastructure.Learning;
 using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Assistant;
 using JuniorHub.Application.Auth;
 using JuniorHub.Application.Auth.Activation;
 using JuniorHub.Application.Common;
@@ -12,6 +13,7 @@ using JuniorHub.Application.Learning;
 using JuniorHub.Application.Mentorship;
 using JuniorHub.Application.Recruitment;
 using JuniorHub.Application.Students;
+using JuniorHub.Infrastructure.AssistantAi;
 using JuniorHub.Infrastructure.Auth;
 using JuniorHub.Infrastructure.DiscoveryAi;
 using JuniorHub.Infrastructure.Email;
@@ -118,7 +120,43 @@ public static class DependencyInjection
         }
         services.AddScoped<IHubReader, HubReader>();
 
+        AddAssistant(services, configuration, isProduction);
+
         return services;
+    }
+
+    /// <summary>
+    /// Student assistant (docs/assistant-ai-contract.md): conversations in the database, replies from the Assistant AI
+    /// service. The in-process mock in development. In Production, until AssistantAi:BaseUrl and AssistantAi:SigningKeyPem
+    /// are set, the chat answers with the prepared fallback reply instead of stopping the whole API.
+    /// </summary>
+    private static void AddAssistant(IServiceCollection services, IConfiguration configuration, bool isProduction)
+    {
+        services.Configure<AssistantOptions>(configuration.GetSection(AssistantOptions.SectionName));
+        services.AddScoped<IAssistantRepository, AssistantRepository>();
+        services.AddScoped<IAssistantContextReader, AssistantContextReader>();
+
+        services.AddOptions<AssistantAiOptions>().Bind(configuration.GetSection(AssistantAiOptions.SectionName)).ValidateDataAnnotations();
+        var ai = configuration.GetSection(AssistantAiOptions.SectionName).Get<AssistantAiOptions>() ?? new AssistantAiOptions();
+        var configured = !string.IsNullOrWhiteSpace(ai.BaseUrl) && !string.IsNullOrWhiteSpace(ai.SigningKeyPem);
+
+        if (configured && (ai.Mode == AssistantAiMode.Http || isProduction))
+        {
+            services.AddSingleton<AssistantTokenSigner>();
+            services.AddHttpClient<IAssistantAiClient, HttpAssistantAiClient>(http =>
+            {
+                http.BaseAddress = new Uri(ai.BaseUrl!.TrimEnd('/') + "/");
+                http.Timeout = Timeout.InfiniteTimeSpan; // the client sets its own timeout
+            });
+        }
+        else if (isProduction || ai.Mode == AssistantAiMode.Http)
+        {
+            services.AddSingleton<IAssistantAiClient, UnavailableAssistantAiClient>();
+        }
+        else
+        {
+            services.AddSingleton<IAssistantAiClient, MockAssistantAiClient>();
+        }
     }
 
     private static void ValidateProductionConnectionString(string connectionString)

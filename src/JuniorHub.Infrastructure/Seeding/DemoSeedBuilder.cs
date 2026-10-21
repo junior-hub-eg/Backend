@@ -392,30 +392,37 @@ internal sealed class DemoSeedBuilder
         var content = _content.Jobs;
         foreach (var (j, index) in content.Jobs.Select((j, i) => (j, i)))
         {
-            var job = new JobPosting
-            {
-                Id = SeedIds.For("job", j.Key),
-                CompanyName = j.CompanyName,
-                Role = j.Role,
-                TrackId = TrackId(j.TrackCode),
-                Level = j.Level,
-                Skills = j.Skills,
-                Description = j.Description,
-                SortOrder = index + 1,
-            };
+            var (job, questions) = BuildJob(content, j, index + 1, TrackId(j.TrackCode));
             _seed.JobPostings.Add(job);
-
-            _seed.RecruitmentQuestions.AddRange(content.CommonQuestions.Concat(j.Questions).Select((q, i) => new RecruitmentQuestion
-            {
-                Id = SeedIds.For("recruitment-question", $"{j.Key}/{i + 1}"),
-                JobPostingId = job.Id,
-                Prompt = q.Prompt,
-                Options = q.Options,
-                CorrectOptionIndex = q.CorrectOptionIndex,
-                Feedback = q.Feedback,
-                SortOrder = i + 1,
-            }));
+            _seed.RecruitmentQuestions.AddRange(questions);
         }
+    }
+
+    /// <summary>A practice job and its 5 questions: the common ones, then the job's own.</summary>
+    internal static (JobPosting Job, List<RecruitmentQuestion> Questions) BuildJob(JobsFile content, JobContent j, int sortOrder, Guid trackId)
+    {
+        var job = new JobPosting
+        {
+            Id = SeedIds.For("job", j.Key),
+            CompanyName = j.CompanyName,
+            Role = j.Role,
+            TrackId = trackId,
+            Level = j.Level,
+            Skills = j.Skills,
+            Description = j.Description,
+            SortOrder = sortOrder,
+        };
+        var questions = content.CommonQuestions.Concat(j.Questions).Select((q, i) => new RecruitmentQuestion
+        {
+            Id = SeedIds.For("recruitment-question", $"{j.Key}/{i + 1}"),
+            JobPostingId = job.Id,
+            Prompt = q.Prompt,
+            Options = q.Options,
+            CorrectOptionIndex = q.CorrectOptionIndex,
+            Feedback = q.Feedback,
+            SortOrder = i + 1,
+        }).ToList();
+        return (job, questions);
     }
 
     // Earlier activity --------------------------------------------------------------------------

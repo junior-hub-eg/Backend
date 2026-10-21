@@ -48,7 +48,8 @@ public sealed class DemoSeedTests : IDisposable
         Assert.True(_seed.Mentors.Count(m => m.TrackId == TrackId("FRONTEND")) >= 2);
         Assert.Equal(6, _seed.Squads.Count);
         Assert.All(_seed.Sprints, s => Assert.Equal(8, _seed.SquadTasks.Count(t => t.SprintId == s.Id)));
-        Assert.Equal(4, _seed.JobPostings.Count);
+        Assert.Equal(8, _seed.JobPostings.Count);
+        Assert.Equal(_seed.Tracks.Select(t => t.Id).Order(), _seed.JobPostings.Select(j => j.TrackId).Distinct().Order());
         Assert.Contains(_seed.JobPostings, j => j.TrackId == TrackId("FRONTEND"));
         Assert.All(_seed.JobPostings, j => Assert.Equal(5, _seed.RecruitmentQuestions.Count(q => q.JobPostingId == j.Id)));
         Assert.InRange(_seed.ActivityEvents.Count, 10, 15);

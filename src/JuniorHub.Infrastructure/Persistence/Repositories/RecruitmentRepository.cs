@@ -30,24 +30,35 @@ internal sealed class RecruitmentRepository(JuniorHubDbContext db) : IRecruitmen
         db.SimulationCertificates.AnyAsync(c => c.CertificateCode == code, cancellationToken);
 
     public async Task<IReadOnlyList<CertificateInfo>> GetCertificatesAsync(Guid studentId, CancellationToken cancellationToken) =>
-        await Certificates().Where(c => c.StudentId == studentId).OrderByDescending(c => c.Info.IssuedUtc).Select(c => c.Info)
+        await ToInfo(Certificates().Where(x => x.Application.StudentId == studentId).OrderByDescending(x => x.Certificate.IssuedUtc))
             .ToListAsync(cancellationToken);
 
     public Task<CertificateInfo?> GetCertificateAsync(string code, CancellationToken cancellationToken)
     {
         var upper = code.ToUpperInvariant();
-        return Certificates().Where(c => c.Info.Code == upper).Select(c => c.Info).SingleOrDefaultAsync(cancellationToken);
+        return ToInfo(Certificates().Where(x => x.Certificate.CertificateCode == upper)).SingleOrDefaultAsync(cancellationToken);
     }
 
-    private IQueryable<CertificateRow> Certificates() =>
+    // Filters go on the joined entities before the projection, so SQL Server can translate them.
+    private IQueryable<CertificateJoin> Certificates() =>
         from c in db.SimulationCertificates.AsNoTracking()
         join t in db.SimulationAttempts on c.SimulationAttemptId equals t.Id
         join a in db.JobApplications on t.JobApplicationId equals a.Id
         join s in db.Students on a.StudentId equals s.Id
-        select new CertificateRow(a.StudentId, new CertificateInfo(
-            c.CertificateCode, s.User.FullName, a.JobPosting.Role, a.JobPosting.CompanyName, a.JobPosting.Track.Name, t.ScorePercent, c.IssuedUtc));
+        select new CertificateJoin { Certificate = c, Attempt = t, Application = a, Student = s };
 
-    private sealed record CertificateRow(Guid StudentId, CertificateInfo Info);
+    private static IQueryable<CertificateInfo> ToInfo(IQueryable<CertificateJoin> query) =>
+        query.Select(x => new CertificateInfo(
+            x.Certificate.CertificateCode, x.Student.User.FullName, x.Application.JobPosting.Role, x.Application.JobPosting.CompanyName,
+            x.Application.JobPosting.Track.Name, x.Attempt.ScorePercent, x.Certificate.IssuedUtc));
+
+    private sealed class CertificateJoin
+    {
+        public required SimulationCertificate Certificate { get; init; }
+        public required SimulationAttempt Attempt { get; init; }
+        public required JobApplication Application { get; init; }
+        public required Domain.People.Student Student { get; init; }
+    }
 
     public Task<bool> HasXpAsync(Guid studentId, XpReason reason, Guid sourceId, CancellationToken cancellationToken) =>
         db.XpTransactions.AnyAsync(x => x.StudentId == studentId && x.Reason == reason && x.SourceId == sourceId, cancellationToken);

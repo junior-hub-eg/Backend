@@ -55,7 +55,7 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Squad([FromServices] GetSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
-    /// <summary>The session page: every member with the links their role shares (Figma, GitHub, LiveSite, Api, Demo, TestReport) and Ready.</summary>
+    /// <summary>The session page: every member with the links their role shares (Figma, GitHub, LiveSite, Api, Demo, TestReport, Standup, Grooming) and Ready.</summary>
     [HttpGet("squad/links")]
     [ProducesResponseType<SquadLinksResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Links([FromServices] GetWorkLinksHandler handler, CancellationToken cancellationToken) =>

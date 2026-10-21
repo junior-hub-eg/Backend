@@ -3,6 +3,7 @@ using JuniorHub.Application.Hub;
 using JuniorHub.Application.Learning;
 using JuniorHub.Application.Students;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace JuniorHub.Api.Controllers;
 
@@ -33,6 +34,23 @@ public sealed class StudentController : ControllerBase
     public async Task<IActionResult> SetGender(
         [FromBody] SetGenderRequest request, [FromServices] SetGenderHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// Change the password with the current one (Settings). Other devices are signed out; this one stays signed in.
+    /// 400 CURRENT_PASSWORD_WRONG or SAME_PASSWORD.
+    /// </summary>
+    [AllowWithoutTrack]
+    [EnableRateLimiting(RateLimits.Auth)]
+    [HttpPut("me/password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request, [FromServices] ChangePasswordHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request, RefreshCookie.Read(Request) is not null, cancellationToken);
+        if (!result.IsSuccess) return result.Error!.ToProblem(HttpContext);
+        if (result.Value!.RefreshToken is { } refreshToken) RefreshCookie.Write(Response, refreshToken);
+        return NoContent();
+    }
 
     /// <summary>The services hub: XP, streak, the four services and "This week at school" (US-04, US-06).</summary>
     [AllowWithoutTrack]

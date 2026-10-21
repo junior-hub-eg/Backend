@@ -20,7 +20,9 @@ public sealed class WorkLinksApiTests
 
         var squad = await (await client.GetAsync("/api/v1/interns/squad/links", token)).JsonAsync();
         Assert.True(squad.GetProperty("members").GetArrayLength() > 1);
-        Assert.All(squad.GetProperty("members").EnumerateArray(), m => Assert.False(m.GetProperty("ready").GetBoolean()));
+        // The demo student has not shared yet; most teammates have (seed of 21 Oct 2026).
+        Assert.False(Me(squad).GetProperty("ready").GetBoolean());
+        Assert.Contains(squad.GetProperty("members").EnumerateArray(), m => m.GetProperty("ready").GetBoolean());
         Assert.NotEmpty(Me(squad).GetProperty("kinds").EnumerateArray()); // suggestions for the role
 
         var links = new object[]

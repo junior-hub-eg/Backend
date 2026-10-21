@@ -89,6 +89,12 @@ DiscoveryAi__BaseUrl=https://<AI service>
 DiscoveryAi__SigningKeyPem=<RSA private PEM>
 ```
 
+After the database migrations have been applied, the Production configuration loads the public catalog
+once when the `jh.Tracks` table is empty: tracks, videos and quizzes, lessons, mentors, and practice jobs.
+This catalog seed does not create demo users, passwords, school records, or student activity, and it never
+resets or overwrites a database that already has tracks. The broader school-and-student demo seed remains
+available only through the explicit demo workflow.
+
 Production refuses to start with demo mode, mock AI, a logging-only email sender, wildcard hosts,
 non-TLS SMTP, or non-HTTPS browser origins. Run database migrations as a deployment step, then call `/health`.
 Do not put connection strings, JWT keys, or SMTP credentials in `appsettings*.json`.

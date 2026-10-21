@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.Configure<XpOptions>(configuration.GetSection(XpOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<IDemoDataService, DemoDataService>();
+        services.AddScoped<CatalogDataService>();
 
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<ITokenService, JwtTokenService>();

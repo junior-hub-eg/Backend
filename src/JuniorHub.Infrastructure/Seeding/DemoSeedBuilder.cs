@@ -63,6 +63,20 @@ internal sealed class DemoSeedBuilder
         return builder._seed;
     }
 
+    /// <summary>
+    /// Builds only the public catalog data for Production. It deliberately excludes demo accounts,
+    /// school records, activity and other user-owned data.
+    /// </summary>
+    public static DemoSeed BuildCatalog(SeedContent content, XpOptions xp, DateTime nowUtc)
+    {
+        var builder = new DemoSeedBuilder(content, xp, passwordHash: string.Empty, nowUtc);
+        builder.AddTracks();
+        builder.AddLearning();
+        builder.AddMentors();
+        builder.AddJobs();
+        return builder._seed;
+    }
+
     public static string EmailFor(string fullName) =>
         $"{fullName.Trim().ToLowerInvariant().Replace(' ', '.')}@{EmailDomain}";
 

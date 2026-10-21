@@ -8,6 +8,7 @@ using JuniorHub.Application.Common;
 using JuniorHub.Application.Interns;
 using JuniorHub.Infrastructure;
 using JuniorHub.Infrastructure.Auth;
+using JuniorHub.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -153,6 +154,16 @@ if (app.Services.GetRequiredService<IOptions<DemoOptions>>().Value is { Enabled:
     await using var scope = app.Services.CreateAsyncScope();
     var loaded = await scope.ServiceProvider.GetRequiredService<IDemoDataService>().SeedAsync();
     app.Logger.LogInformation(loaded ? "Database prepared and demo data loaded." : "Database prepared; existing data kept.");
+}
+
+// Production can initialize public catalog content without creating demo accounts or activity.
+// The operation is atomic and only runs while the tracks table is empty; it never resets user data.
+if (!app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
+    && app.Configuration.GetValue<bool>("CatalogSeed:Enabled"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var loaded = await scope.ServiceProvider.GetRequiredService<CatalogDataService>().SeedIfEmptyAsync();
+    app.Logger.LogInformation(loaded ? "Catalog data loaded." : "Catalog data already exists; nothing was changed.");
 }
 
 app.UseExceptionHandler();

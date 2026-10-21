@@ -1,5 +1,6 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Assistant;
 using JuniorHub.Domain.Common;
 using JuniorHub.Domain.Discovery;
 using JuniorHub.Domain.Interns;
@@ -75,6 +76,10 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
 
     // M7 Activity
     public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
+
+    // Student assistant (docs/assistant-ai-contract.md), not in JH-DCS v0.1
+    public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
+    public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
 
     // Technical tables, not in JH-DCS
     internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();

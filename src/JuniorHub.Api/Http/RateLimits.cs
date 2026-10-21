@@ -8,20 +8,30 @@ namespace JuniorHub.Api.Http;
 /// <summary>
 /// Limits on the sign-in and sign-up endpoints, per client IP, so passwords, activation codes and email
 /// codes cannot be guessed by trying many times. Set in "RateLimiting:AuthPerMinute".
+/// The assistant is limited per signed-in session ("RateLimiting:AssistantPerMinute"), not per IP, because a whole
+/// school class shares one IP.
 /// </summary>
 internal static class RateLimits
 {
     public const string Auth = "auth";
+    public const string Assistant = "assistant";
 
     public static IServiceCollection AddAuthRateLimits(this IServiceCollection services, IConfiguration configuration)
     {
         var perMinute = configuration.GetValue("RateLimiting:AuthPerMinute", 30);
+        var assistantPerMinute = configuration.GetValue("RateLimiting:AssistantPerMinute", 20);
 
         return services.AddRateLimiter(options =>
         {
             options.AddPolicy(Auth, context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+            // The limiter runs before authentication, so the session is told apart by its access token. A request
+            // without a token is rejected by authorization anyway.
+            options.AddPolicy(Assistant, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Request.Headers.Authorization.ToString() is { Length: > 0 } token ? token : "anonymous",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = assistantPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 
             options.OnRejected = async (context, cancellationToken) =>
             {

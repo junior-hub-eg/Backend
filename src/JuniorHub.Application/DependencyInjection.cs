@@ -1,4 +1,5 @@
 using FluentValidation;
+using JuniorHub.Application.Assistant;
 using JuniorHub.Application.Auth;
 using JuniorHub.Application.Auth.Activation;
 using JuniorHub.Application.Auth.PasswordReset;
@@ -90,6 +91,9 @@ public static class DependencyInjection
         services.AddScoped<BookSessionHandler>();
         services.AddScoped<GetMySessionsHandler>();
         services.AddScoped<CancelSessionHandler>();
+        services.AddScoped<SendAssistantMessageHandler>();
+        services.AddScoped<GetAssistantConversationsHandler>();
+        services.AddScoped<GetAssistantConversationHandler>();
 
         return services;
     }

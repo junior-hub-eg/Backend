@@ -202,6 +202,31 @@
         }
       ],
       "doneTasks": 3
+    },
+    {
+      "key": "squad-40",
+      "name": "Code Crafters",
+      "projectTitle": "Class Timetable",
+      "projectDescription": "Show each class its weekly timetable, with the room and teacher of every lesson and a reminder before it starts.",
+      "members": [
+        {
+          "fullName": "Khaled Mostafa",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Yara Hossam",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Nada Sameh",
+          "role": "Data"
+        },
+        {
+          "fullName": "Omar Tamer",
+          "role": "Testing"
+        }
+      ],
+      "doneTasks": 2
     }
   ],
   "genericTasks": [
@@ -274,6 +299,15 @@
       "lengthDays": 21,
       "projectTitle": "Recipe Box",
       "projectDescription": "Save family recipes, search them by ingredient and share one with a friend."
+    },
+    {
+      "key": "past-school-news",
+      "name": "News Ninjas",
+      "projectTitle": "School News Board",
+      "projectDescription": "Post school news and events, and let students react and save the ones they care about.",
+      "membersOf": "squad-40",
+      "endedDaysAgo": 30,
+      "lengthDays": 21
     }
   ]
 }

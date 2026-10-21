@@ -535,6 +535,8 @@ internal sealed class DemoSeedBuilder
     [
         "FRONTEND", "UIUX", "FRONTEND", "DATA", "AI", "FRONTEND", "MOBILE", "BACKEND", "FRONTEND", "UIUX", "DATA", "GAMING",
         "FRONTEND", "TESTING", "AI", "FRONTEND", "UIUX", "DATA", "MOBILE", "FRONTEND", "BACKEND", null, null,
+        // Code Crafters (squad-40), the squad that still needs a Frontend member.
+        "BACKEND", "UIUX", "DATA", "TESTING",
     ];
 
     private void AddOtherStudentsHistory()
@@ -822,7 +824,8 @@ internal sealed class DemoSeedBuilder
                 });
             }
 
-            var upcoming = slots.Where(s => s > _now.AddDays(1)).ToList();
+            // In the second week, so the nearest times stay free to book in the demo.
+            var upcoming = slots.Where(s => s > _now.AddDays(7)).ToList();
             if (index % 2 == 0 && upcoming.Count > 0)
             {
                 _seed.MentorSessions.Add(new MentorSession(assignment.MentorId, assignment.StudentId, MentorSessionType.Group,

@@ -77,11 +77,12 @@ internal sealed class HubReader(JuniorHubDbContext db) : IHubReader
             })
             .SingleOrDefaultAsync(cancellationToken);
 
+        // Sorted before the record is built: SQL Server cannot order by a property of a constructed record.
         var lastSimulation = await db.JobApplications.AsNoTracking()
             .Where(a => a.StudentId == studentId)
-            .SelectMany(a => a.Attempts, (a, attempt) => new SimulationFacts(
-                a.JobPosting.Role, a.JobPosting.CompanyName, attempt.ScorePercent, attempt.Passed, attempt.CompletedUtc))
+            .SelectMany(a => a.Attempts, (a, attempt) => new { a.JobPosting.Role, a.JobPosting.CompanyName, attempt.ScorePercent, attempt.Passed, attempt.CompletedUtc })
             .OrderByDescending(s => s.CompletedUtc)
+            .Select(s => new SimulationFacts(s.Role, s.CompanyName, s.ScorePercent, s.Passed, s.CompletedUtc))
             .FirstOrDefaultAsync(cancellationToken);
 
         return new HubSnapshot(

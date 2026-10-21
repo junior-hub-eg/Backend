@@ -256,6 +256,24 @@
       "membersOf": "squad-24",
       "endedDaysAgo": 90,
       "lengthDays": 28
+    },
+    {
+      "key": "past-weather-buddy",
+      "name": "Cloud Catchers",
+      "membersOf": "squad-07",
+      "endedDaysAgo": 35,
+      "lengthDays": 21,
+      "projectTitle": "Weather Buddy",
+      "projectDescription": "Show today's weather for the student's city and tell them what to wear to school."
+    },
+    {
+      "key": "past-recipe-box",
+      "name": "Byte Bakers",
+      "membersOf": "squad-31",
+      "endedDaysAgo": 50,
+      "lengthDays": 21,
+      "projectTitle": "Recipe Box",
+      "projectDescription": "Save family recipes, search them by ingredient and share one with a friend."
     }
   ]
 }

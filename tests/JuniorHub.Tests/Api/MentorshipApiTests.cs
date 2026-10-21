@@ -35,8 +35,8 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = await _client.LoginWithTrackAsync(Omar);
 
-        Assert.Equal(9, (await OkAsync(await _client.GetAsync("/api/v1/mentors?all=true", token))).GetArrayLength());
-        Assert.Equal(["Nadia Hassan"], Names(await OkAsync(await _client.GetAsync("/api/v1/mentors?track=backend", token))));
+        Assert.Equal(16, (await OkAsync(await _client.GetAsync("/api/v1/mentors?all=true", token))).GetArrayLength());
+        Assert.Equal(["Ahmed Fathy", "Nadia Hassan"], Names(await OkAsync(await _client.GetAsync("/api/v1/mentors?track=backend", token))).Order());
     }
 
     [Fact]

@@ -59,6 +59,9 @@ internal sealed class DemoSeedBuilder
         builder.AddSquads();
         builder.AddJobs();
         builder.AddOtherStudentsHistory();
+        builder.AddProjectHistory();
+        builder.AddMentorSessions();
+        builder.AddPracticeInterviews();
         builder.AddStreaks();
         builder.AddActivityEvents();
         return builder._seed;
@@ -717,6 +720,138 @@ internal sealed class DemoSeedBuilder
             .OrderBy(f => f.When)
             .Select(f => new ActivityEvent(f.Student.Id, f.Student.SchoolId, f.Type, f.Text, f.RelatedId, f.When)));
     }
+
+    // Project history, mentor sessions and practice interviews (21 Oct 2026) ------------------------
+
+    private static readonly string[] ReviewFeedback =
+    [
+        "Great teamwork. The app does what the brief asked, the screens are clean and every task was finished on time. Next time, write a short README so new users know how to start.",
+        "A solid project. The design and the code fit together well and the demo ran without errors. Keep naming your commits clearly, it made the review easy.",
+        "Well done. You split the work fairly and helped each other when someone was stuck. Add a few more tests next time so changes stay safe.",
+    ];
+
+    /// <summary>
+    /// The monitor's approval and the members' work links for the completed projects, and links from most members of the
+    /// running squads. The demo student and the last member of each running squad have none, so Paste Your Links can be shown.
+    /// </summary>
+    private void AddProjectHistory()
+    {
+        var members = _seed.SquadMembers.ToLookup(m => m.SquadId);
+        foreach (var (squad, index) in _seed.Squads.Select((s, i) => (s, i)))
+        {
+            var completed = squad.ProjectStatus == ProjectStatus.Completed;
+            var team = members[squad.Id].ToList();
+            var linkedAt = completed ? squad.CompletedUtc!.Value.AddDays(-2) : _now.AddDays(-1).AddHours(-index);
+            foreach (var (member, m) in team.Select((x, i) => (x, i)))
+            {
+                if (!completed && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
+                foreach (var kind in SquadWorkLink.For(member.Role))
+                {
+                    _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, WorkLink(squad, member.Role, kind), linkedAt)
+                    {
+                        Id = SeedIds.For("work-link", $"{squad.Id}/{member.StudentId}/{kind}"),
+                    });
+                }
+            }
+
+            if (completed && squad.MonitorId is { } monitorId)
+            {
+                _seed.SquadReviews.Add(new SquadReview(squad.Id, monitorId, ReviewDecision.Approved,
+                    ReviewFeedback[index % ReviewFeedback.Length], squad.CompletedUtc!.Value.AddHours(-2))
+                {
+                    Id = SeedIds.For("squad-review", squad.Id.ToString()),
+                });
+            }
+        }
+    }
+
+    /// <summary>Example links in the shape each kind expects (GitHub on github.com, designs on figma.com).</summary>
+    private static string WorkLink(Squad squad, SquadRole role, WorkLinkKind kind)
+    {
+        var slug = new string(squad.ProjectTitle.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-').Replace("--", "-");
+        var code = SeedIds.For("link-code", $"{squad.Id}/{role}").ToString("N")[..12];
+        return kind switch
+        {
+            WorkLinkKind.GitHub => $"https://github.com/junior-hub-demo/{slug}-{role.ToString().ToLowerInvariant()}",
+            WorkLinkKind.LiveSite => $"https://{slug}.vercel.app",
+            WorkLinkKind.Api => $"https://{slug}-api.runasp.net/swagger",
+            WorkLinkKind.Figma => $"https://www.figma.com/design/{code}/{slug}",
+            WorkLinkKind.TestReport => $"https://docs.google.com/spreadsheets/d/{code}",
+            _ => $"https://drive.google.com/file/d/{code}/view",
+        };
+    }
+
+    /// <summary>
+    /// Students with a mentor had a 1:1 session at one of the mentor's times after choosing them, and every second one has a
+    /// group session booked in the coming days, so My Mentor and the dashboard show sessions.
+    /// </summary>
+    private void AddMentorSessions()
+    {
+        var schedules = _content.Mentors.Mentors.ToDictionary(m => SeedIds.For("mentor", m.Key),
+            m => (m.Schedule ?? []).SelectMany(d => d.Value.Select(t => (Day: d.Key, Time: TimeOnly.Parse(t)))).ToList());
+        var today = DateOnly.FromDateTime(_now);
+        foreach (var (assignment, index) in _seed.MentorAssignments.Select((a, i) => (a, i)))
+        {
+            if (!schedules.TryGetValue(assignment.MentorId, out var times) || times.Count == 0) continue;
+            var slots = Enumerable.Range(-14, 29).Select(today.AddDays)
+                .SelectMany(day => times.Where(t => t.Day == day.DayOfWeek).Select(t => SchoolCalendar.ToUtc(day, t.Time)))
+                .Order().ToList();
+
+            var past = slots.Where(s => s > assignment.StartedUtc && s.AddMinutes(MentorSession.DurationMinutes) < _now).ToList();
+            if (past.Count > 0)
+            {
+                var start = past[index % past.Count];
+                _seed.MentorSessions.Add(new MentorSession(assignment.MentorId, assignment.StudentId, MentorSessionType.OneToOne, start,
+                    Min(assignment.StartedUtc.AddMinutes(30), start.AddDays(-1)))
+                {
+                    Id = SeedIds.For("mentor-session", $"{assignment.StudentId}/past"),
+                });
+            }
+
+            var upcoming = slots.Where(s => s > _now.AddDays(1)).ToList();
+            if (index % 2 == 0 && upcoming.Count > 0)
+            {
+                _seed.MentorSessions.Add(new MentorSession(assignment.MentorId, assignment.StudentId, MentorSessionType.Group,
+                    upcoming[index % Math.Min(upcoming.Count, 3)], _now.AddHours(-3 - index))
+                {
+                    Id = SeedIds.For("mentor-session", $"{assignment.StudentId}/upcoming"),
+                });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Practice interviews for the job of the student's track: one in three passed on the second try, one in three on the
+    /// first, so Recruitment Practice and Certification have results. XP and activity are given as the live flow does.
+    /// </summary>
+    private void AddPracticeInterviews()
+    {
+        var jobs = _seed.JobPostings.ToDictionary(j => j.TrackId);
+        var questions = _seed.RecruitmentQuestions.ToLookup(q => q.JobPostingId);
+        var students = _seed.Students.ToDictionary(s => s.Id);
+        foreach (var (track, index) in _seed.StudentTracks.Where(t => t.Status == StudentTrackStatus.Active).Select((t, i) => (t, i)))
+        {
+            if (index % 3 == 2 || !jobs.TryGetValue(track.TrackId, out var job)) continue;
+            var student = students[track.StudentId];
+            var asked = questions[job.Id].OrderBy(q => q.SortOrder).ToList();
+            var applied = Min(track.SelectedUtc.AddDays(1), _now.AddHours(-6));
+
+            var application = new JobApplication(student.Id, job.Id, applied) { Id = SeedIds.For("job-application", $"{student.Id}/{job.Id}") };
+            if (index % 3 == 0) application.RecordAttempt(Answers(asked, wrong: 3), asked.Count - 3, applied.AddMinutes(10));
+            var attempt = application.RecordAttempt(Answers(asked, wrong: 1), asked.Count - 1, applied.AddMinutes(25));
+            var code = "JH-SIM-" + new string(SeedIds.For("certificate", application.Id.ToString()).ToString("N").ToUpperInvariant()
+                .Where(char.IsLetterOrDigit).Take(6).ToArray());
+            attempt.IssueCertificate(code, attempt.CompletedUtc);
+            _seed.JobApplications.Add(application);
+
+            Award(student, XpReason.SimulationCompleted, job.Id, _xp.SimulationCompleted, attempt.CompletedUtc);
+            Record(student, ActivityType.SimulationCompleted, $"Passed the practice interview for {job.Role}", job.Id, attempt.CompletedUtc);
+        }
+    }
+
+    /// <summary>The right answers with the first <paramref name="wrong"/> of them changed to another option.</summary>
+    private static List<int> Answers(List<RecruitmentQuestion> questions, int wrong) =>
+        questions.Select((q, i) => i < wrong ? (q.CorrectOptionIndex + 1) % q.Options.Count : q.CorrectOptionIndex).ToList();
 
     // Helpers -------------------------------------------------------------------------------------
 

@@ -53,6 +53,12 @@ internal sealed class DemoSeed
     public List<XpTransaction> XpTransactions { get; } = [];
     public List<ActivityEvent> ActivityEvents { get; } = [];
 
+    // Project history, mentor sessions and practice interviews, so every page has something to show (21 Oct 2026)
+    public List<SquadWorkLink> SquadWorkLinks { get; } = [];
+    public List<SquadReview> SquadReviews { get; } = [];
+    public List<MentorSession> MentorSessions { get; } = [];
+    public List<JobApplication> JobApplications { get; } = [];
+
     /// <summary>All rows, including the children owned by aggregates (interview answers and recommendations).</summary>
     public IEnumerable<object> All() =>
         new IEnumerable<object>[]
@@ -62,5 +68,7 @@ internal sealed class DemoSeed
             Sprints, SquadTasks, DiscoveryInterviews, DiscoveryInterviews.SelectMany(i => i.Answers),
             DiscoveryInterviews.SelectMany(i => i.Recommendations), StudentTracks, TrackVideoViews, TrackQuizAttempts,
             LessonProgress, LevelExamAttempts, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,
+            SquadWorkLinks, SquadReviews, MentorSessions, JobApplications, JobApplications.SelectMany(a => a.Attempts),
+            JobApplications.SelectMany(a => a.Attempts).Where(t => t.Certificate is not null).Select(t => t.Certificate!),
         }.SelectMany(rows => rows);
 }

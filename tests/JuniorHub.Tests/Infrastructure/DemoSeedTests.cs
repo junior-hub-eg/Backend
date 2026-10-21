@@ -44,19 +44,52 @@ public sealed class DemoSeedTests : IDisposable
         Assert.Equal(3, _seed.SchoolLessons.Count(l => l.Subject == SchoolSubject.Math));
         Assert.Equal(1, _seed.SchoolLessons.Count(l => l.Subject == SchoolSubject.Science));
         Assert.All(_seed.SchoolLessons, l => Assert.Equal(9, l.Grade));
-        // Every track has a mentor since 21 Oct 2026 (a mentor per track).
-        Assert.Equal(9, _seed.Mentors.Count);
-        Assert.All(_seed.Tracks, t => Assert.Contains(_seed.Mentors, m => m.TrackId == t.Id));
+        // Every track has two mentors to choose from since 21 Oct 2026.
+        Assert.Equal(16, _seed.Mentors.Count);
+        Assert.All(_seed.Tracks, t => Assert.True(_seed.Mentors.Count(m => m.TrackId == t.Id) >= 2));
         Assert.True(_seed.Mentors.Count(m => m.TrackId == TrackId("FRONTEND")) >= 2);
-        // 6 squads working now, and 2 completed projects of the demo squad's members for My Projects.
+        // 6 squads working now, and 4 completed projects for My Projects (2 of the demo squad's members).
         Assert.Equal(6, _seed.Squads.Count(s => s.ProjectStatus != ProjectStatus.Completed));
-        Assert.Equal(2, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.Completed));
+        Assert.Equal(4, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.Completed));
         Assert.All(_seed.Sprints, s => Assert.Equal(8, _seed.SquadTasks.Count(t => t.SprintId == s.Id)));
         Assert.Equal(8, _seed.JobPostings.Count);
         Assert.Equal(_seed.Tracks.Select(t => t.Id).Order(), _seed.JobPostings.Select(j => j.TrackId).Distinct().Order());
         Assert.Contains(_seed.JobPostings, j => j.TrackId == TrackId("FRONTEND"));
         Assert.All(_seed.JobPostings, j => Assert.Equal(5, _seed.RecruitmentQuestions.Count(q => q.JobPostingId == j.Id)));
         Assert.InRange(_seed.ActivityEvents.Count, 10, 15);
+    }
+
+    [Fact]
+    public void Every_page_has_history_projects_sessions_and_certificates()
+    {
+        // Completed projects: approved by their monitor, with every member's links.
+        foreach (var squad in _seed.Squads.Where(s => s.ProjectStatus == ProjectStatus.Completed))
+        {
+            var review = Assert.Single(_seed.SquadReviews, r => r.SquadId == squad.Id);
+            Assert.Equal(squad.MonitorId, review.MentorId);
+            Assert.Equal(ReviewDecision.Approved, review.Decision);
+            Assert.All(_seed.SquadMembers.Where(m => m.SquadId == squad.Id),
+                m => Assert.Contains(_seed.SquadWorkLinks, l => l.SquadId == squad.Id && l.StudentId == m.StudentId));
+        }
+        Assert.All(_seed.SquadWorkLinks, l => Assert.True(SquadWorkLink.IsValid(l.Kind, l.Url), l.Url));
+        // The demo student pastes their own links during the demo.
+        Assert.DoesNotContain(_seed.SquadWorkLinks, l => l.StudentId == _seed.DemoStudentId && l.SquadId == _seed.DemoSquadId);
+
+        // Sessions with the student's own mentor, at the mentor's times: some done, some coming.
+        Assert.Contains(_seed.MentorSessions, s => s.StartsUtc < Now);
+        Assert.Contains(_seed.MentorSessions, s => s.StartsUtc > Now);
+        Assert.All(_seed.MentorSessions, s => Assert.Contains(_seed.MentorAssignments, a => a.StudentId == s.StudentId && a.MentorId == s.MentorId));
+
+        // Practice interviews of the student's track, each passed once with a certificate and XP once.
+        Assert.NotEmpty(_seed.JobApplications);
+        Assert.All(_seed.JobApplications, a =>
+        {
+            Assert.Equal(ApplicationStatus.InterviewPassed, a.Status);
+            Assert.Matches("^JH-SIM-[A-Z0-9]{6}$", Assert.Single(a.Attempts, t => t.Certificate is not null).Certificate!.CertificateCode);
+            Assert.Single(_seed.XpTransactions, x => x.StudentId == a.StudentId && x.Reason == XpReason.SimulationCompleted && x.SourceId == a.JobPostingId);
+        });
+        Assert.Contains(_seed.JobApplications, a => a.Attempts.Count == 2 && !a.Attempts[0].Passed);
+        Assert.Equal(_seed.JobApplications.Count, _seed.JobApplications.Select(a => a.Attempts.Last().Certificate!.CertificateCode).Distinct().Count());
     }
 
     [Fact]

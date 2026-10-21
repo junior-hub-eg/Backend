@@ -53,13 +53,15 @@ public sealed class MentorSessionsApiTests
             Assert.Equal("SESSION_TIME_TAKEN", (await taken.JsonAsync()).GetProperty("code").GetString());
         }
 
+        var id = session.GetProperty("id").GetGuid();
         var mine = await (await client.GetAsync("/api/v1/student/sessions", omar)).JsonAsync();
-        Assert.Equal(session.GetProperty("id").GetGuid(), Assert.Single(mine.EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Contains(mine.EnumerateArray(), s => s.GetProperty("id").GetGuid() == id);
 
         var cancel = await SendAsync(client, HttpMethod.Delete, $"/api/v1/student/sessions/{session.GetProperty("id").GetGuid()}", omar);
         Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
         Assert.True((await SlotsAsync(client, demo, sara))[0].GetProperty("oneToOneAvailable").GetBoolean());
-        Assert.Equal(0, (await (await client.GetAsync("/api/v1/student/sessions", omar)).JsonAsync()).GetArrayLength());
+        Assert.DoesNotContain((await (await client.GetAsync("/api/v1/student/sessions", omar)).JsonAsync()).EnumerateArray(),
+            s => s.GetProperty("id").GetGuid() == id);
     }
 
     [Fact]

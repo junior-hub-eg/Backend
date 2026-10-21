@@ -29,6 +29,7 @@ internal sealed class DemoDataService(
             await AddNewJobsAsync(cancellationToken);
             await SyncLearningContentAsync(cancellationToken);
             await FillDemoAvatarsAsync(cancellationToken);
+            await FillDemoHistoryAsync(cancellationToken);
             return false;
         }
 
@@ -55,6 +56,76 @@ internal sealed class DemoDataService(
             if (student.Gender is null) student.SetGender(seed.Gender!.Value);
             if (student.PhotoUrl is null && student.Gender == seed.Gender) student.PhotoUrl = seed.PhotoUrl;
         }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The demo history added to the seed on 21 Oct 2026 (completed projects with their review and links, links of the running
+    /// squads, mentor sessions and practice interviews with certificates), added to a database loaded before. Only rows of
+    /// demo students are added, and only where the student has nothing of that kind yet, so what people did live stays.
+    /// </summary>
+    internal async Task FillDemoHistoryAsync(CancellationToken cancellationToken)
+    {
+        var seed = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHash: "not-saved", clock.GetUtcNow().UtcDateTime);
+        var seededStudents = seed.Students.Select(s => s.Id).ToList();
+        var students = await db.Students.Where(s => seededStudents.Contains(s.Id)).ToDictionaryAsync(s => s.Id, cancellationToken);
+        var mentors = (await db.Mentors.Select(m => m.Id).ToListAsync(cancellationToken)).ToHashSet();
+
+        // Completed projects that are new in squads.json, with their members, sprint and tasks.
+        var squads = (await db.Squads.Select(q => q.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var squad in seed.Squads.Where(q => q.ProjectStatus == ProjectStatus.Completed && !squads.Contains(q.Id)))
+        {
+            var members = seed.SquadMembers.Where(m => m.SquadId == squad.Id).ToList();
+            if (!members.All(m => students.ContainsKey(m.StudentId))) continue;
+            if (squad.MonitorId is { } monitor && !mentors.Contains(monitor)) squad.MonitorId = null;
+            var sprints = seed.Sprints.Where(x => x.SquadId == squad.Id).ToList();
+            db.Squads.Add(squad);
+            db.SquadMembers.AddRange(members);
+            db.Sprints.AddRange(sprints);
+            db.SquadTasks.AddRange(seed.SquadTasks.Where(t => sprints.Any(x => x.Id == t.SprintId)));
+            squads.Add(squad.Id);
+        }
+
+        // Reviews of completed projects that have none.
+        var reviewed = (await db.SquadReviews.Select(r => r.SquadId).ToListAsync(cancellationToken)).ToHashSet();
+        db.SquadReviews.AddRange(seed.SquadReviews.Where(r => squads.Contains(r.SquadId) && !reviewed.Contains(r.SquadId) && mentors.Contains(r.MentorId)));
+
+        // Links of a member who is still in that squad and has shared none there.
+        var memberships = (await db.SquadMembers.Select(m => new { m.SquadId, m.StudentId }).ToListAsync(cancellationToken))
+            .Select(m => (m.SquadId, m.StudentId)).ToHashSet();
+        foreach (var m in db.ChangeTracker.Entries<Domain.Interns.SquadMember>().Select(e => e.Entity)) memberships.Add((m.SquadId, m.StudentId));
+        var shared = (await db.SquadWorkLinks.Select(l => new { l.SquadId, l.StudentId }).ToListAsync(cancellationToken))
+            .Select(l => (l.SquadId, l.StudentId)).ToHashSet();
+        db.SquadWorkLinks.AddRange(seed.SquadWorkLinks.Where(l => memberships.Contains((l.SquadId, l.StudentId)) && !shared.Contains((l.SquadId, l.StudentId))));
+
+        // Sessions of a student with no session yet, with the mentor they still have, at a time nobody took alone.
+        var withSessions = (await db.MentorSessions.Select(x => x.StudentId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var assigned = (await db.MentorAssignments.Where(a => a.EndedUtc == null).Select(a => new { a.StudentId, a.MentorId }).ToListAsync(cancellationToken))
+            .Select(a => (a.StudentId, a.MentorId)).ToHashSet();
+        var oneToOne = (await db.MentorSessions.Where(x => x.CancelledUtc == null && x.Type == MentorSessionType.OneToOne)
+            .Select(x => new { x.MentorId, x.StartsUtc }).ToListAsync(cancellationToken)).Select(x => (x.MentorId, x.StartsUtc)).ToHashSet();
+        db.MentorSessions.AddRange(seed.MentorSessions.Where(x => !withSessions.Contains(x.StudentId)
+            && assigned.Contains((x.StudentId, x.MentorId)) && !oneToOne.Contains((x.MentorId, x.StartsUtc))));
+
+        // Practice interviews of a student who has not applied to that job, with the XP once.
+        var applied = (await db.JobApplications.Select(a => new { a.StudentId, a.JobPostingId }).ToListAsync(cancellationToken))
+            .Select(a => (a.StudentId, a.JobPostingId)).ToHashSet();
+        var xp = (await db.XpTransactions.Where(x => x.Reason == XpReason.SimulationCompleted).Select(x => new { x.StudentId, x.SourceId }).ToListAsync(cancellationToken))
+            .Select(x => (x.StudentId, x.SourceId)).ToHashSet();
+        var codes = (await db.SimulationCertificates.Select(c => c.CertificateCode).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var application in seed.JobApplications)
+        {
+            if (!students.TryGetValue(application.StudentId, out var student) || applied.Contains((application.StudentId, application.JobPostingId))) continue;
+            var certificates = application.Attempts.Where(t => t.Certificate is not null).Select(t => t.Certificate!).ToList();
+            if (certificates.Any(c => codes.Contains(c.CertificateCode))) continue;
+            db.JobApplications.Add(application);
+            db.SimulationAttempts.AddRange(application.Attempts);
+            db.SimulationCertificates.AddRange(certificates);
+            if (!xp.Contains((student.Id, application.JobPostingId)))
+                db.XpTransactions.Add(student.AwardXp(XpReason.SimulationCompleted, application.JobPostingId, xpOptions.Value.SimulationCompleted,
+                    application.Attempts[^1].CompletedUtc));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 

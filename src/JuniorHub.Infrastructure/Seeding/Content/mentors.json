@@ -212,6 +212,181 @@
           "16:00"
         ]
       }
+    },
+    {
+      "key": "ahmed-fathy",
+      "fullName": "Ahmed Fathy",
+      "title": "Senior Backend Engineer",
+      "trackCode": "BACKEND",
+      "photoUrl": "/media/mentors/ahmed-fathy.jpg",
+      "yearsOfExperience": 9,
+      "rating": 4.8,
+      "languages": "English, Arabic",
+      "availability": "Sat and Mon evenings",
+      "skills": "C#, .NET, SQL, REST APIs",
+      "bio": "Ahmed builds the servers behind online stores and banking apps. He explains how data moves step by step and likes turning a messy problem into a clean design.",
+      "schedule": {
+        "Saturday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Monday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "dina-samir",
+      "fullName": "Dina Samir",
+      "title": "UI/UX Designer",
+      "trackCode": "UIUX",
+      "photoUrl": "/media/mentors/dina-samir.jpg",
+      "yearsOfExperience": 6,
+      "rating": 4.7,
+      "languages": "English, Arabic",
+      "availability": "Mon and Thu afternoons",
+      "skills": "Figma, User research, Prototyping, Design systems",
+      "bio": "Dina designs apps that people find easy from the first tap. She teaches students to watch real users, sketch fast and keep only what helps.",
+      "schedule": {
+        "Monday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ],
+        "Thursday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ]
+      }
+    },
+    {
+      "key": "mostafa-gamal",
+      "fullName": "Mostafa Gamal",
+      "title": "AI Engineer",
+      "trackCode": "AI",
+      "photoUrl": "/media/mentors/mostafa-gamal.jpg",
+      "yearsOfExperience": 7,
+      "rating": 4.8,
+      "languages": "English, Arabic",
+      "availability": "Sun and Tue afternoons",
+      "skills": "Python, Machine learning, Data preparation, Chatbots",
+      "bio": "Mostafa trains models that read text and images. He starts every lesson with a small experiment so students see what a model learns and where it fails.",
+      "schedule": {
+        "Sunday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ],
+        "Tuesday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ]
+      }
+    },
+    {
+      "key": "salma-ibrahim",
+      "fullName": "Salma Ibrahim",
+      "title": "Senior Data Analyst",
+      "trackCode": "DATA",
+      "photoUrl": "/media/mentors/salma-ibrahim.jpg",
+      "yearsOfExperience": 8,
+      "rating": 4.9,
+      "languages": "English, Arabic",
+      "availability": "Tue and Sat evenings",
+      "skills": "SQL, Excel, Python, Dashboards",
+      "bio": "Salma turns numbers into decisions for retail and health companies. She loves showing students how one good chart can answer a hard question.",
+      "schedule": {
+        "Tuesday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Saturday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "youssef-kamal",
+      "fullName": "Youssef Kamal",
+      "title": "Flutter Developer",
+      "trackCode": "MOBILE",
+      "photoUrl": "/media/mentors/youssef-kamal.jpg",
+      "yearsOfExperience": 5,
+      "rating": 4.6,
+      "languages": "English, Arabic",
+      "availability": "Wed and Fri evenings",
+      "skills": "Flutter, Dart, Firebase, App store release",
+      "bio": "Youssef has shipped apps used by students and small shops. He helps beginners build a working screen in the first session and grow it from there.",
+      "schedule": {
+        "Wednesday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Friday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "rana-adel",
+      "fullName": "Rana Adel",
+      "title": "Test Automation Engineer",
+      "trackCode": "TESTING",
+      "photoUrl": "/media/mentors/rana-adel.jpg",
+      "yearsOfExperience": 6,
+      "rating": 4.7,
+      "languages": "English, Arabic",
+      "availability": "Mon and Thu evenings",
+      "skills": "Test cases, Bug reports, Cypress, API testing",
+      "bio": "Rana finds the bugs before users do. She teaches students to think like a curious user, write clear bug reports and automate the boring checks.",
+      "schedule": {
+        "Monday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ],
+        "Thursday": [
+          "18:00",
+          "19:00",
+          "20:00"
+        ]
+      }
+    },
+    {
+      "key": "hassan-ali",
+      "fullName": "Hassan Ali",
+      "title": "Game Designer",
+      "trackCode": "GAMING",
+      "photoUrl": "/media/mentors/hassan-ali.jpg",
+      "yearsOfExperience": 7,
+      "rating": 4.8,
+      "languages": "English, Arabic",
+      "availability": "Sun and Wed afternoons",
+      "skills": "Unity, C#, Level design, Game feel",
+      "bio": "Hassan makes mobile and puzzle games. He shows students how a small idea, played and changed many times, becomes a game people want to replay.",
+      "schedule": {
+        "Sunday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ],
+        "Wednesday": [
+          "14:00",
+          "15:00",
+          "16:00"
+        ]
+      }
     }
   ]
 }

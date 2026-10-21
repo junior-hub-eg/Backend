@@ -13,17 +13,17 @@ public sealed class AvatarApiTests
         var client = api.CreateApiClient();
         var token = await client.LoginForTokenAsync();
 
-        var chosen = await SendAsync(client, HttpMethod.Put, "/api/v1/me/avatar", token, new { avatar = "girl-1-strong" });
+        var chosen = await SendAsync(client, HttpMethod.Put, "/api/v1/me/avatar", token, new { avatar = "boy-2-strong" });
 
         Assert.Equal(HttpStatusCode.OK, chosen.StatusCode);
-        Assert.Equal("/images/avatars/girl-1-strong.webp", (await chosen.JsonAsync()).GetProperty("photoUrl").GetString());
+        Assert.Equal("/images/avatars/boy-2-strong.webp", (await chosen.JsonAsync()).GetProperty("photoUrl").GetString());
         var me = await (await client.GetAsync("/api/v1/me", token)).JsonAsync();
-        Assert.Equal("/images/avatars/girl-1-strong.webp", me.GetProperty("photoUrl").GetString());
+        Assert.Equal("/images/avatars/boy-2-strong.webp", me.GetProperty("photoUrl").GetString());
 
         // Teammates see it on the squad.
         var squad = await (await client.GetAsync("/api/v1/interns/squad", await client.LoginForTokenAsync("omar.khaled@juniorhub.demo"))).JsonAsync();
         Assert.Contains(squad.GetProperty("members").EnumerateArray(),
-            m => m.GetProperty("photoUrl").GetString() == "/images/avatars/girl-1-strong.webp");
+            m => m.GetProperty("photoUrl").GetString() == "/images/avatars/boy-2-strong.webp");
     }
 
     [Theory]

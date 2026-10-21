@@ -1,4 +1,5 @@
 using JuniorHub.Application.Common;
+using JuniorHub.Application.Students;
 using JuniorHub.Domain.Activity;
 using JuniorHub.Domain.Discovery;
 using JuniorHub.Domain.Enums;
@@ -103,6 +104,7 @@ internal sealed class DemoSeedBuilder
 
             _seed.Users.Add(new User(id, email, _passwordHash, s.FullName, _now.AddDays(-60)));
             var student = new Student(id, school.Id, SeededGrade, s.ClassName, SeedIds.For("student-ref", email));
+            GiveAvatar(student, s.Gender);
             _seed.Students.Add(student);
             _studentsByName.Add(s.FullName, student);
             _activeStudents.Add(student);
@@ -749,6 +751,20 @@ internal sealed class DemoSeedBuilder
     {
         if (!_activeTimes.TryGetValue(student.Id, out var times)) _activeTimes[student.Id] = times = [];
         times.Add(when);
+    }
+
+    private readonly Dictionary<Gender, int> _avatarTurn = new() { [Gender.Male] = 0, [Gender.Female] = 0 };
+
+    /// <summary>
+    /// A demo student's gender and a smiling avatar of that gender, the characters given in turn so a squad
+    /// looks varied (21 Oct 2026). Without a gender the student is asked, as a real one would be.
+    /// </summary>
+    private void GiveAvatar(Student student, Gender? gender)
+    {
+        if (gender is not { } g) return;
+        student.SetGender(g);
+        var turn = _avatarTurn[g]++;
+        student.PhotoUrl = ChangeAvatarHandler.PathOf($"{(g == Gender.Male ? "boy" : "girl")}-{turn % 4 + 1}-smile");
     }
 
     private Student Student(string fullName) =>

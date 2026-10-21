@@ -76,7 +76,11 @@ internal sealed record MentorContent(
 
 internal sealed record SquadsFile(
     string SprintName, int SprintStartDaysAgo, int SprintLengthDays, string DemoSquadKey,
-    List<SquadContent> Squads, List<GenericTaskContent> GenericTasks);
+    List<SquadContent> Squads, List<GenericTaskContent> GenericTasks, List<PastProjectContent>? PastProjects = null);
+
+/// <summary>A completed project of an earlier squad with the same members as <paramref name="MembersOf"/> (for My Projects).</summary>
+internal sealed record PastProjectContent(
+    string Key, string Name, string ProjectTitle, string ProjectDescription, string MembersOf, int EndedDaysAgo, int LengthDays);
 internal sealed record SquadContent(
     string Key, string Name, string ProjectTitle, string ProjectDescription, List<SquadMemberContent> Members,
     List<SquadTaskContent>? Tasks, int? DoneTasks);

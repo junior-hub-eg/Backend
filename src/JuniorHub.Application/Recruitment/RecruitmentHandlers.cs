@@ -55,6 +55,8 @@ public sealed record CertificateInfo(
 public static class RecruitmentErrors
 {
     public static readonly Error JobNotFound = new("JOB_NOT_FOUND", "We could not find this practice job.", ErrorType.NotFound);
+    public static readonly Error NotInYourTracks = new(
+        "JOB_NOT_IN_YOUR_TRACKS", "This practice job is for a track you are not learning. Start that track first.", ErrorType.Forbidden);
     public static readonly Error AlreadyApplied = new("ALREADY_APPLIED", "You already applied to this practice job.", ErrorType.Conflict);
     public static readonly Error NotApplied = new("NOT_APPLIED", "Apply to this practice job before the interview.", ErrorType.Conflict);
     public static readonly Error AlreadyPassed = new("ALREADY_PASSED", "You already passed this practice interview.", ErrorType.Conflict);
@@ -84,7 +86,7 @@ internal static class RecruitmentViews
         job.IsSimulation, inMyTracks, Application(application));
 }
 
-/// <summary>US-36: the practice jobs, the ones of the student's tracks first, each with the student's application.</summary>
+/// <summary>US-36: the practice jobs of the tracks the student learns (decision of 21 Oct 2026), with their application.</summary>
 public sealed class GetJobsHandler(ICurrentStudent currentStudent, IRecruitmentRepository recruitment, ILearningRepository learning)
 {
     public async Task<Result<JobListDto>> HandleAsync(CancellationToken cancellationToken)
@@ -92,8 +94,9 @@ public sealed class GetJobsHandler(ICurrentStudent currentStudent, IRecruitmentR
         var myTracks = (await learning.GetActiveStudentTracksAsync(currentStudent.Id, cancellationToken)).Select(t => t.TrackId).ToHashSet();
         var applications = (await recruitment.GetApplicationsAsync(currentStudent.Id, cancellationToken)).ToDictionary(a => a.JobPostingId);
         var jobs = (await recruitment.GetJobsAsync(cancellationToken))
-            .OrderByDescending(j => myTracks.Contains(j.TrackId)).ThenBy(j => j.SortOrder)
-            .Select(j => RecruitmentViews.Summary(j, myTracks.Contains(j.TrackId), applications.GetValueOrDefault(j.Id)))
+            .Where(j => myTracks.Contains(j.TrackId))
+            .OrderBy(j => j.SortOrder)
+            .Select(j => RecruitmentViews.Summary(j, true, applications.GetValueOrDefault(j.Id)))
             .ToList();
         return new JobListDto(true, "Simulation", RecruitmentViews.Disclaimer, jobs);
     }
@@ -106,8 +109,21 @@ public sealed class GetJobHandler(ICurrentStudent currentStudent, IRecruitmentRe
     {
         var job = await recruitment.GetJobAsync(jobId, cancellationToken);
         if (job is null) return RecruitmentErrors.JobNotFound;
+        // A job the student already applied to stays open (for its result and certificate) even after a track change.
+        if (!await MyJobs.IsOpenAsync(currentStudent.Id, job, recruitment, learning, cancellationToken)) return RecruitmentErrors.NotInYourTracks;
         return await JobDetail.LoadAsync(currentStudent.Id, job, recruitment, learning, cancellationToken);
     }
+}
+
+internal static class MyJobs
+{
+    public static async Task<bool> InMyTracksAsync(Guid studentId, JobPosting job, ILearningRepository learning, CancellationToken cancellationToken) =>
+        (await learning.GetActiveStudentTracksAsync(studentId, cancellationToken)).Any(t => t.TrackId == job.TrackId);
+
+    public static async Task<bool> IsOpenAsync(
+        Guid studentId, JobPosting job, IRecruitmentRepository recruitment, ILearningRepository learning, CancellationToken cancellationToken) =>
+        await InMyTracksAsync(studentId, job, learning, cancellationToken)
+        || await recruitment.GetApplicationAsync(studentId, job.Id, cancellationToken) is not null;
 }
 
 internal static class JobDetail
@@ -134,6 +150,7 @@ public sealed class ApplyToJobHandler(
         var job = await recruitment.GetJobAsync(jobId, cancellationToken);
         if (job is null) return RecruitmentErrors.JobNotFound;
         if (await recruitment.GetApplicationAsync(currentStudent.Id, jobId, cancellationToken) is not null) return RecruitmentErrors.AlreadyApplied;
+        if (!await MyJobs.InMyTracksAsync(currentStudent.Id, job, learning, cancellationToken)) return RecruitmentErrors.NotInYourTracks;
 
         recruitment.Add(new JobApplication(currentStudent.Id, jobId, clock.GetUtcNow().UtcDateTime));
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -21,7 +21,7 @@ public sealed class RecruitmentApiTests
     private static async Task<string> CodeAsync(HttpResponseMessage response) => (await response.JsonAsync()).GetProperty("code").GetString()!;
 
     [Fact]
-    public async Task Jobs_are_simulations_for_every_track_with_the_students_tracks_first()
+    public async Task Only_the_jobs_of_the_students_tracks_are_listed_and_open()
     {
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
@@ -31,13 +31,25 @@ public sealed class RecruitmentApiTests
 
         Assert.True(list.GetProperty("isSimulation").GetBoolean());
         Assert.Equal("Simulation", list.GetProperty("label").GetString());
-        var jobs = list.GetProperty("jobs").EnumerateArray().ToList();
-        Assert.Equal(8, jobs.Count);
-        Assert.Equal(8, jobs.Select(j => j.GetProperty("trackCode").GetString()).Distinct().Count());
-        Assert.Equal("GAMING", jobs[0].GetProperty("trackCode").GetString());
-        Assert.True(jobs[0].GetProperty("inMyTracks").GetBoolean());
-        Assert.All(jobs, j => Assert.True(j.GetProperty("isSimulation").GetBoolean()));
-        Assert.All(jobs, j => Assert.Equal(JsonValueKind.Null, j.GetProperty("myApplication").ValueKind));
+        var job = Assert.Single(list.GetProperty("jobs").EnumerateArray());
+        Assert.Equal("GAMING", job.GetProperty("trackCode").GetString());
+        Assert.True(job.GetProperty("isSimulation").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("myApplication").ValueKind);
+
+        // A job of another track cannot be opened or applied to.
+        using var scope = factory.Services.CreateScope();
+        var other = await scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>().JobPostings
+            .Where(j => j.Role == "Junior Frontend Developer").Select(j => j.Id).SingleAsync();
+        var view = await client.GetAsync($"/api/v1/recruitment/jobs/{other}", token);
+        Assert.Equal(HttpStatusCode.Forbidden, view.StatusCode);
+        Assert.Equal("JOB_NOT_IN_YOUR_TRACKS", await CodeAsync(view));
+        var apply = await SendAsync(client, HttpMethod.Post, $"/api/v1/recruitment/jobs/{other}/apply", token);
+        Assert.Equal("JOB_NOT_IN_YOUR_TRACKS", await CodeAsync(apply));
+
+        // Starting the track opens its job.
+        (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })).EnsureSuccessStatusCode();
+        Assert.Equal(2, (await OkAsync(await client.GetAsync("/api/v1/recruitment/jobs", token))).GetProperty("jobs").GetArrayLength());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/recruitment/jobs/{other}", token)).StatusCode);
     }
 
     [Fact]

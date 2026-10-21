@@ -184,17 +184,17 @@ public sealed class SelectTrackHandler(
             current.SetPlacementLevel(level);
         }
 
-        MentorDto? assigned = null;
+        var now = clock.GetUtcNow().UtcDateTime;
         if (changed)
         {
-            var now = clock.GetUtcNow().UtcDateTime;
             var switched = student.ActiveTrackId is not null;
             student.SetActiveTrack(track.Id);
             learning.Add(new ActivityEvent(student.Id, student.SchoolId, switched ? ActivityType.TrackSwitched : ActivityType.TrackChosen,
                 switched ? $"Switched to the {track.Name} track" : $"Chose the {track.Name} track", track.Id, now));
-            assigned = await AssignMentorAsync(student.Id, student.SchoolId, track.Id, now, cancellationToken);
         }
-        if (changed || placementLevel is not null) await unitOfWork.SaveChangesAsync(cancellationToken);
+        // Also when the track did not change: a student who chose it before mentors were per track gets one now.
+        var assigned = await AssignMentorAsync(student.Id, student.SchoolId, track.Id, now, cancellationToken);
+        if (changed || placementLevel is not null || assigned is not null) await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var codes = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
         return new SelectTrackResponse(track.Code, current.Level.ToString(), changed, active.Select(t => codes[t.TrackId]).ToList(), assigned);

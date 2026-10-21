@@ -93,3 +93,7 @@ internal sealed record JobContent(
     string Key, string CompanyName, string Role, string TrackCode, JobLevel Level, string Skills, string Description,
     List<RecruitmentQuestionContent> Questions);
 internal sealed record RecruitmentQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string Feedback);
+
+/// <summary>team-accounts.json: real accounts placed in a demo squad at start-up.</summary>
+internal sealed record TeamAccountsFile(List<TeamAccount> Accounts);
+internal sealed record TeamAccount(string Email, string SquadKey, SquadRole Role);

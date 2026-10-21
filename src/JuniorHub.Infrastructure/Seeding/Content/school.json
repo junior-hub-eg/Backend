@@ -222,6 +222,42 @@
         "fullName": "Azza Ramzy",
         "relation": "Guardian"
       }
+    },
+    {
+      "fullName": "Khaled Mostafa",
+      "gender": "Male",
+      "className": "9B",
+      "parent": {
+        "fullName": "Mostafa Khaled",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Yara Hossam",
+      "gender": "Female",
+      "className": "9B",
+      "parent": {
+        "fullName": "Hossam Fawzy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Nada Sameh",
+      "gender": "Female",
+      "className": "9B",
+      "parent": {
+        "fullName": "Mona Adel",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Omar Tamer",
+      "gender": "Male",
+      "className": "9B",
+      "parent": {
+        "fullName": "Tamer Said",
+        "relation": "Father"
+      }
     }
   ],
   "activationDaysValid": 30,

@@ -84,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IInternsRepository, InternsRepository>();
         services.AddSingleton<IPlacementQuestions, PlacementQuestions>();
+        services.AddSingleton<ILevelExams, LevelExams>();
         services.AddSingleton<IMentorSchedules, MentorSchedules>();
         services.AddSingleton<IProjectCatalog, ProjectCatalog>();
         services.AddScoped<ILearningRepository, LearningRepository>();

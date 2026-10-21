@@ -12,7 +12,7 @@ namespace JuniorHub.Application.Learning;
 /// FR-LRN-01, FR-TRK-06: a track with its modules and lessons, each lesson's status and school link. Without a code
 /// it is the track in focus; another track can be previewed from Beginner before the student chooses it.
 /// </summary>
-public sealed class GetTrackLessonsHandler(ICurrentStudent currentStudent, ILearningRepository learning, IStudentRepository students)
+public sealed class GetTrackLessonsHandler(ICurrentStudent currentStudent, ILearningRepository learning, IStudentRepository students, CourseAccess access)
 {
     public async Task<Result<TrackLessonsDto>> HandleAsync(CancellationToken cancellationToken) => await HandleAsync(null, cancellationToken);
 
@@ -32,12 +32,12 @@ public sealed class GetTrackLessonsHandler(ICurrentStudent currentStudent, ILear
             .FirstOrDefault(t => t.TrackId == trackId)?.Level ?? TrackLevel.Beginner;
         if (!track.HasLessons) return new TrackLessonsDto(track.Code, track.Name, level.ToString(), false, null, []);
 
-        var modules = await learning.GetModulesAsync(trackId, cancellationToken);
-        var lessons = modules.SelectMany(m => m.Lessons).ToList();
-        var progress = await learning.GetProgressAsync(student.Id, lessons.Select(l => l.Id).ToList(), cancellationToken);
-        // The first unfinished lesson from the student's starting point (decision of 16 Oct 2026).
-        var next = LessonPath.FromLevel(lessons, l => l.Level, level)
-            .FirstOrDefault(l => !(progress.TryGetValue(l.Id, out var p) && p.Done));
+        var state = await access.ForTrackAsync(student.Id, trackId, track.Code, track.Name, cancellationToken);
+        var modules = state.Modules;
+        var progress = state.Progress;
+        // The first unfinished lesson of an open level (decisions of 16 and 21 Oct 2026).
+        var next = modules.SelectMany(m => m.Lessons)
+            .FirstOrDefault(l => state.LevelOf(l.Id) == LevelStatus.Open && !(progress.TryGetValue(l.Id, out var p) && p.Done));
 
         return new TrackLessonsDto(track.Code, track.Name, level.ToString(), true, next?.Id,
             modules.Select(m => new ModuleDto(m.Id, m.Title, m.Lessons.Select(l => new LessonSummaryDto(
@@ -56,7 +56,8 @@ public sealed class GetLessonHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    CourseAccess access)
 {
     public async Task<Result<LessonDto>> HandleAsync(Guid lessonId, CancellationToken cancellationToken)
     {
@@ -64,6 +65,8 @@ public sealed class GetLessonHandler(
         if (lesson is null) return LearningErrors.LessonNotFound;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
+        if (await access.CheckLessonAsync(student.Id, lesson.Module.TrackId, lesson.Module.Track.Code, lesson.Module.Track.Name, lesson.Id, cancellationToken) is { } locked)
+            return locked;
 
         var link = LessonSteps.LinkFor(lesson, student.Grade);
         var progress = await learning.GetProgressAsync(student.Id, lesson.Id, cancellationToken);
@@ -76,12 +79,12 @@ public sealed class GetLessonHandler(
 
         return new LessonDto(lesson.Id, lesson.Title, lesson.Concept, lesson.Level.ToString(), lesson.Module.Track.Code, lesson.Module.Title,
             lesson.VideoUrl, lesson.DurationSeconds, lesson.XpReward,
-            new TryItDto(lesson.TryItStarterCode, lesson.TryItExpectedOutput),
+            LessonSteps.HasTryIt(lesson) ? new TryItDto(lesson.TryItStarterCode, lesson.TryItExpectedOutput) : null,
             link is null ? null : new SchoolLinkDto(link.SchoolLesson.Subject.ToString(), link.SchoolLesson.Grade, link.SchoolLesson.Unit,
                 link.SchoolLesson.Title, link.CardHeadline, link.SchoolExample, link.BridgeText, link.GraphSpec,
                 new BadgeDto(link.Badge.Code, link.Badge.Name, link.Badge.IconKey)),
             lesson.Questions.OrderBy(q => q.SortOrder).Select(q => new LessonQuestionDto(q.Id, q.Prompt, q.Options, q.IsSchoolLinked)).ToList(),
-            LessonSteps.Progress(progress));
+            LessonSteps.Progress(progress, LessonSteps.HasTryIt(lesson)));
     }
 }
 
@@ -91,7 +94,8 @@ public sealed class CompleteLessonStepHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    CourseAccess access)
 {
     public async Task<Result<LessonProgressDto>> HandleAsync(Guid lessonId, LessonStep step, CancellationToken cancellationToken)
     {
@@ -99,6 +103,8 @@ public sealed class CompleteLessonStepHandler(
         if (lesson is null) return LearningErrors.LessonNotFound;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
+        if (await access.CheckLessonAsync(student.Id, lesson.Module.TrackId, lesson.Module.Track.Code, lesson.Module.Track.Name, lesson.Id, cancellationToken) is { } locked)
+            return locked;
 
         var hasLink = LessonSteps.LinkFor(lesson, student.Grade) is not null;
         var progress = await LessonSteps.ProgressAsync(learning, student.Id, lesson.Id, hasLink, clock, cancellationToken);
@@ -106,7 +112,7 @@ public sealed class CompleteLessonStepHandler(
         student.RecordLearningDay(SchoolCalendar.Today(clock));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return LessonSteps.Progress(progress);
+        return LessonSteps.Progress(progress, LessonSteps.HasTryIt(lesson));
     }
 }
 
@@ -120,7 +126,8 @@ public sealed class SubmitLessonQuizHandler(
     IStudentRepository students,
     IUnitOfWork unitOfWork,
     IOptions<XpOptions> xp,
-    TimeProvider clock)
+    TimeProvider clock,
+    CourseAccess access)
 {
     public async Task<Result<LessonQuizResultDto>> HandleAsync(Guid lessonId, QuizAnswersRequest request, CancellationToken cancellationToken)
     {
@@ -130,6 +137,8 @@ public sealed class SubmitLessonQuizHandler(
         if (request.Answers is null || request.Answers.Count != questions.Count) return LearningErrors.QuizAnswersInvalid;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
+        if (await access.CheckLessonAsync(student.Id, lesson.Module.TrackId, lesson.Module.Track.Code, lesson.Module.Track.Name, lesson.Id, cancellationToken) is { } locked)
+            return locked;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var link = LessonSteps.LinkFor(lesson, student.Grade);
@@ -161,7 +170,7 @@ public sealed class SubmitLessonQuizHandler(
         student.RecordLearningDay(SchoolCalendar.Today(clock));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new LessonQuizResultDto(results, progress.IsDone, xpAwarded, student.TotalXp, badge, LessonSteps.Progress(progress));
+        return new LessonQuizResultDto(results, progress.IsDone, xpAwarded, student.TotalXp, badge, LessonSteps.Progress(progress, LessonSteps.HasTryIt(lesson)));
     }
 }
 
@@ -196,8 +205,14 @@ internal static class LessonSteps
         return progress;
     }
 
-    public static LessonProgressDto Progress(LessonProgress p) =>
-        new(p.CurrentStep.ToString(), p.SchoolLinkDone, p.VideoDone, p.TryItDone, p.QuizAttempts, p.IsDone);
+    /// <summary>Lessons without code to run (design, testing…) have no Try it step.</summary>
+    public static bool HasTryIt(Lesson lesson) => !string.IsNullOrWhiteSpace(lesson.TryItStarterCode);
+
+    public static LessonProgressDto Progress(LessonProgress p, bool hasTryIt = true)
+    {
+        var step = !hasTryIt && p.CurrentStep == LessonStep.TryIt ? LessonStep.Quiz : p.CurrentStep;
+        return new(step.ToString(), p.SchoolLinkDone, p.VideoDone, p.TryItDone || !hasTryIt, p.QuizAttempts, p.IsDone);
+    }
 }
 
 /// <param name="Level">The student's level in the track (Beginner, Intermediate or Advanced).</param>
@@ -211,7 +226,7 @@ public sealed record LessonSummaryDto(Guid Id, string Title, string Concept, str
 
 public sealed record LessonDto(
     Guid Id, string Title, string Concept, string Level, string TrackCode, string ModuleTitle, string VideoUrl, int DurationSeconds,
-    int XpReward, TryItDto TryIt, SchoolLinkDto? SchoolLink, IReadOnlyList<LessonQuestionDto> Questions, LessonProgressDto Progress)
+    int XpReward, TryItDto? TryIt, SchoolLinkDto? SchoolLink, IReadOnlyList<LessonQuestionDto> Questions, LessonProgressDto Progress)
 {
     public string CurrentStep => Progress.CurrentStep;
 }

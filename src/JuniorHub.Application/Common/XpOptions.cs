@@ -13,4 +13,7 @@ public sealed class XpOptions
 
     /// <summary>The monitor approved the squad's project (decision of 21 Oct 2026).</summary>
     public int ProjectCompleted { get; init; } = 100;
+
+    /// <summary>A course level's exam passed (decision of 21 Oct 2026).</summary>
+    public int LevelExamPassed { get; init; } = 25;
 }

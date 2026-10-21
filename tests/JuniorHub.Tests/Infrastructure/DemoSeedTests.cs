@@ -37,7 +37,9 @@ public sealed class DemoSeedTests : IDisposable
         Assert.Equal(8, _seed.Tracks.Count);
         Assert.All(_seed.Tracks, t => Assert.InRange(_seed.TrackVideos.Count(v => v.TrackId == t.Id), 1, 2));
         Assert.Equal(24, _seed.TrackQuizQuestions.Count);
-        Assert.Equal(4, _seed.Lessons.Count);
+        // Every track has courses with 3 levels (decision of 21 Oct 2026); the 4 JavaScript lessons link to school.
+        Assert.Equal(38, _seed.Modules.Count);
+        Assert.Equal(115, _seed.Lessons.Count);
         Assert.Equal(4, _seed.LessonLinks.Count);
         Assert.Equal(3, _seed.SchoolLessons.Count(l => l.Subject == SchoolSubject.Math));
         Assert.Equal(1, _seed.SchoolLessons.Count(l => l.Subject == SchoolSubject.Science));
@@ -56,15 +58,17 @@ public sealed class DemoSeedTests : IDisposable
     }
 
     [Fact]
-    public void Only_frontend_has_lessons_and_every_lesson_quiz_has_a_school_question()
+    public void Every_track_has_courses_with_three_levels_and_school_linked_javascript()
     {
-        Assert.Equal(["FRONTEND"], _seed.Tracks.Where(t => t.HasLessons).Select(t => t.Code));
-        Assert.All(_seed.Lessons, l =>
-        {
-            var questions = _seed.LessonQuestions.Where(q => q.LessonId == l.Id).ToList();
-            Assert.InRange(questions.Count, 2, 4);
-            Assert.Contains(questions, q => q.IsSchoolLinked);
-        });
+        Assert.All(_seed.Tracks, t => Assert.True(t.HasLessons, t.Code));
+        Assert.All(_seed.Modules, m => Assert.Equal(
+            [TrackLevel.Beginner, TrackLevel.Intermediate, TrackLevel.Advanced],
+            _seed.Lessons.Where(l => l.ModuleId == m.Id).Select(l => l.Level).Distinct().Order()));
+        Assert.All(_seed.Lessons, l => Assert.InRange(_seed.LessonQuestions.Count(q => q.LessonId == l.Id), 2, 4));
+
+        // The lessons linked to school each have a school question in their quiz.
+        Assert.All(_seed.LessonLinks, link =>
+            Assert.Contains(_seed.LessonQuestions, q => q.LessonId == link.LessonId && q.IsSchoolLinked));
     }
 
     [Fact]
@@ -130,8 +134,8 @@ public sealed class DemoSeedTests : IDisposable
         foreach (var progress in _seed.LessonProgress.Where(p => p.IsDone))
         {
             Assert.Contains(_seed.XpTransactions, x => x.StudentId == progress.StudentId && x.Reason == XpReason.LessonPassed && x.SourceId == progress.LessonId);
-            var badgeId = _seed.LessonLinks.Single(l => l.LessonId == progress.LessonId).BadgeId;
-            Assert.Contains(_seed.StudentBadges, b => b.StudentId == progress.StudentId && b.BadgeId == badgeId);
+            if (_seed.LessonLinks.SingleOrDefault(l => l.LessonId == progress.LessonId) is not { } link) continue;
+            Assert.Contains(_seed.StudentBadges, b => b.StudentId == progress.StudentId && b.BadgeId == link.BadgeId);
         }
 
         foreach (var task in _seed.SquadTasks.Where(t => t.Status == SquadTaskStatus.Done))

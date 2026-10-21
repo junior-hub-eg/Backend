@@ -12,8 +12,20 @@ internal sealed class ModuleConfiguration : IEntityTypeConfiguration<Module>
     public void Configure(EntityTypeBuilder<Module> builder)
     {
         builder.Property(x => x.Title).HasMaxLength(120);
+        builder.Property(x => x.Summary).HasMaxLength(300);
+        builder.Property(x => x.IconKey).HasMaxLength(40);
         builder.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId);
         builder.HasMany(x => x.Lessons).WithOne(x => x.Module).HasForeignKey(x => x.ModuleId);
+    }
+}
+
+internal sealed class LevelExamAttemptConfiguration : IEntityTypeConfiguration<LevelExamAttempt>
+{
+    public void Configure(EntityTypeBuilder<LevelExamAttempt> builder)
+    {
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasOne<Module>().WithMany().HasForeignKey(x => x.ModuleId);
+        builder.HasIndex(x => new { x.StudentId, x.ModuleId, x.Level });
     }
 }
 
@@ -22,7 +34,7 @@ internal sealed class LessonConfiguration : IEntityTypeConfiguration<Lesson>
     public void Configure(EntityTypeBuilder<Lesson> builder)
     {
         builder.Property(x => x.Title).HasMaxLength(120);
-        builder.Property(x => x.Concept).HasMaxLength(60);
+        builder.Property(x => x.Concept).HasMaxLength(200);
         builder.Property(x => x.VideoUrl).HasMaxLength(500);
         builder.Property(x => x.TryItStarterCode).HasMaxLength(4000);
         builder.Property(x => x.TryItExpectedOutput).HasMaxLength(500);

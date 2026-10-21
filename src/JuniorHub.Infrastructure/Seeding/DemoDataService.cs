@@ -26,6 +26,7 @@ internal sealed class DemoDataService(
         {
             await AddNewMentorsAsync(cancellationToken);
             await AssignMissingMentorsAsync(cancellationToken);
+            await SyncLearningContentAsync(cancellationToken);
             return false;
         }
 
@@ -37,6 +38,60 @@ internal sealed class DemoDataService(
     /// Mentors added to mentors.json after the database was loaded (for example the Testing and Gaming mentors of
     /// 21 Oct 2026) are added without touching anything else.
     /// </summary>
+    /// <summary>
+    /// Courses, lessons and their questions from learning.json on a database that already has data (decision of
+    /// 21 Oct 2026): new ones are added and existing ones get the new text and order, by their stable seed ids.
+    /// Nothing is deleted, so student progress stays; school links are only added by a full seed or reset.
+    /// </summary>
+    internal async Task SyncLearningContentAsync(CancellationToken cancellationToken)
+    {
+        // Only the learning rows are used; the users the builder makes are never saved, so their hash is a placeholder.
+        var seed = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHash: "not-saved", clock.GetUtcNow().UtcDateTime);
+
+        var modules = await db.Modules.ToDictionaryAsync(m => m.Id, cancellationToken);
+        foreach (var m in seed.Modules)
+        {
+            if (!modules.TryGetValue(m.Id, out var existing)) { db.Modules.Add(m); continue; }
+            existing.TrackId = m.TrackId;
+            existing.Title = m.Title;
+            existing.Summary = m.Summary;
+            existing.IconKey = m.IconKey;
+            existing.SortOrder = m.SortOrder;
+        }
+
+        var lessons = await db.Lessons.ToDictionaryAsync(l => l.Id, cancellationToken);
+        foreach (var l in seed.Lessons)
+        {
+            if (!lessons.TryGetValue(l.Id, out var existing)) { db.Lessons.Add(l); continue; }
+            existing.ModuleId = l.ModuleId;
+            existing.Title = l.Title;
+            existing.Concept = l.Concept;
+            existing.Level = l.Level;
+            existing.VideoUrl = l.VideoUrl;
+            existing.DurationSeconds = l.DurationSeconds;
+            existing.TryItStarterCode = l.TryItStarterCode;
+            existing.TryItExpectedOutput = l.TryItExpectedOutput;
+            existing.SortOrder = l.SortOrder;
+        }
+
+        var questions = await db.LessonQuestions.ToDictionaryAsync(q => q.Id, cancellationToken);
+        foreach (var q in seed.LessonQuestions)
+        {
+            if (!questions.TryGetValue(q.Id, out var existing)) { db.LessonQuestions.Add(q); continue; }
+            existing.Prompt = q.Prompt;
+            existing.Options = q.Options;
+            existing.CorrectOptionIndex = q.CorrectOptionIndex;
+            existing.HelpIfWrong = q.HelpIfWrong;
+            existing.SortOrder = q.SortOrder;
+        }
+
+        // A track has lessons once it has a course.
+        var withCourses = seed.Modules.Select(m => m.TrackId).ToHashSet();
+        foreach (var track in await db.Tracks.ToListAsync(cancellationToken)) track.HasLessons = withCourses.Contains(track.Id);
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task AddNewMentorsAsync(CancellationToken cancellationToken)
     {
         var existing = await db.Mentors.Select(m => m.Id).ToListAsync(cancellationToken);

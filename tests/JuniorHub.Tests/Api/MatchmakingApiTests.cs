@@ -23,20 +23,6 @@ public sealed class MatchmakingApiTests
         return token;
     }
 
-    /// <summary>UI/UX and Backend have no lessons yet, so passing the track quiz finishes the Beginner level.</summary>
-    private static async Task FinishLevelByQuizAsync(HttpClient client, string token, string code)
-    {
-        var track = await (await client.GetAsync($"/api/v1/tracks/{code}", token)).JsonAsync();
-        var video = track.GetProperty("videos")[0].GetProperty("id").GetGuid();
-        (await SendAsync(client, HttpMethod.Put, $"/api/v1/tracks/{code}/videos/{video}/progress", token, new { percent = 100 })).EnsureSuccessStatusCode();
-
-        var count = track.GetProperty("quiz").GetProperty("questions").GetArrayLength();
-        var first = await (await SendAsync(client, HttpMethod.Post, $"/api/v1/tracks/{code}/quiz-attempts", token,
-            new { answers = Enumerable.Repeat(0, count) })).JsonAsync();
-        var right = first.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("correctOptionIndex").GetInt32()).ToList();
-        (await SendAsync(client, HttpMethod.Post, $"/api/v1/tracks/{code}/quiz-attempts", token, new { answers = right })).EnsureSuccessStatusCode();
-    }
-
     private static async Task<JsonElement> JoinAsync(HttpClient client, string token)
     {
         var response = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/squad/join", token);
@@ -53,14 +39,14 @@ public sealed class MatchmakingApiTests
 
         var before = await (await client.GetAsync("/api/v1/interns/access", token)).JsonAsync();
         Assert.False(before.GetProperty("open").GetBoolean());
-        Assert.Equal("TrackQuiz", before.GetProperty("level").GetProperty("basis").GetString());
+        Assert.Equal("Course", before.GetProperty("level").GetProperty("basis").GetString());
         Assert.Equal(0, before.GetProperty("level").GetProperty("percent").GetInt32());
 
         var early = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/squad/join", token);
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
         Assert.Equal("LEVEL_NOT_COMPLETE", (await early.JsonAsync()).GetProperty("code").GetString());
 
-        await FinishLevelByQuizAsync(client, token, "uiux");
+        await CoursesApiTests.FinishFirstCourseAsync(factory, client, token, "uiux");
         var after = await (await client.GetAsync("/api/v1/interns/access", token)).JsonAsync();
         Assert.True(after.GetProperty("open").GetBoolean());
         Assert.Equal(100, after.GetProperty("level").GetProperty("percent").GetInt32());
@@ -85,8 +71,8 @@ public sealed class MatchmakingApiTests
         var client = factory.CreateApiClient();
         var first = await NewStudentAsync(client, "designer.a@example.com", "UIUX");
         var second = await NewStudentAsync(client, "designer.b@example.com", "UIUX");
-        await FinishLevelByQuizAsync(client, first, "uiux");
-        await FinishLevelByQuizAsync(client, second, "uiux");
+        await CoursesApiTests.FinishFirstCourseAsync(factory, client, first, "uiux");
+        await CoursesApiTests.FinishFirstCourseAsync(factory, client, second, "uiux");
 
         var a = (await JoinAsync(client, first)).GetProperty("id").GetGuid();
         var b = (await JoinAsync(client, second)).GetProperty("id").GetGuid();
@@ -100,7 +86,7 @@ public sealed class MatchmakingApiTests
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
         var token = await NewStudentAsync(client, "builder@example.com", "BACKEND");
-        await FinishLevelByQuizAsync(client, token, "backend");
+        await CoursesApiTests.FinishFirstCourseAsync(factory, client, token, "backend");
         await JoinAsync(client, token);
 
         var created = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/tasks", token, new { title = "Design the database", storyPoints = 3 });

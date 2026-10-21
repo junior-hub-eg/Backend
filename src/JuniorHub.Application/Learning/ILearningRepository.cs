@@ -44,6 +44,11 @@ public interface ILearningRepository
 
     Task<bool> HasXpAsync(Guid studentId, XpReason reason, Guid sourceId, CancellationToken cancellationToken);
 
+    /// <summary>The course levels whose exam the student has passed.</summary>
+    Task<IReadOnlySet<(Guid ModuleId, TrackLevel Level)>> GetPassedLevelExamsAsync(
+        Guid studentId, IReadOnlyCollection<Guid> moduleIds, CancellationToken cancellationToken);
+
+    void Add(LevelExamAttempt attempt);
     void Add(StudentTrack studentTrack);
     void Add(TrackVideoView view);
     void Add(TrackQuizAttempt attempt);
@@ -57,7 +62,8 @@ public sealed record TrackListItem(Guid Id, string Code, string Name, string Sho
 
 public sealed record RecommendationInfo(Guid TrackId, int Rank, int MatchPercent, TrackLevel Level, string Reason);
 
-public sealed record ModuleInfo(Guid Id, string Title, IReadOnlyList<LessonInfo> Lessons);
+/// <summary>A course of the track (decision of 21 Oct 2026) with its lessons in order.</summary>
+public sealed record ModuleInfo(Guid Id, string Title, IReadOnlyList<LessonInfo> Lessons, string Summary = "", string IconKey = "");
 
 /// <param name="LinkGrades">Grades of the school lessons this lesson links to (BR-09).</param>
 public sealed record LessonInfo(Guid Id, string Title, string Concept, TrackLevel Level, int DurationSeconds, IReadOnlyList<int> LinkGrades);

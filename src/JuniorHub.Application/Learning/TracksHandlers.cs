@@ -233,6 +233,10 @@ public static class LearningErrors
     public static readonly Error QuizAnswersInvalid = new("QUIZ_ANSWERS_INVALID", "Answer every question once.", ErrorType.Validation);
     public static readonly Error NoActiveTrack = new("NO_ACTIVE_TRACK", "Choose a track first to see its lessons.", ErrorType.NotFound);
     public static readonly Error NoPlacementTest = new("NO_PLACEMENT_TEST", "This track has no placement test yet. Choose it to start from Beginner.", ErrorType.NotFound);
+    public static readonly Error CourseNotFound = new("COURSE_NOT_FOUND", "We could not find this course in the track.", ErrorType.NotFound);
+    public static readonly Error LevelLocked = new("LEVEL_LOCKED", "Finish the level before to open this one.", ErrorType.Forbidden);
+    public static readonly Error LevelLessonsNotDone = new("LEVEL_LESSONS_NOT_DONE", "Finish every lesson of this level before its exam.", ErrorType.Conflict);
+    public static readonly Error NoLevelExam = new("NO_LEVEL_EXAM", "This level has no exam yet.", ErrorType.NotFound);
     public static readonly Error LessonNotFound = new("LESSON_NOT_FOUND", "We could not find this lesson.", ErrorType.NotFound);
 }
 

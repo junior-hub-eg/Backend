@@ -24,6 +24,7 @@ internal sealed class DemoSeed
     public List<Module> Modules { get; } = [];
     public List<Lesson> Lessons { get; } = [];
     public List<LessonQuestion> LessonQuestions { get; } = [];
+    public List<LevelExamAttempt> LevelExamAttempts { get; } = [];
     public List<SchoolLesson> SchoolLessons { get; } = [];
     public List<Badge> Badges { get; } = [];
     public List<LessonLink> LessonLinks { get; } = [];
@@ -60,6 +61,6 @@ internal sealed class DemoSeed
             LessonLinks, Mentors, JobPostings, RecruitmentQuestions, Users, Students, Parents, ActivationInvites, Squads, SquadMembers,
             Sprints, SquadTasks, DiscoveryInterviews, DiscoveryInterviews.SelectMany(i => i.Answers),
             DiscoveryInterviews.SelectMany(i => i.Recommendations), StudentTracks, TrackVideoViews, TrackQuizAttempts,
-            LessonProgress, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,
+            LessonProgress, LevelExamAttempts, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,
         }.SelectMany(rows => rows);
 }

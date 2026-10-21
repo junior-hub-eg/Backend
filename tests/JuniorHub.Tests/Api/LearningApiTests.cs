@@ -1,3 +1,4 @@
+using JuniorHub.Domain.Enums;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,47 +20,66 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
     private static IEnumerable<JsonElement> Lessons(JsonElement track) =>
         track.GetProperty("modules").EnumerateArray().SelectMany(m => m.GetProperty("lessons").EnumerateArray());
 
+    /// <summary>Takes the Frontend placement test with every answer right: Advanced, so every earlier level is open (Skipped).</summary>
+    internal static async Task ReachAdvancedAsync(HttpClient client, string token)
+    {
+        var test = await (await client.GetAsync("/api/v1/tracks/frontend/placement", token)).JsonAsync();
+        var first = await (await SendAsync(client, HttpMethod.Post, "/api/v1/tracks/frontend/placement", token,
+            new { answers = test.GetProperty("questions").EnumerateArray().Select(_ => 0) })).JsonAsync();
+        var right = first.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("correctOptionIndex").GetInt32()).ToList();
+        (await SendAsync(client, HttpMethod.Post, "/api/v1/tracks/frontend/placement", token, new { answers = right })).EnsureSuccessStatusCode();
+    }
+
     private static async Task<Guid> LessonIdAsync(HttpClient client, string token, string title) =>
         Lessons(await OkAsync(await client.GetAsync("/api/v1/student/track/lessons", token)))
             .Single(l => l.GetProperty("title").GetString() == title).GetProperty("id").GetGuid();
 
     [Fact]
-    public async Task The_active_track_lists_its_modules_and_lessons_with_status()
+    public async Task The_active_track_lists_its_courses_and_lessons_with_status()
     {
-        // FR-LRN-01: Omar is seeded on Frontend with Variables passed.
+        // FR-LRN-01 with courses (21 Oct 2026): Omar finished HTML and CSS and is in JavaScript with Variables passed.
         var track = await OkAsync(await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginWithTrackAsync(Omar)));
 
         Assert.Equal("FRONTEND", track.GetProperty("trackCode").GetString());
         Assert.True(track.GetProperty("hasLessons").GetBoolean());
-        var lessons = Lessons(track).ToList();
-        Assert.Equal(["Variables", "Functions", "Conditions", "Functions with two inputs"], lessons.Select(l => l.GetProperty("title").GetString()));
-        Assert.Equal("Done", lessons[0].GetProperty("status").GetString());
-        Assert.Equal("InProgress", lessons[1].GetProperty("status").GetString());
-        Assert.Equal("NotStarted", lessons[2].GetProperty("status").GetString());
-        // All four link to a Grade 9 lesson, and Omar is in Grade 9.
-        Assert.All(lessons, l => Assert.True(l.GetProperty("hasSchoolLink").GetBoolean()));
+        var modules = track.GetProperty("modules").EnumerateArray().ToList();
+        Assert.Equal(["HTML", "CSS", "JavaScript", "Bootstrap", "Tailwind CSS", "React", "Angular", "Next.js"],
+            modules.Select(m => m.GetProperty("title").GetString()));
+
+        var level = Enum.Parse<TrackLevel>(track.GetProperty("level").GetString()!);
+        Assert.All(modules.Take(2).SelectMany(m => m.GetProperty("lessons").EnumerateArray())
+            .Where(l => Enum.Parse<TrackLevel>(l.GetProperty("level").GetString()!) >= level),
+            l => Assert.Equal("Done", l.GetProperty("status").GetString()));
+
+        var javascript = modules[2].GetProperty("lessons").EnumerateArray().ToList();
+        Assert.Equal(["Variables", "Functions", "Conditions", "Functions with two inputs"], javascript.Select(l => l.GetProperty("title").GetString()));
+        Assert.Equal("Done", javascript[0].GetProperty("status").GetString());
+        Assert.Equal("InProgress", javascript[1].GetProperty("status").GetString());
+        // The four JavaScript lessons link to a Grade 9 lesson, and Omar is in Grade 9.
+        Assert.All(javascript, l => Assert.True(l.GetProperty("hasSchoolLink").GetBoolean()));
+        Assert.Equal(javascript[1].GetProperty("id").GetGuid(), track.GetProperty("nextLessonId").GetGuid());
     }
 
     [Fact]
-    public async Task A_track_without_lessons_says_so()
+    public async Task Every_track_has_courses()
     {
-        // FR-TRK-06: Nour is seeded on UI/UX.
+        // Nour is seeded on UI/UX, which has courses now too.
         var track = await OkAsync(await _client.GetAsync("/api/v1/student/track/lessons", await _client.LoginWithTrackAsync("nour.hassan@juniorhub.demo")));
 
         Assert.Equal("UIUX", track.GetProperty("trackCode").GetString());
-        Assert.False(track.GetProperty("hasLessons").GetBoolean());
-        Assert.Equal(0, track.GetProperty("modules").GetArrayLength());
+        Assert.True(track.GetProperty("hasLessons").GetBoolean());
+        Assert.Equal(5, track.GetProperty("modules").GetArrayLength());
     }
 
     [Fact]
     public async Task Any_track_can_be_previewed_by_code_before_it_is_chosen()
     {
-        // The demo student has no track: Frontend is shown from Beginner with nothing started.
+        // The demo student learns Testing: Frontend is shown from Beginner with nothing started.
         var track = await OkAsync(await _client.GetAsync("/api/v1/tracks/frontend/lessons", await _client.LoginWithTrackAsync()));
 
         Assert.Equal("FRONTEND", track.GetProperty("trackCode").GetString());
         Assert.Equal("Beginner", track.GetProperty("level").GetString());
-        Assert.Equal(4, Lessons(track).Count());
+        Assert.Equal(25, Lessons(track).Count());
         Assert.All(Lessons(track), l => Assert.Equal("NotStarted", l.GetProperty("status").GetString()));
         Assert.Equal(Lessons(track).First().GetProperty("id").GetGuid(), track.GetProperty("nextLessonId").GetGuid());
 
@@ -78,6 +98,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
         var token = await client.LoginWithTrackAsync(Omar);
+        await ReachAdvancedAsync(client, token); // Conditions is an Intermediate lesson.
         var lesson = await OkAsync(await client.GetAsync($"/api/v1/lessons/{await LessonIdAsync(client, token, "Conditions")}", token));
 
         Assert.Equal("Conditions", lesson.GetProperty("title").GetString());
@@ -111,6 +132,7 @@ public sealed class LearningApiTests(ApiFactory factory) : IClassFixture<ApiFact
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
         var token = await client.LoginWithTrackAsync(Omar);
+        await ReachAdvancedAsync(client, token); // Conditions is an Intermediate lesson.
         var id = await LessonIdAsync(client, token, "Conditions");
         await OkAsync(await client.GetAsync($"/api/v1/lessons/{id}", token));
 

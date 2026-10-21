@@ -35,6 +35,8 @@ internal sealed class DemoSeedBuilder
     private readonly List<Student> _activeStudents = [];
     private readonly Dictionary<string, Track> _tracksByCode = [];
     private readonly List<(Lesson Lesson, Badge? Badge)> _lessons = [];
+    /// <summary>The course levels that have an exam in learning.json.</summary>
+    private readonly HashSet<(Guid ModuleId, TrackLevel Level)> _examLevels = [];
 
     private DemoSeedBuilder(SeedContent content, XpOptions xp, string passwordHash, DateTime nowUtc)
     {
@@ -51,6 +53,7 @@ internal sealed class DemoSeedBuilder
         builder.AddPendingStudents();
         builder.AddTracks();
         builder.AddLearning();
+        builder.MarkTracksWithCourses();
         builder.AddMentors();
         builder.AddSquads();
         builder.AddJobs();
@@ -189,9 +192,12 @@ internal sealed class DemoSeedBuilder
                 Id = SeedIds.For("module", m.Key),
                 TrackId = TrackId(m.TrackCode),
                 Title = m.Title,
+                Summary = m.Summary ?? "",
+                IconKey = m.IconKey ?? "",
                 SortOrder = moduleIndex + 1,
             };
             _seed.Modules.Add(module);
+            foreach (var exam in m.Exams ?? []) _examLevels.Add((module.Id, exam.Level));
 
             foreach (var (l, lessonIndex) in m.Lessons.Select((l, i) => (l, i)))
             {
@@ -204,8 +210,8 @@ internal sealed class DemoSeedBuilder
                     Level = l.Level,
                     VideoUrl = l.VideoUrl,
                     DurationSeconds = l.DurationSeconds,
-                    TryItStarterCode = l.TryItStarterCode,
-                    TryItExpectedOutput = l.TryItExpectedOutput,
+                    TryItStarterCode = l.TryItStarterCode ?? "",
+                    TryItExpectedOutput = l.TryItExpectedOutput ?? "",
                     XpReward = _xp.LessonPassed,
                     SortOrder = lessonIndex + 1,
                 };
@@ -227,6 +233,13 @@ internal sealed class DemoSeedBuilder
             }
         }
     }
+    /// <summary>A track has lessons once it has a course (decision of 21 Oct 2026).</summary>
+    private void MarkTracksWithCourses()
+    {
+        var withCourses = _seed.Modules.Select(m => m.TrackId).ToHashSet();
+        foreach (var track in _seed.Tracks) track.HasLessons = withCourses.Contains(track.Id);
+    }
+
 
     private Badge AddLink(Lesson lesson, string lessonKey, LessonLinkContent link)
     {
@@ -451,7 +464,7 @@ internal sealed class DemoSeedBuilder
             Record(student, ActivityType.TrackChosen, $"Chose the {track.Name} track", track.Id, chosen);
 
             AddVideosAndQuiz(student, track, chosen);
-            if (track.HasLessons) AddLessons(student, level, passed: 1 + i % _lessons.Count, chosen);
+            if (track.HasLessons) AddLessons(student, track, level, i, chosen);
             if (i % 2 == 0) AddMentor(student, track, i, chosen.AddHours(1));
         }
     }
@@ -516,34 +529,85 @@ internal sealed class DemoSeedBuilder
         Record(student, ActivityType.TrackQuizPassed, $"Passed the {track.Name} track quiz", track.Id, passedAt);
     }
 
-    /// <summary>Progress from the student's starting point (<see cref="LessonPath"/>): the first lessons passed, the next one open.</summary>
-    private void AddLessons(Student student, TrackLevel level, int passed, DateTime chosen)
+    /// <summary>
+    /// Progress in the student's own track. The courses before the current one (the first course with lessons linked
+    /// to school, else the first) are finished: every lesson from the student's level on is done and each level's exam
+    /// passed. In the current course the first lessons from the student's level are passed and the next one is open;
+    /// a level whose lessons are all done also has its exam passed, so the progress never sits in a locked level.
+    /// </summary>
+    private void AddLessons(Student student, Track track, TrackLevel level, int index, DateTime chosen)
     {
-        var path = LessonPath.FromLevel(_lessons, l => l.Lesson.Level, level);
-        foreach (var ((lesson, badge), j) in path.Select((l, j) => (l, j)))
+        var courses = _seed.Modules.Where(m => m.TrackId == track.Id).OrderBy(m => m.SortOrder)
+            .Select(m => (Module: m, Lessons: _lessons.Where(l => l.Lesson.ModuleId == m.Id)
+                .OrderBy(l => l.Lesson.Level).ThenBy(l => l.Lesson.SortOrder).ToList()))
+            .Where(c => c.Lessons.Count > 0)
+            .ToList();
+        if (courses.Count == 0) return;
+        var current = Math.Max(0, courses.FindIndex(c => c.Lessons.Any(l => l.Badge is not null)));
+
+        var when = chosen;
+        foreach (var (module, lessons) in courses.Take(current))
         {
-            if (j > passed) break;
-            var opened = chosen.AddHours(16 * (j + 1));
-            var hasLink = badge is not null;
-            var progress = new LessonProgress(student.Id, lesson.Id, hasLink, opened);
-            if (hasLink) progress.CompleteStep(LessonStep.SchoolLink, hasLink);
-            progress.CompleteStep(LessonStep.Video, hasLink);
-            _seed.LessonProgress.Add(progress);
+            foreach (var lesson in lessons.Where(l => l.Lesson.Level >= level)) when = PassLesson(student, lesson, when);
+            foreach (var lv in lessons.Select(l => l.Lesson.Level).Where(l => l >= level).Distinct()) PassExam(student, module.Id, lv, when);
+        }
 
-            // The lesson after the last passed one is left in progress.
-            if (j == passed) break;
+        var (currentModule, currentLessons) = courses[current];
+        var path = currentLessons.Where(l => l.Lesson.Level >= level).ToList();
+        if (path.Count == 0) return;
+        var passed = 1 + index % path.Count;
+        foreach (var (lesson, j) in path.Select((l, j) => (l, j)))
+        {
+            if (j > passed || j >= path.Count) break;
+            if (j == passed)
+            {
+                // The lesson after the last passed one is left in progress.
+                var hasLink = lesson.Badge is not null;
+                var progress = new LessonProgress(student.Id, lesson.Lesson.Id, hasLink, Min(when.AddHours(3), _now.AddHours(-1)));
+                if (hasLink) progress.CompleteStep(LessonStep.SchoolLink, hasLink);
+                progress.CompleteStep(LessonStep.Video, hasLink);
+                _seed.LessonProgress.Add(progress);
+                break;
+            }
+            when = PassLesson(student, lesson, when);
+        }
+        var done = path.Take(passed).Select(l => l.Lesson.Level).ToList();
+        foreach (var lv in done.Distinct().Where(lv => currentLessons.Count(l => l.Lesson.Level == lv) == done.Count(d => d == lv)))
+            PassExam(student, currentModule.Id, lv, when);
+    }
 
-            progress.CompleteStep(LessonStep.TryIt, hasLink);
-            var done = opened.AddMinutes(25);
-            progress.RecordQuizAttempt(allCorrect: true, done);
-            Award(student, XpReason.LessonPassed, lesson.Id, lesson.XpReward, done);
-            Record(student, ActivityType.LessonPassed, $"Passed the lesson {lesson.Title}", lesson.Id, done);
+    private DateTime PassLesson(Student student, (Lesson Lesson, Badge? Badge) item, DateTime after)
+    {
+        var (lesson, badge) = item;
+        // A few hours apart, never later than an hour ago.
+        var opened = Min(after.AddHours(3), _now.AddHours(-2));
+        var hasLink = badge is not null;
+        var progress = new LessonProgress(student.Id, lesson.Id, hasLink, opened);
+        if (hasLink) progress.CompleteStep(LessonStep.SchoolLink, hasLink);
+        progress.CompleteStep(LessonStep.Video, hasLink);
+        progress.CompleteStep(LessonStep.TryIt, hasLink);
+        var done = opened.AddMinutes(25);
+        progress.RecordQuizAttempt(allCorrect: true, done);
+        _seed.LessonProgress.Add(progress);
+        Award(student, XpReason.LessonPassed, lesson.Id, lesson.XpReward, done);
+        Record(student, ActivityType.LessonPassed, $"Passed the lesson {lesson.Title}", lesson.Id, done);
 
-            if (badge is null) continue;
+        if (badge is not null)
+        {
             _seed.StudentBadges.Add(new StudentBadge(student.Id, badge.Id, done));
             Record(student, ActivityType.BadgeEarned, $"Earned the badge {badge.Name}", badge.Id, done);
         }
+        return done;
     }
+
+    /// <summary>A passed level exam (3 of 3), when the level has one.</summary>
+    private void PassExam(Student student, Guid moduleId, TrackLevel level, DateTime when)
+    {
+        if (!_examLevels.Contains((moduleId, level))) return;
+        _seed.LevelExamAttempts.Add(new LevelExamAttempt(student.Id, moduleId, level, 3, 3, Min(when.AddMinutes(30), _now.AddMinutes(-30))));
+    }
+
+    private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
 
     private void AddMentor(Student student, Track track, int index, DateTime when)
     {

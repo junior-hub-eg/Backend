@@ -26,6 +26,7 @@ internal sealed class DemoDataService(
         {
             await AddNewMentorsAsync(cancellationToken);
             await AssignMissingMentorsAsync(cancellationToken);
+            await AddNewJobsAsync(cancellationToken);
             return false;
         }
 
@@ -100,6 +101,25 @@ internal sealed class DemoDataService(
             if (best is null) continue;
             db.MentorAssignments.Add(new Domain.Mentorship.MentorAssignment(gap.StudentId, best.Id, gap.TrackId, now));
             load[best.Id]++;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Practice jobs added to jobs.json after the database was loaded (the Backend, Mobile, AI and Gaming jobs of
+    /// 21 Oct 2026) are added with their questions, without touching anything else.
+    /// </summary>
+    internal async Task AddNewJobsAsync(CancellationToken cancellationToken)
+    {
+        var content = SeedContent.Read<JobsFile>("jobs.json");
+        var existing = await db.JobPostings.Select(j => j.Id).ToListAsync(cancellationToken);
+        var tracks = await db.Tracks.ToDictionaryAsync(t => t.Code, t => t.Id, cancellationToken);
+        foreach (var (j, index) in content.Jobs.Select((j, i) => (j, i)))
+        {
+            if (existing.Contains(SeedIds.For("job", j.Key)) || !tracks.TryGetValue(j.TrackCode, out var trackId)) continue;
+            var (job, questions) = DemoSeedBuilder.BuildJob(content, j, index + 1, trackId);
+            db.JobPostings.Add(job);
+            db.RecruitmentQuestions.AddRange(questions);
         }
         await db.SaveChangesAsync(cancellationToken);
     }

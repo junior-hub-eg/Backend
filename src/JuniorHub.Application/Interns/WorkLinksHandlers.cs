@@ -74,7 +74,7 @@ internal static class WorkLinks
     }
 }
 
-/// <param name="Kind">Figma, GitHub, LiveSite, Api, Demo, TestReport or Other (the default).</param>
+/// <param name="Kind">Figma, GitHub, LiveSite, Api, Demo, TestReport, Standup, Grooming or Other (the default).</param>
 public sealed record WorkLinkInput(WorkLinkKind? Kind, string? Url);
 public sealed record SaveWorkLinksRequest(List<WorkLinkInput>? Links);
 

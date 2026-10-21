@@ -30,13 +30,15 @@ public sealed class WorkLinksApiTests
             new { kind = "Figma", url = "https://www.figma.com/design/abc/Junior-Hub" },
             new { kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" },
             new { kind = "LiveSite", url = "https://demo-project.vercel.app" },
+            new { kind = "Standup", url = "https://meet.google.com/abc-defg-hij" },
+            new { kind = "Grooming", url = "https://us02web.zoom.us/j/123456789" },
             new { kind = "Other", url = "https://docs.example.com/plan" },
         };
         var saved = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var me = Me(await saved.JsonAsync());
         Assert.True(me.GetProperty("ready").GetBoolean());
-        Assert.Equal(["Figma", "GitHub", "LiveSite", "Other"], me.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("kind").GetString()));
+        Assert.Equal(["Figma", "GitHub", "LiveSite", "Standup", "Grooming", "Other"], me.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("kind").GetString()));
 
         // Saving again replaces the list; an empty list removes every link.
         var two = await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token, new { links = links.Take(2) });
@@ -74,6 +76,8 @@ public sealed class SquadWorkLinkTests
     [InlineData(WorkLinkKind.LiveSite, "https://app.vercel.app", true)]
     [InlineData(WorkLinkKind.Api, "http://api.example.com", false)]
     [InlineData(WorkLinkKind.Demo, "not a link", false)]
+    [InlineData(WorkLinkKind.Standup, "https://meet.google.com/abc-defg-hij", true)]
+    [InlineData(WorkLinkKind.Grooming, "http://zoom.us/j/123", false)]
     public void Links_are_https_and_figma_or_github_where_needed(WorkLinkKind kind, string url, bool valid) =>
         Assert.Equal(valid, SquadWorkLink.IsValid(kind, url));
 

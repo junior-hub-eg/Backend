@@ -8,5 +8,8 @@ public enum XpReason
     LessonPassed,
     TaskDone,
     SimulationCompleted,
-    ProjectCompleted
+    ProjectCompleted,
+
+    /// <summary>A course level's exam passed for the first time.</summary>
+    LevelExamPassed
 }

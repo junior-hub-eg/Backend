@@ -1,3 +1,4 @@
+using JuniorHub.Domain.Enums;
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Learning;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,27 @@ public sealed class TracksController : ControllerBase
     public async Task<IActionResult> SubmitPlacement(
         string code, [FromBody] QuizAnswersRequest request, [FromServices] SubmitPlacementTestHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(code, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The track's courses (HTML, CSS…) in order, each with its 3 levels, lessons, exam and what is open.</summary>
+    [HttpGet("{code}/courses")]
+    [ProducesResponseType<TrackCoursesDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Courses(string code, [FromServices] GetTrackCoursesHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, cancellationToken)).ToActionResult(this);
+
+    /// <summary>A level's exam without answers. 403 LEVEL_LOCKED, 409 LEVEL_LESSONS_NOT_DONE before its lessons are done.</summary>
+    [HttpGet("{code}/courses/{courseId:guid}/levels/{level}/exam")]
+    [ProducesResponseType<LevelExamDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> LevelExam(
+        string code, Guid courseId, TrackLevel level, [FromServices] GetLevelExamHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, courseId, level, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Submit a level's exam: one option index per question. A pass (2 of 3) finishes the level and opens the next.</summary>
+    [HttpPost("{code}/courses/{courseId:guid}/levels/{level}/exam")]
+    [ProducesResponseType<LevelExamResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SubmitLevelExam(
+        string code, Guid courseId, TrackLevel level, [FromBody] QuizAnswersRequest request, [FromServices] SubmitLevelExamHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(code, courseId, level, request, cancellationToken)).ToActionResult(this);
 
     /// <summary>The track's modules and lessons with the student's status, also before the track is chosen.</summary>
     [HttpGet("{code}/lessons")]

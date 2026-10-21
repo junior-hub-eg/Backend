@@ -57,6 +57,8 @@ internal sealed class LearningRepository(JuniorHubDbContext db) : ILearningRepos
             {
                 m.Id,
                 m.Title,
+                m.Summary,
+                m.IconKey,
                 Lessons = m.Lessons.OrderBy(l => l.SortOrder)
                     .Select(l => new { l.Id, l.Title, l.Concept, l.Level, l.DurationSeconds, Grades = l.Links.Select(k => k.SchoolLesson.Grade).ToList() })
                     .ToList(),
@@ -64,7 +66,18 @@ internal sealed class LearningRepository(JuniorHubDbContext db) : ILearningRepos
             .ToListAsync(cancellationToken);
 
         return modules.Select(m => new ModuleInfo(m.Id, m.Title,
-            m.Lessons.Select(l => new LessonInfo(l.Id, l.Title, l.Concept, l.Level, l.DurationSeconds, l.Grades)).ToList())).ToList();
+            m.Lessons.Select(l => new LessonInfo(l.Id, l.Title, l.Concept, l.Level, l.DurationSeconds, l.Grades)).ToList(), m.Summary, m.IconKey)).ToList();
+    }
+
+    public async Task<IReadOnlySet<(Guid ModuleId, TrackLevel Level)>> GetPassedLevelExamsAsync(
+        Guid studentId, IReadOnlyCollection<Guid> moduleIds, CancellationToken cancellationToken)
+    {
+        var passed = await db.LevelExamAttempts.AsNoTracking()
+            .Where(a => a.StudentId == studentId && a.Passed && moduleIds.Contains(a.ModuleId))
+            .Select(a => new { a.ModuleId, a.Level })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return passed.Select(a => (a.ModuleId, a.Level)).ToHashSet();
     }
 
     public Task<Lesson?> GetLessonAsync(Guid lessonId, CancellationToken cancellationToken) =>
@@ -101,6 +114,7 @@ internal sealed class LearningRepository(JuniorHubDbContext db) : ILearningRepos
     public void Add(StudentTrack studentTrack) => db.StudentTracks.Add(studentTrack);
     public void Add(TrackVideoView view) => db.TrackVideoViews.Add(view);
     public void Add(TrackQuizAttempt attempt) => db.TrackQuizAttempts.Add(attempt);
+    public void Add(LevelExamAttempt attempt) => db.LevelExamAttempts.Add(attempt);
     public void Add(LessonProgress progress) => db.LessonProgress.Add(progress);
     public void Add(StudentBadge badge) => db.StudentBadges.Add(badge);
     public void Add(XpTransaction transaction) => db.XpTransactions.Add(transaction);

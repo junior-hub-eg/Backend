@@ -43,6 +43,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
 
     // M3 Learning and Try on Subject
     public DbSet<Module> Modules => Set<Module>();
+    public DbSet<LevelExamAttempt> LevelExamAttempts => Set<LevelExamAttempt>();
     public DbSet<Lesson> Lessons => Set<Lesson>();
     public DbSet<LessonQuestion> LessonQuestions => Set<LessonQuestion>();
     public DbSet<LessonProgress> LessonProgress => Set<LessonProgress>();

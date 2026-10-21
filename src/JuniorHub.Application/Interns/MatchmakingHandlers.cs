@@ -1,3 +1,4 @@
+using JuniorHub.Domain.Learning;
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Common;
 using JuniorHub.Application.Learning;
@@ -24,26 +25,29 @@ public sealed record OpenSquadInfo(Guid Id, IReadOnlyList<SquadRole> Members);
 internal static class LevelProgress
 {
     /// <summary>
-    /// Decision of 21 Oct 2026: the Internship opens when the student finished their level in the track in focus: every
-    /// lesson of that level Done, or, in a track with no lesson at that level, the track quiz passed.
+    /// Decisions of 21 Oct 2026: the Internship opens when the student finished the first course of the track in focus
+    /// (each of its levels Done, or Skipped below the student's level). A track with no course yet needs the track quiz.
+    /// Done and Total count the course's levels.
     /// </summary>
-    public static async Task<LevelProgressDto?> ForAsync(ILearningRepository learning, Guid studentId, Guid? focusTrackId, CancellationToken cancellationToken)
+    public static async Task<LevelProgressDto?> ForAsync(
+        ILearningRepository learning, CourseAccess access, Guid studentId, Guid? focusTrackId, CancellationToken cancellationToken)
     {
         if (focusTrackId is not { } trackId) return null;
         var track = (await learning.GetTracksAsync(cancellationToken)).Single(t => t.Id == trackId);
-        var level = (await learning.GetActiveStudentTracksAsync(studentId, cancellationToken)).FirstOrDefault(t => t.TrackId == trackId)?.Level
-            ?? TrackLevel.Beginner;
+        var state = await access.ForTrackAsync(studentId, trackId, track.Code, track.Name, cancellationToken);
+        var level = state.StudentLevel.ToString();
 
-        var lessons = (await learning.GetModulesAsync(trackId, cancellationToken)).SelectMany(m => m.Lessons).Where(l => l.Level == level).ToList();
-        if (lessons.Count == 0)
+        var first = state.Modules.Select((m, i) => (m, i)).FirstOrDefault(c => c.m.Lessons.Count > 0);
+        if (first.m is null)
         {
             var passed = await learning.HasPassedTrackQuizAsync(studentId, trackId, cancellationToken);
-            return new LevelProgressDto(track.Code, track.Name, level.ToString(), passed ? 1 : 0, 1, passed ? 100 : 0, passed, "TrackQuiz");
+            return new LevelProgressDto(track.Code, track.Name, level, passed ? 1 : 0, 1, passed ? 100 : 0, passed, "TrackQuiz");
         }
 
-        var progress = await learning.GetProgressAsync(studentId, lessons.Select(l => l.Id).ToList(), cancellationToken);
-        var done = lessons.Count(l => progress.TryGetValue(l.Id, out var p) && p.Done);
-        return new LevelProgressDto(track.Code, track.Name, level.ToString(), done, lessons.Count, done * 100 / lessons.Count, done == lessons.Count, "Lessons");
+        var levels = state.Results[first.i].Levels;
+        var done = levels.Count(s => s is LevelStatus.Done or LevelStatus.Skipped);
+        return new LevelProgressDto(track.Code, track.Name, level, done, levels.Count, done * 100 / levels.Count, done == levels.Count,
+            "Course", first.m.Title);
     }
 
     public static SquadRole RoleFor(string trackCode) => trackCode.ToUpperInvariant() switch
@@ -61,7 +65,7 @@ internal static class LevelProgress
 
 /// <summary>Whether the Internship is open: the student is in a squad, or finished their level (the progress to it).</summary>
 public sealed class GetInternshipAccessHandler(
-    ICurrentStudent currentStudent, IInternsRepository interns, ILearningRepository learning, IStudentRepository students)
+    ICurrentStudent currentStudent, IInternsRepository interns, ILearningRepository learning, IStudentRepository students, CourseAccess access)
 {
     public async Task<Result<InternshipAccessDto>> HandleAsync(CancellationToken cancellationToken)
     {
@@ -69,7 +73,7 @@ public sealed class GetInternshipAccessHandler(
         if (student is null) return StudentErrors.NotFound;
 
         var inSquad = await interns.GetSquadAsync(student.Id, cancellationToken) is not null;
-        var level = await LevelProgress.ForAsync(learning, student.Id, student.ActiveTrackId, cancellationToken);
+        var level = await LevelProgress.ForAsync(learning, access, student.Id, student.ActiveTrackId, cancellationToken);
 
         // The project the monitor approved last, so the student sees the review and their new level.
         LastProjectDto? last = null;
@@ -96,7 +100,7 @@ public sealed class JoinSquadHandler(
     IStudentRepository students,
     IProjectCatalog catalog,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock, CourseAccess access)
 {
     public const int MaxMembers = 6;
     public const int SprintDays = 14;
@@ -107,7 +111,7 @@ public sealed class JoinSquadHandler(
         if (student is null) return StudentErrors.NotFound;
         if (await interns.GetSquadAsync(student.Id, cancellationToken) is not null) return InternsErrors.AlreadyInSquad;
 
-        var progress = await LevelProgress.ForAsync(learning, student.Id, student.ActiveTrackId, cancellationToken);
+        var progress = await LevelProgress.ForAsync(learning, access, student.Id, student.ActiveTrackId, cancellationToken);
         if (progress is not { Complete: true }) return InternsErrors.LevelNotComplete;
         var level = Enum.Parse<TrackLevel>(progress.Level);
         var role = LevelProgress.RoleFor(progress.TrackCode);
@@ -197,8 +201,10 @@ public sealed class CreateTaskHandler(ICurrentStudent currentStudent, IInternsRe
 
 public sealed record CreateTaskRequest(string? Title, int? StoryPoints);
 
-/// <param name="Basis">Lessons (the level's lessons) or TrackQuiz (a track with no lesson at that level).</param>
-public sealed record LevelProgressDto(string TrackCode, string TrackName, string Level, int Done, int Total, int Percent, bool Complete, string Basis);
+/// <param name="Basis">Course (the levels of the track's first course) or TrackQuiz (a track with no course yet).</param>
+/// <param name="CourseTitle">The first course, for example HTML, when Basis is Course.</param>
+public sealed record LevelProgressDto(
+    string TrackCode, string TrackName, string Level, int Done, int Total, int Percent, bool Complete, string Basis, string? CourseTitle = null);
 
 /// <param name="Open">The student can open the Internship (in a squad, or the level is finished).</param>
 /// <param name="LastProject">The last project the monitor approved, or null.</param>

@@ -51,7 +51,8 @@ public sealed class HubApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(courses.GetProperty("hasTrack").GetBoolean());
         Assert.Equal("FRONTEND", courses.GetProperty("track").GetProperty("code").GetString());
         Assert.Equal("Beginner", courses.GetProperty("level").GetString());
-        Assert.Equal(25m, courses.GetProperty("progressPercent").GetDecimal());
+        // Omar finished HTML and CSS (6 lessons) and Variables: 7 of Frontend's 25 lessons.
+        Assert.Equal(28m, courses.GetProperty("progressPercent").GetDecimal());
 
         Assert.Equal("Sara El-Masry", hub.GetProperty("mentorship").GetProperty("mentor").GetProperty("fullName").GetString());
 
@@ -74,13 +75,13 @@ public sealed class HubApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_track_without_lessons_has_no_progress_or_school_card()
+    public async Task A_track_without_school_links_has_progress_but_no_school_card()
     {
-        // Seeded with UI/UX, which has no lessons in the demo.
+        // Seeded with UI/UX: it has courses now (21 Oct 2026), but none of its lessons links to school.
         var hub = await HubAsync("nour.hassan@juniorhub.demo");
 
         Assert.Equal("UIUX", hub.GetProperty("courses").GetProperty("track").GetProperty("code").GetString());
-        Assert.Equal(JsonValueKind.Null, hub.GetProperty("courses").GetProperty("progressPercent").ValueKind);
+        Assert.Equal(JsonValueKind.Number, hub.GetProperty("courses").GetProperty("progressPercent").ValueKind);
         Assert.Equal(JsonValueKind.Null, hub.GetProperty("thisWeekAtSchool").ValueKind);
     }
 }

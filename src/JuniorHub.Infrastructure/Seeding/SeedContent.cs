@@ -54,10 +54,15 @@ internal sealed record TrackVideoContent(string Title, string FileUrl, string? P
 internal sealed record QuizQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string Explanation);
 
 internal sealed record LearningFile(List<ModuleContent> Modules);
-internal sealed record ModuleContent(string Key, string TrackCode, string Title, List<LessonContent> Lessons);
+/// <summary>A course of a track (decision of 21 Oct 2026): lessons in 3 levels, and an exam per level.</summary>
+internal sealed record ModuleContent(
+    string Key, string TrackCode, string Title, List<LessonContent> Lessons, string? Summary = null, string? IconKey = null,
+    List<LevelExamContent>? Exams = null);
+internal sealed record LevelExamContent(TrackLevel Level, List<ExamQuestionContent> Questions);
+internal sealed record ExamQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string Explanation);
 internal sealed record LessonContent(
     string Key, string Title, string Concept, TrackLevel Level, string VideoUrl, int DurationSeconds,
-    string TryItStarterCode, string TryItExpectedOutput, List<LessonQuestionContent> Questions, LessonLinkContent? Link);
+    string? TryItStarterCode, string? TryItExpectedOutput, List<LessonQuestionContent> Questions, LessonLinkContent? Link);
 internal sealed record LessonQuestionContent(string Prompt, List<string> Options, int CorrectOptionIndex, string HelpIfWrong, bool IsSchoolLinked);
 internal sealed record LessonLinkContent(
     SchoolSubject Subject, int Grade, string Unit, string Title, string CardHeadline, string SchoolExample, string BridgeText,

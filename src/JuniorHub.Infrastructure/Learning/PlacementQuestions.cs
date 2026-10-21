@@ -28,12 +28,16 @@ internal sealed class PlacementQuestions : IPlacementQuestions
             t => (IReadOnlyList<PlacementQuestion>)t.Questions.Select((q, i) => Turn($"{t.TrackCode.ToLowerInvariant()}-{i + 1}", q)).ToList());
     }
 
-    private static PlacementQuestion Turn(string id, QuestionContent q)
+    private static PlacementQuestion Turn(string id, QuestionContent q) =>
+        Turn(id, q.Level, q.Prompt, q.Options, q.CorrectOptionIndex, q.Explanation);
+
+    /// <summary>Turns the options by a fixed amount from the id, so the right answer moves but stays the same between runs.</summary>
+    internal static PlacementQuestion Turn(string id, TrackLevel level, string prompt, IReadOnlyList<string> options, int correctOptionIndex, string explanation)
     {
-        var shift = id.Aggregate(0, (h, c) => (h * 31 + c) & 0x7fffffff) % q.Options.Count;
-        var options = q.Options.Skip(shift).Concat(q.Options.Take(shift)).ToList();
-        var correct = (q.CorrectOptionIndex - shift + q.Options.Count) % q.Options.Count;
-        return new PlacementQuestion(id, q.Level, q.Prompt, options, correct, q.Explanation);
+        var shift = id.Aggregate(0, (h, c) => (h * 31 + c) & 0x7fffffff) % options.Count;
+        var turned = options.Skip(shift).Concat(options.Take(shift)).ToList();
+        var correct = (correctOptionIndex - shift + options.Count) % options.Count;
+        return new PlacementQuestion(id, level, prompt, turned, correct, explanation);
     }
 
     private sealed record PlacementFile(List<TrackContent> Tracks);

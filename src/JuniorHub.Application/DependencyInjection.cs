@@ -69,6 +69,10 @@ public static class DependencyInjection
         services.AddScoped<SubmitTrackQuizHandler>();
         services.AddScoped<SelectTrackHandler>();
         services.AddScoped<GetPlacementTestHandler>();
+        services.AddScoped<CourseAccess>();
+        services.AddScoped<GetTrackCoursesHandler>();
+        services.AddScoped<GetLevelExamHandler>();
+        services.AddScoped<SubmitLevelExamHandler>();
         services.AddScoped<SubmitPlacementTestHandler>();
         services.AddScoped<GetTrackLessonsHandler>();
         services.AddScoped<GetLessonHandler>();

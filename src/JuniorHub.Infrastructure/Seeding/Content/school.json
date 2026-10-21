@@ -9,6 +9,7 @@
   "students": [
     {
       "fullName": "Mohammed Yasser",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Yasser Mahmoud",
@@ -17,6 +18,7 @@
     },
     {
       "fullName": "Omar Khaled",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Khaled Saeed",
@@ -25,6 +27,7 @@
     },
     {
       "fullName": "Nour Hassan",
+      "gender": "Female",
       "className": "9A",
       "parent": {
         "fullName": "Mona Fathy",
@@ -33,6 +36,7 @@
     },
     {
       "fullName": "Youssef Adel",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Adel Ibrahim",
@@ -41,6 +45,7 @@
     },
     {
       "fullName": "Mariam Tarek",
+      "gender": "Female",
       "className": "9A",
       "parent": {
         "fullName": "Hala Mostafa",
@@ -49,6 +54,7 @@
     },
     {
       "fullName": "Ahmed Samir",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Samir Lotfy",
@@ -57,6 +63,7 @@
     },
     {
       "fullName": "Salma Wael",
+      "gender": "Female",
       "className": "9A",
       "parent": {
         "fullName": "Rania Nabil",
@@ -65,6 +72,7 @@
     },
     {
       "fullName": "Karim Ashraf",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Ashraf Galal",
@@ -73,6 +81,7 @@
     },
     {
       "fullName": "Laila Hesham",
+      "gender": "Female",
       "className": "9A",
       "parent": {
         "fullName": "Dina Fawzy",
@@ -81,6 +90,7 @@
     },
     {
       "fullName": "Hamza Ayman",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Ayman Rashad",
@@ -89,6 +99,7 @@
     },
     {
       "fullName": "Farida Sherif",
+      "gender": "Female",
       "className": "9A",
       "parent": {
         "fullName": "Sherif Kamal",
@@ -97,6 +108,7 @@
     },
     {
       "fullName": "Ali Mahmoud",
+      "gender": "Male",
       "className": "9A",
       "parent": {
         "fullName": "Mahmoud Zaki",
@@ -105,6 +117,7 @@
     },
     {
       "fullName": "Jana Amr",
+      "gender": "Female",
       "className": "9B",
       "parent": {
         "fullName": "Amr Hamdy",
@@ -113,6 +126,7 @@
     },
     {
       "fullName": "Mostafa Hany",
+      "gender": "Male",
       "className": "9B",
       "parent": {
         "fullName": "Hany Shawky",
@@ -121,6 +135,7 @@
     },
     {
       "fullName": "Habiba Ehab",
+      "gender": "Female",
       "className": "9B",
       "parent": {
         "fullName": "Noha Salah",
@@ -129,6 +144,7 @@
     },
     {
       "fullName": "Ziad Ramy",
+      "gender": "Male",
       "className": "9B",
       "parent": {
         "fullName": "Ramy Fouad",
@@ -137,6 +153,7 @@
     },
     {
       "fullName": "Malak Osama",
+      "gender": "Female",
       "className": "9B",
       "parent": {
         "fullName": "Ghada Anwar",
@@ -145,6 +162,7 @@
     },
     {
       "fullName": "Adam Walid",
+      "gender": "Male",
       "className": "9B",
       "parent": {
         "fullName": "Walid Naguib",
@@ -153,6 +171,7 @@
     },
     {
       "fullName": "Rana Mohsen",
+      "gender": "Female",
       "className": "9B",
       "parent": {
         "fullName": "Mohsen Badr",
@@ -161,6 +180,7 @@
     },
     {
       "fullName": "Seif Essam",
+      "gender": "Male",
       "className": "9B",
       "parent": {
         "fullName": "Essam Farouk",
@@ -169,6 +189,7 @@
     },
     {
       "fullName": "Hana Magdy",
+      "gender": "Female",
       "className": "9B",
       "parent": {
         "fullName": "Samah Yehia",
@@ -177,6 +198,7 @@
     },
     {
       "fullName": "Yassin Fady",
+      "gender": "Male",
       "className": "9B",
       "parent": {
         "fullName": "Fady Morsy",
@@ -185,6 +207,7 @@
     },
     {
       "fullName": "Lina Bassem",
+      "gender": "Female",
       "className": "9B",
       "parent": {
         "fullName": "Bassem Helmy",
@@ -193,6 +216,7 @@
     },
     {
       "fullName": "Tamer Nader",
+      "gender": "Male",
       "className": "9B",
       "parent": {
         "fullName": "Azza Ramzy",

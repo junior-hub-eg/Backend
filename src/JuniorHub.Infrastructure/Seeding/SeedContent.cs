@@ -40,7 +40,7 @@ internal sealed record SchoolFile(
     SchoolContent School, string DemoStudentEmail, List<StudentContent> Students,
     List<PendingStudentContent> PendingStudents, int ActivationDaysValid);
 internal sealed record SchoolContent(string Key, string Name, string? City, Country Country);
-internal sealed record StudentContent(string FullName, string ClassName, ParentContent Parent);
+internal sealed record StudentContent(string FullName, string ClassName, ParentContent Parent, Gender? Gender = null);
 internal sealed record ParentContent(string FullName, ParentRelation Relation);
 
 /// <summary>A student the school has registered who has not activated the account yet.</summary>

@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using JuniorHub.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static JuniorHub.Tests.Api.TracksApiTests;
 
 namespace JuniorHub.Tests.Api;
@@ -11,6 +14,17 @@ public sealed class GenderApiTests
 
     private static async Task<JsonElement> MeAsync(HttpClient client, string token) =>
         await (await client.GetAsync("/api/v1/me", token)).JsonAsync();
+
+    /// <summary>Makes a demo student one from before the gender question: no gender and no avatar.</summary>
+    private static async Task ForgetGenderAsync(ApiFactory api, string email = ApiFactory.DemoEmail)
+    {
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        var student = await db.Students.SingleAsync(s => s.User.Email == email);
+        db.Entry(student).Property(s => s.Gender).CurrentValue = null;
+        student.PhotoUrl = null;
+        await db.SaveChangesAsync();
+    }
 
     private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     {
@@ -72,6 +86,7 @@ public sealed class GenderApiTests
     {
         await using var api = new ApiFactory();
         var client = api.CreateApiClient();
+        await ForgetGenderAsync(api);
         var token = await client.LoginForTokenAsync();
         Assert.Equal(JsonValueKind.Null, (await MeAsync(client, token)).GetProperty("gender").ValueKind);
 
@@ -99,6 +114,8 @@ public sealed class GenderApiTests
     {
         await using var api = new ApiFactory();
         var client = api.CreateApiClient();
+        await ForgetGenderAsync(api);
+        await ForgetGenderAsync(api, "omar.khaled@juniorhub.demo");
         var token = await client.LoginForTokenAsync();
         await SendAsync(client, HttpMethod.Put, "/api/v1/me/avatar", token, new { avatar = "girl-1-strong" });
 
@@ -117,6 +134,7 @@ public sealed class GenderApiTests
     {
         await using var api = new ApiFactory();
         var client = api.CreateApiClient();
+        await ForgetGenderAsync(api);
         var token = await client.LoginForTokenAsync();
         await SendAsync(client, HttpMethod.Put, "/api/v1/me/gender", token, new { gender = "Male" });
 

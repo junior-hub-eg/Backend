@@ -28,11 +28,34 @@ internal sealed class DemoDataService(
             await AssignMissingMentorsAsync(cancellationToken);
             await AddNewJobsAsync(cancellationToken);
             await SyncLearningContentAsync(cancellationToken);
+            await FillDemoAvatarsAsync(cancellationToken);
             return false;
         }
 
         await LoadAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Demo students loaded before they had a gender and an avatar get the ones from school.json (21 Oct 2026).
+    /// Only empty values are filled, so an avatar a student picked stays.
+    /// </summary>
+    internal async Task FillDemoAvatarsAsync(CancellationToken cancellationToken)
+    {
+        // Only the students are used; the users the builder makes are never saved, so their hash is a placeholder.
+        var seeded = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHash: "not-saved", clock.GetUtcNow().UtcDateTime)
+            .Students.Where(s => s.Gender is not null).ToDictionary(s => s.Id);
+        var ids = seeded.Keys.ToList();
+        var students = await db.Students.Where(s => ids.Contains(s.Id) && (s.Gender == null || s.PhotoUrl == null)).ToListAsync(cancellationToken);
+        if (students.Count == 0) return;
+
+        foreach (var student in students)
+        {
+            var seed = seeded[student.Id];
+            if (student.Gender is null) student.SetGender(seed.Gender!.Value);
+            if (student.PhotoUrl is null && student.Gender == seed.Gender) student.PhotoUrl = seed.PhotoUrl;
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

@@ -5,80 +5,257 @@
   "demoSquadKey": "squad-24",
   "squads": [
     {
-      "key": "squad-24", "name": "Code Hunters",
+      "key": "squad-24",
+      "name": "Code Hunters",
       "projectTitle": "School Events App",
       "projectDescription": "A web app where students see upcoming school events, sign up for activities and get reminders.",
       "members": [
-        { "fullName": "Mohammed Yasser", "role": "Frontend" },
-        { "fullName": "Omar Khaled", "role": "Backend" },
-        { "fullName": "Nour Hassan", "role": "UIUX" },
-        { "fullName": "Youssef Adel", "role": "Testing" }
+        {
+          "fullName": "Mohammed Yasser",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Omar Khaled",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Nour Hassan",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Youssef Adel",
+          "role": "Testing"
+        }
       ],
       "tasks": [
-        { "title": "Design the events list screen", "storyPoints": 3, "assignee": "Nour Hassan", "status": "Done" },
-        { "title": "Create the events database table", "storyPoints": 3, "assignee": "Omar Khaled", "status": "Done" },
-        { "title": "Build the events list page", "storyPoints": 5, "assignee": "Mohammed Yasser", "status": "Done" },
-        { "title": "Write test cases for sign-up", "storyPoints": 2, "assignee": "Youssef Adel", "status": "Done" },
-        { "title": "Add the event details page", "storyPoints": 3, "assignee": "Mohammed Yasser", "status": "Done" },
-        { "title": "Build the sign-up form", "storyPoints": 5, "assignee": "Mohammed Yasser", "status": "Review" },
-        { "title": "Create the sign-up API", "storyPoints": 5, "assignee": "Omar Khaled", "status": "InProgress" },
-        { "title": "Send event reminders", "storyPoints": 3, "assignee": "Youssef Adel", "status": "ToDo" }
+        {
+          "title": "Design the events list screen",
+          "storyPoints": 3,
+          "assignee": "Nour Hassan",
+          "status": "Done"
+        },
+        {
+          "title": "Create the events database table",
+          "storyPoints": 3,
+          "assignee": "Omar Khaled",
+          "status": "Done"
+        },
+        {
+          "title": "Build the events list page",
+          "storyPoints": 5,
+          "assignee": "Mohammed Yasser",
+          "status": "Done"
+        },
+        {
+          "title": "Write test cases for sign-up",
+          "storyPoints": 2,
+          "assignee": "Youssef Adel",
+          "status": "Done"
+        },
+        {
+          "title": "Add the event details page",
+          "storyPoints": 3,
+          "assignee": "Mohammed Yasser",
+          "status": "Done"
+        },
+        {
+          "title": "Build the sign-up form",
+          "storyPoints": 5,
+          "assignee": "Mohammed Yasser",
+          "status": "Review"
+        },
+        {
+          "title": "Create the sign-up API",
+          "storyPoints": 5,
+          "assignee": "Omar Khaled",
+          "status": "InProgress"
+        },
+        {
+          "title": "Send event reminders",
+          "storyPoints": 3,
+          "assignee": "Youssef Adel",
+          "status": "ToDo"
+        }
       ]
     },
     {
-      "key": "squad-07", "name": "Pixel Pirates",
-      "projectTitle": "Library Book Finder", "projectDescription": "Search the school library, see which books are available and reserve one.",
+      "key": "squad-07",
+      "name": "Pixel Pirates",
+      "projectTitle": "Library Book Finder",
+      "projectDescription": "Search the school library, see which books are available and reserve one.",
       "members": [
-        { "fullName": "Mariam Tarek", "role": "Frontend" }, { "fullName": "Ahmed Samir", "role": "Backend" },
-        { "fullName": "Salma Wael", "role": "UIUX" }, { "fullName": "Karim Ashraf", "role": "Data" }
+        {
+          "fullName": "Mariam Tarek",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Ahmed Samir",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Salma Wael",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Karim Ashraf",
+          "role": "Data"
+        }
       ],
       "doneTasks": 7
     },
     {
-      "key": "squad-31", "name": "Debug Divas",
-      "projectTitle": "Homework Planner", "projectDescription": "Plan homework by subject and due date, and tick it off when it is done.",
+      "key": "squad-31",
+      "name": "Debug Divas",
+      "projectTitle": "Homework Planner",
+      "projectDescription": "Plan homework by subject and due date, and tick it off when it is done.",
       "members": [
-        { "fullName": "Laila Hesham", "role": "Frontend" }, { "fullName": "Hamza Ayman", "role": "Backend" },
-        { "fullName": "Farida Sherif", "role": "UIUX" }, { "fullName": "Ali Mahmoud", "role": "Testing" }
+        {
+          "fullName": "Laila Hesham",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Hamza Ayman",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Farida Sherif",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Ali Mahmoud",
+          "role": "Testing"
+        }
       ],
       "doneTasks": 6
     },
     {
-      "key": "squad-12", "name": "Syntax Sorcerers",
-      "projectTitle": "Canteen Menu", "projectDescription": "Show the weekly canteen menu and let students vote for their favourite meal.",
+      "key": "squad-12",
+      "name": "Syntax Sorcerers",
+      "projectTitle": "Canteen Menu",
+      "projectDescription": "Show the weekly canteen menu and let students vote for their favourite meal.",
       "members": [
-        { "fullName": "Jana Amr", "role": "Frontend" }, { "fullName": "Mostafa Hany", "role": "Backend" },
-        { "fullName": "Habiba Ehab", "role": "UIUX" }, { "fullName": "Ziad Ramy", "role": "Mobile" }
+        {
+          "fullName": "Jana Amr",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Mostafa Hany",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Habiba Ehab",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Ziad Ramy",
+          "role": "Mobile"
+        }
       ],
       "doneTasks": 4
     },
     {
-      "key": "squad-18", "name": "Loop Legends",
-      "projectTitle": "Sports Scoreboard", "projectDescription": "Live scores and tables for the school football and basketball leagues.",
+      "key": "squad-18",
+      "name": "Loop Legends",
+      "projectTitle": "Sports Scoreboard",
+      "projectDescription": "Live scores and tables for the school football and basketball leagues.",
       "members": [
-        { "fullName": "Malak Osama", "role": "Frontend" }, { "fullName": "Adam Walid", "role": "Backend" },
-        { "fullName": "Rana Mohsen", "role": "Data" }, { "fullName": "Seif Essam", "role": "Gaming" }
+        {
+          "fullName": "Malak Osama",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Adam Walid",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Rana Mohsen",
+          "role": "Data"
+        },
+        {
+          "fullName": "Seif Essam",
+          "role": "Gaming"
+        }
       ],
       "doneTasks": 4
     },
     {
-      "key": "squad-29", "name": "Array Avengers",
-      "projectTitle": "Lost and Found", "projectDescription": "Report lost items at school and help their owners find them.",
+      "key": "squad-29",
+      "name": "Array Avengers",
+      "projectTitle": "Lost and Found",
+      "projectDescription": "Report lost items at school and help their owners find them.",
       "members": [
-        { "fullName": "Hana Magdy", "role": "Frontend" }, { "fullName": "Yassin Fady", "role": "Backend" },
-        { "fullName": "Lina Bassem", "role": "UIUX" }, { "fullName": "Tamer Nader", "role": "AI" }
+        {
+          "fullName": "Hana Magdy",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Yassin Fady",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Lina Bassem",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Tamer Nader",
+          "role": "AI"
+        }
       ],
       "doneTasks": 3
     }
   ],
   "genericTasks": [
-    { "title": "Design the main screen", "storyPoints": 3 },
-    { "title": "Create the database tables", "storyPoints": 3 },
-    { "title": "Build the main page", "storyPoints": 5 },
-    { "title": "Write test cases", "storyPoints": 2 },
-    { "title": "Build the details page", "storyPoints": 3 },
-    { "title": "Build the form", "storyPoints": 5 },
-    { "title": "Create the API", "storyPoints": 5 },
-    { "title": "Prepare the demo", "storyPoints": 2 }
+    {
+      "title": "Design the main screen",
+      "storyPoints": 3
+    },
+    {
+      "title": "Create the database tables",
+      "storyPoints": 3
+    },
+    {
+      "title": "Build the main page",
+      "storyPoints": 5
+    },
+    {
+      "title": "Write test cases",
+      "storyPoints": 2
+    },
+    {
+      "title": "Build the details page",
+      "storyPoints": 3
+    },
+    {
+      "title": "Build the form",
+      "storyPoints": 5
+    },
+    {
+      "title": "Create the API",
+      "storyPoints": 5
+    },
+    {
+      "title": "Prepare the demo",
+      "storyPoints": 2
+    }
+  ],
+  "pastProjects": [
+    {
+      "key": "past-quiz-quest",
+      "name": "Quiz Questers",
+      "projectTitle": "Class Quiz Game",
+      "projectDescription": "A quiz game for revision: the teacher adds questions and classes compete in rounds with a live score board.",
+      "membersOf": "squad-24",
+      "endedDaysAgo": 40,
+      "lengthDays": 28
+    },
+    {
+      "key": "past-lost-found",
+      "name": "Bug Busters",
+      "projectTitle": "School Lost & Found",
+      "projectDescription": "A board where students post things they lost or found at school, with photos and a simple claim button.",
+      "membersOf": "squad-24",
+      "endedDaysAgo": 90,
+      "lengthDays": 28
+    }
   ]
 }

@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<AbandonInterviewHandler>();
         services.AddScoped<GetCurrentDiscoveryHandler>();
         services.AddScoped<GetSquadHandler>();
+        services.AddScoped<GetMyProjectsHandler>();
+        services.AddScoped<GetMyProjectHandler>();
         services.AddScoped<GetInternshipAccessHandler>();
         services.AddScoped<JoinSquadHandler>();
         services.AddScoped<CreateTaskHandler>();

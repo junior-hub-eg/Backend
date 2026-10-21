@@ -149,6 +149,7 @@ public sealed class GetLeaderboardHandler(ICurrentStudent currentStudent, IInter
 public static class InternsErrors
 {
     public static readonly Error NoSquad = new("NO_SQUAD", "You are not in a squad yet.", ErrorType.NotFound);
+    public static readonly Error ProjectNotFound = new("PROJECT_NOT_FOUND", "We could not find this project among yours.", ErrorType.NotFound);
     public static readonly Error NoActiveSprint = new("NO_ACTIVE_SPRINT", "Your squad has no sprint running right now.", ErrorType.NotFound);
     public static readonly Error TaskNotFound = new("TASK_NOT_FOUND", "We could not find this task in your squad's sprint.", ErrorType.NotFound);
     public static readonly Error AlreadyInSquad = new("ALREADY_IN_SQUAD", "You are already in a squad.", ErrorType.Conflict);

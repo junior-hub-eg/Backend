@@ -48,7 +48,9 @@ public sealed class DemoSeedTests : IDisposable
         Assert.Equal(9, _seed.Mentors.Count);
         Assert.All(_seed.Tracks, t => Assert.Contains(_seed.Mentors, m => m.TrackId == t.Id));
         Assert.True(_seed.Mentors.Count(m => m.TrackId == TrackId("FRONTEND")) >= 2);
-        Assert.Equal(6, _seed.Squads.Count);
+        // 6 squads working now, and 2 completed projects of the demo squad's members for My Projects.
+        Assert.Equal(6, _seed.Squads.Count(s => s.ProjectStatus != ProjectStatus.Completed));
+        Assert.Equal(2, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.Completed));
         Assert.All(_seed.Sprints, s => Assert.Equal(8, _seed.SquadTasks.Count(t => t.SprintId == s.Id)));
         Assert.Equal(8, _seed.JobPostings.Count);
         Assert.Equal(_seed.Tracks.Select(t => t.Id).Order(), _seed.JobPostings.Select(j => j.TrackId).Distinct().Order());
@@ -138,7 +140,9 @@ public sealed class DemoSeedTests : IDisposable
             Assert.Contains(_seed.StudentBadges, b => b.StudentId == progress.StudentId && b.BadgeId == link.BadgeId);
         }
 
-        foreach (var task in _seed.SquadTasks.Where(t => t.Status == SquadTaskStatus.Done))
+        // Past projects are history for My Projects and add no XP.
+        var activeSprints = _seed.Sprints.Where(s => s.Status == SprintStatus.Active).Select(s => s.Id).ToHashSet();
+        foreach (var task in _seed.SquadTasks.Where(t => t.Status == SquadTaskStatus.Done && activeSprints.Contains(t.SprintId)))
             Assert.Contains(_seed.XpTransactions, x => x.StudentId == task.AssigneeStudentId && x.Reason == XpReason.TaskDone && x.SourceId == task.Id);
     }
 
@@ -238,14 +242,15 @@ public sealed class DemoSeedTests : IDisposable
 
     private decimal Progress(Guid squadId)
     {
-        var sprint = _seed.Sprints.Single(s => s.SquadId == squadId);
+        var sprint = _seed.Sprints.Single(s => s.SquadId == squadId && s.Status == SprintStatus.Active);
         var tasks = _seed.SquadTasks.Where(t => t.SprintId == sprint.Id).ToList();
         return Sprint.CalculateProgressPercent(tasks.Count(t => t.Status == SquadTaskStatus.Done), tasks.Count);
     }
 
     /// <summary>FR-INT-06: by progress, ties by name.</summary>
     private int Rank(Guid squadId) =>
-        _seed.Squads.OrderByDescending(s => Progress(s.Id)).ThenBy(s => s.Name, StringComparer.Ordinal)
+        _seed.Squads.Where(s => _seed.Sprints.Any(p => p.SquadId == s.Id && p.Status == SprintStatus.Active))
+            .OrderByDescending(s => Progress(s.Id)).ThenBy(s => s.Name, StringComparer.Ordinal)
             .Select(s => s.Id).ToList().IndexOf(squadId) + 1;
 
     /// <summary>Evaluates the filters used by this model's filtered unique indexes (DR-02, DR-03, DR-09).</summary>

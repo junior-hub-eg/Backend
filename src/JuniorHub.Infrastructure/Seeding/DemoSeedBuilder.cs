@@ -395,6 +395,74 @@ internal sealed class DemoSeedBuilder
                 }
             }
         }
+
+        AddPastProjects(monitorPicker, monitors);
+    }
+
+    /// <summary>
+    /// Completed projects of earlier squads, so My Projects has a history: the members left when the monitor approved the
+    /// project, every task is Done in one closed sprint. No XP is added, so the demo students' totals stay as planned.
+    /// </summary>
+    private void AddPastProjects(Random monitorPicker, List<Mentor> monitors)
+    {
+        var content = _content.Squads;
+        foreach (var p in content.PastProjects ?? [])
+        {
+            var members = content.Squads.Single(s => s.Key == p.MembersOf).Members;
+            var endUtc = _now.Date.AddDays(-p.EndedDaysAgo).AddHours(14);
+            var startUtc = endUtc.AddDays(-p.LengthDays);
+
+            var squad = new Squad
+            {
+                Id = SeedIds.For("squad", p.Key),
+                SchoolId = _seed.SchoolId,
+                Name = p.Name,
+                ProjectTitle = p.ProjectTitle,
+                ProjectDescription = p.ProjectDescription,
+                MonitorId = monitors.Count > 0 ? monitors[monitorPicker.Next(monitors.Count)].Id : null,
+                ProjectStatus = ProjectStatus.Completed,
+                CompletedUtc = endUtc,
+            };
+            _seed.Squads.Add(squad);
+
+            _seed.SquadMembers.AddRange(members.Select(m => new SquadMember
+            {
+                Id = SeedIds.For("squad-member", $"{p.Key}/{Student(m.FullName).Id}"),
+                SquadId = squad.Id,
+                StudentId = Student(m.FullName).Id,
+                Role = m.Role,
+                JoinedUtc = startUtc,
+                SubmittedUtc = endUtc.AddDays(-1),
+                LeftUtc = endUtc,
+            }));
+
+            var sprint = new Sprint
+            {
+                Id = SeedIds.For("sprint", $"{p.Key}/Sprint 1"),
+                SquadId = squad.Id,
+                Name = "Sprint 1",
+                StartDate = DateOnly.FromDateTime(startUtc),
+                EndDate = DateOnly.FromDateTime(endUtc),
+                Status = SprintStatus.Closed,
+            };
+            _seed.Sprints.Add(sprint);
+
+            var names = members.Select(m => m.FullName).ToList();
+            foreach (var (t, index) in content.GenericTasks.Select((t, i) => (t, i)))
+            {
+                var task = new SquadTask
+                {
+                    Id = SeedIds.For("squad-task", $"{p.Key}/{index + 1}"),
+                    SprintId = sprint.Id,
+                    AssigneeStudentId = Student(names[index % names.Count]).Id,
+                    Title = t.Title,
+                    StoryPoints = t.StoryPoints,
+                    SortOrder = index + 1,
+                };
+                task.SeedStatus(SquadTaskStatus.Done, startUtc.AddDays(2 + index * 3));
+                _seed.SquadTasks.Add(task);
+            }
+        }
     }
 
     /// <summary>

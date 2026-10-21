@@ -80,13 +80,14 @@ public sealed class GetMentorHandler(ICurrentStudent currentStudent, IMentorship
 }
 
 /// <summary>FR-MEN-04: the student's mentor in each track, the one of the track in focus, and the history.</summary>
-public sealed class GetMyMentorHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship, IStudentRepository students)
+public sealed class GetMyMentorHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship, ILearningRepository learning, IStudentRepository students)
 {
     public async Task<Result<MyMentorDto>> HandleAsync(CancellationToken cancellationToken)
     {
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
-        return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId, cancellationToken);
+        return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId,
+            await MyTracks.IdsAsync(learning, student.Id, cancellationToken), cancellationToken);
     }
 }
 
@@ -120,7 +121,8 @@ public sealed class ChooseMentorHandler(
         mentorship.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.MentorChosen, $"Chose {mentor.FullName} as mentor", mentor.Id, now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId, cancellationToken);
+        return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId,
+            await MyTracks.IdsAsync(learning, student.Id, cancellationToken), cancellationToken);
     }
 }
 
@@ -135,7 +137,9 @@ internal static class MyMentor
     public static async Task<IReadOnlySet<Guid>> CurrentIdsAsync(IMentorshipRepository mentorship, Guid studentId, CancellationToken cancellationToken) =>
         (await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Where(a => a.IsCurrent).Select(a => a.MentorId).ToHashSet();
 
-    public static async Task<MyMentorDto> LoadAsync(IMentorshipRepository mentorship, Guid studentId, Guid? focusTrackId, CancellationToken cancellationToken)
+    /// <param name="myTrackIds">The tracks the student learns: a mentor of another track (an old assignment) is history only.</param>
+    public static async Task<MyMentorDto> LoadAsync(
+        IMentorshipRepository mentorship, Guid studentId, Guid? focusTrackId, IReadOnlyCollection<Guid> myTrackIds, CancellationToken cancellationToken)
     {
         var assignments = await mentorship.GetAssignmentsAsync(studentId, cancellationToken);
         var history = new List<(MentorAssignmentDto Dto, Guid TrackId)>();
@@ -145,7 +149,7 @@ internal static class MyMentor
             if (mentor is not null) history.Add((new MentorAssignmentDto(MentorDto.From(mentor, a.IsCurrent), a.StartedUtc, a.EndedUtc), a.TrackId));
         }
 
-        var current = history.Where(h => h.Dto.EndedUtc is null).ToList();
+        var current = history.Where(h => h.Dto.EndedUtc is null && myTrackIds.Contains(h.TrackId)).ToList();
         var focus = current.FirstOrDefault(h => h.TrackId == focusTrackId).Dto ?? current.FirstOrDefault().Dto;
         return new MyMentorDto(focus, current.Select(h => h.Dto).ToList(), history.Select(h => h.Dto).ToList());
     }

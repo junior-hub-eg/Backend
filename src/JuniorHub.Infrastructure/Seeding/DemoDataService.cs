@@ -25,6 +25,7 @@ internal sealed class DemoDataService(
         if (await db.Schools.AnyAsync(cancellationToken))
         {
             await AddNewMentorsAsync(cancellationToken);
+            await AssignMissingMentorsAsync(cancellationToken);
             return false;
         }
 
@@ -70,6 +71,35 @@ internal sealed class DemoDataService(
             db.Users.AddRange(SeedContent.Read<MentorsFile>("mentors.json").Mentors
                 .Where(m => !withAccount.Contains(SeedIds.For("mentor", m.Key)))
                 .Select(m => Domain.People.User.CreateMentor(SeedIds.For("mentor", m.Key), DemoSeedBuilder.MentorEmail(m.Key), hash, m.FullName, now)));
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// A student learning a track with no mentor in it (they chose it before mentors were per track) gets the track's
+    /// mentor with the fewest students, then the best rated, as choosing a track does now.
+    /// </summary>
+    internal async Task AssignMissingMentorsAsync(CancellationToken cancellationToken)
+    {
+        var missing = await db.StudentTracks
+            .Where(t => t.Status == StudentTrackStatus.Active)
+            .Where(t => !db.MentorAssignments.Any(a => a.StudentId == t.StudentId && a.TrackId == t.TrackId && a.EndedUtc == null))
+            .Select(t => new { t.StudentId, t.TrackId })
+            .ToListAsync(cancellationToken);
+        if (missing.Count == 0) return;
+
+        var mentors = await db.Mentors.Where(m => m.IsActive)
+            .Select(m => new { m.Id, m.TrackId, m.Rating, m.FullName, Load = db.MentorAssignments.Count(a => a.MentorId == m.Id && a.EndedUtc == null) })
+            .ToListAsync(cancellationToken);
+        var load = mentors.ToDictionary(m => m.Id, m => m.Load);
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var gap in missing)
+        {
+            var best = mentors.Where(m => m.TrackId == gap.TrackId)
+                .OrderBy(m => load[m.Id]).ThenByDescending(m => m.Rating).ThenBy(m => m.FullName).FirstOrDefault();
+            if (best is null) continue;
+            db.MentorAssignments.Add(new Domain.Mentorship.MentorAssignment(gap.StudentId, best.Id, gap.TrackId, now));
+            load[best.Id]++;
         }
         await db.SaveChangesAsync(cancellationToken);
     }

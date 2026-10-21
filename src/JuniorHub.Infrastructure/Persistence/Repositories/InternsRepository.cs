@@ -132,8 +132,9 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
 
     public async Task<IReadOnlyList<SquadStanding>> GetStandingsAsync(Guid schoolId, CancellationToken cancellationToken)
     {
+        // Only squads working in a sprint now: completed projects leave the board.
         var squads = await db.Squads.AsNoTracking()
-            .Where(s => s.SchoolId == schoolId)
+            .Where(s => s.SchoolId == schoolId && s.Sprints.Any(p => p.Status == SprintStatus.Active))
             .Select(s => new
             {
                 s.Id,

@@ -73,14 +73,26 @@ public sealed class SendAssistantMessageHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        var links = answer is null ? [] : await WithLessonTracksAsync(CleanLinks(answer.Links), cancellationToken);
         return new AssistantReplyResponse(
             conversation.Id,
             AssistantViews.Message(question),
             AssistantViews.Message(reply),
             answer is null ? [] : CleanSuggestions(answer.Suggestions),
-            answer is null ? [] : CleanLinks(answer.Links),
+            links,
             IsFallback: answer is null,
             CanContinue: !conversation.IsFull);
+    }
+
+    /// <summary>Lesson links get their track code, for the page address; a link to a lesson that does not exist is dropped.</summary>
+    private async Task<List<AssistantLink>> WithLessonTracksAsync(List<AssistantLink> links, CancellationToken cancellationToken)
+    {
+        var lessonIds = links.Where(l => l.Kind == "lesson").Select(l => Guid.Parse(l.Ref)).ToList();
+        var tracks = await conversations.GetLessonTrackCodesAsync(lessonIds, cancellationToken);
+        return links
+            .Where(l => l.Kind != "lesson" || tracks.ContainsKey(Guid.Parse(l.Ref)))
+            .Select(l => l.Kind == "lesson" ? l with { TrackCode = tracks[Guid.Parse(l.Ref)] } : l with { TrackCode = null })
+            .ToList();
     }
 
     private static List<string> CleanSuggestions(IReadOnlyList<string> suggestions) =>

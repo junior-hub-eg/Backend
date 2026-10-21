@@ -26,7 +26,8 @@ public sealed record AssistantAiReply(
 
 /// <summary>A page the reply points to. Kind: lesson, track, mentor, squad, discovery, achievements or jobs.</summary>
 /// <param name="Ref">Lesson id, track code or mentor id; empty for the pages without one.</param>
-public sealed record AssistantLink(string Kind, string Ref, string Label);
+/// <param name="TrackCode">Lesson links only: the lesson's track, which its page address needs. Set by the backend.</param>
+public sealed record AssistantLink(string Kind, string Ref, string Label, string? TrackCode = null);
 
 // ----- The student's data sent with every question (docs/assistant-ai-contract.md, "AssistantContext") ------------
 // Only what the student may see about themselves. No name, email, school, class or parent; teammates by first name only,

@@ -131,7 +131,8 @@ public sealed class RecordingAssistantClient : IAssistantAiClient
             ? AiCallResult<AssistantAiReply>.Failed("timeout")
             : AiCallResult<AssistantAiReply>.Ok(new AssistantAiReply(
                 "تمام", ["سؤال تاني؟", new string('s', 81)],
-                [new AssistantLink("lesson", Guid.NewGuid().ToString(), "Functions"), new AssistantLink("lesson", "not-an-id", ""),
+                [new AssistantLink("lesson", request.Context.Learning?.Lessons[0].Id.ToString() ?? "", "First lesson"),
+                 new AssistantLink("lesson", Guid.NewGuid().ToString(), "No such lesson"), new AssistantLink("lesson", "not-an-id", ""),
                  new AssistantLink("squad", "", "Squad"), new AssistantLink("track", "frontend", "")],
                 AssistantTopic.SmallTalk, "assistant@v1", "test-model")));
     }
@@ -213,7 +214,12 @@ public sealed class AssistantContextApiTests(RecordingAssistantApiFactory factor
         var (_, response) = await AskAsync("youssef.adel@juniorhub.demo");
 
         Assert.Equal(["سؤال تاني؟"], response.GetProperty("suggestions").EnumerateArray().Select(s => s.GetString()));
-        Assert.Equal(["lesson", "squad"], response.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("kind").GetString()));
+        var links = response.GetProperty("links").EnumerateArray().ToList();
+        Assert.Equal(["lesson", "squad"], links.Select(l => l.GetProperty("kind").GetString()));
+        // A lesson link carries its track, for the page address; a lesson that does not exist is dropped.
+        Assert.Equal("First lesson", links[0].GetProperty("label").GetString());
+        Assert.False(string.IsNullOrEmpty(links[0].GetProperty("trackCode").GetString()));
+        Assert.Equal(JsonValueKind.Null, links[1].GetProperty("trackCode").ValueKind);
     }
 }
 

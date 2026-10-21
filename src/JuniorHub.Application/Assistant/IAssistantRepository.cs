@@ -11,6 +11,9 @@ public interface IAssistantRepository
     Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(Guid studentId, int take, CancellationToken cancellationToken);
 
     void Add(AssistantConversation conversation);
+
+    /// <summary>The track code of each of these lessons that exists.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetLessonTrackCodesAsync(IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken);
 }
 
 public sealed record AssistantConversationSummary(Guid Id, string Title, DateTime StartedUtc, DateTime LastMessageUtc, int MessageCount);

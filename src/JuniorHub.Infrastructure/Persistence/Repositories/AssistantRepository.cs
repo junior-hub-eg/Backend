@@ -19,4 +19,14 @@ internal sealed class AssistantRepository(JuniorHubDbContext db) : IAssistantRep
             .ToListAsync(cancellationToken);
 
     public void Add(AssistantConversation conversation) => db.AssistantConversations.Add(conversation);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetLessonTrackCodesAsync(
+        IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken)
+    {
+        if (lessonIds.Count == 0) return new Dictionary<Guid, string>();
+        return await db.Lessons.AsNoTracking()
+            .Where(l => lessonIds.Contains(l.Id))
+            .Select(l => new { l.Id, l.Module.Track.Code })
+            .ToDictionaryAsync(l => l.Id, l => l.Code, cancellationToken);
+    }
 }

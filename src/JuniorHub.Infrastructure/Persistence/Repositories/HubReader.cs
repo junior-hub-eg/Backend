@@ -53,6 +53,8 @@ internal sealed class HubReader(JuniorHubDbContext db) : IHubReader
 
         var mentor = await db.MentorAssignments.AsNoTracking()
             .Where(a => a.StudentId == studentId && a.EndedUtc == null)
+            // Only mentors of the tracks the student learns, not an old assignment in another track.
+            .Where(a => db.StudentTracks.Any(t => t.StudentId == studentId && t.TrackId == a.TrackId && t.Status == StudentTrackStatus.Active))
             // One mentor per track: the hub shows the one of the track in focus.
             .OrderByDescending(a => a.TrackId == student.ActiveTrackId).ThenByDescending(a => a.StartedUtc)
             .Select(a => new MentorFacts(a.Mentor.Id, a.Mentor.FullName, a.Mentor.Title, a.Mentor.PhotoUrl))

@@ -1,41 +1,284 @@
 {
   "disclaimer": "Practice only. These are not real jobs.",
   "commonQuestions": [
-    { "prompt": "Your team gives you a big task. What do you do first?", "options": ["Start coding straight away", "Break it into small steps and plan them", "Wait for someone else to start"], "correctOptionIndex": 1, "feedback": "Breaking big work into small steps makes it easier to plan and finish." },
-    { "prompt": "A teammate comments on your work and suggests a change. How do you respond?", "options": ["Read it, ask questions if needed and improve the work", "Ignore it", "Delete your work"], "correctOptionIndex": 0, "feedback": "Good team members welcome feedback and use it to improve." },
-    { "prompt": "You find a mistake in your own work after you shared it. What do you do?", "options": ["Hide it", "Blame the team", "Tell the team, fix it and explain what changed"], "correctOptionIndex": 2, "feedback": "Being open about mistakes builds trust and gets them fixed faster." }
+    {
+      "prompt": "Your team gives you a big task. What do you do first?",
+      "options": [
+        "Start coding straight away",
+        "Break it into small steps and plan them",
+        "Wait for someone else to start"
+      ],
+      "correctOptionIndex": 1,
+      "feedback": "Breaking big work into small steps makes it easier to plan and finish."
+    },
+    {
+      "prompt": "A teammate comments on your work and suggests a change. How do you respond?",
+      "options": [
+        "Read it, ask questions if needed and improve the work",
+        "Ignore it",
+        "Delete your work"
+      ],
+      "correctOptionIndex": 0,
+      "feedback": "Good team members welcome feedback and use it to improve."
+    },
+    {
+      "prompt": "You find a mistake in your own work after you shared it. What do you do?",
+      "options": [
+        "Hide it",
+        "Blame the team",
+        "Tell the team, fix it and explain what changed"
+      ],
+      "correctOptionIndex": 2,
+      "feedback": "Being open about mistakes builds trust and gets them fixed faster."
+    }
   ],
   "jobs": [
     {
-      "key": "pixel-lane-frontend", "companyName": "Pixel Lane Studio", "role": "Junior Frontend Developer", "trackCode": "FRONTEND", "level": "Beginner",
-      "skills": "HTML, CSS, JavaScript", "description": "Pixel Lane Studio builds websites for local shops. In this practice role you would turn designs into web pages and fix small layout problems.",
+      "key": "pixel-lane-frontend",
+      "companyName": "Pixel Lane Studio",
+      "role": "Junior Frontend Developer",
+      "trackCode": "FRONTEND",
+      "level": "Beginner",
+      "skills": "HTML, CSS, JavaScript",
+      "description": "Pixel Lane Studio builds websites for local shops. In this practice role you would turn designs into web pages and fix small layout problems.",
       "questions": [
-        { "prompt": "A button looks right on a laptop but is cut off on a phone. What do you check first?", "options": ["The page layout on small screens", "The database", "The company logo"], "correctOptionIndex": 0, "feedback": "Layout problems on phones usually come from styles that do not adapt to small screens." },
-        { "prompt": "What does this code print? let a = 3; console.log(a * 2);", "options": ["32", "6", "a2"], "correctOptionIndex": 1, "feedback": "a holds 3, so a * 2 is 6." }
+        {
+          "prompt": "A button looks right on a laptop but is cut off on a phone. What do you check first?",
+          "options": [
+            "The page layout on small screens",
+            "The database",
+            "The company logo"
+          ],
+          "correctOptionIndex": 0,
+          "feedback": "Layout problems on phones usually come from styles that do not adapt to small screens."
+        },
+        {
+          "prompt": "What does this code print? let a = 3; console.log(a * 2);",
+          "options": [
+            "32",
+            "6",
+            "a2"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "a holds 3, so a * 2 is 6."
+        }
       ]
     },
     {
-      "key": "bright-canvas-uiux", "companyName": "Bright Canvas Design", "role": "Junior UI/UX Designer", "trackCode": "UIUX", "level": "Beginner",
-      "skills": "Sketching, Figma, Colour and layout", "description": "Bright Canvas Design creates apps for schools. In this practice role you would sketch screens and test them with students.",
+      "key": "bright-canvas-uiux",
+      "companyName": "Bright Canvas Design",
+      "role": "Junior UI/UX Designer",
+      "trackCode": "UIUX",
+      "level": "Beginner",
+      "skills": "Sketching, Figma, Colour and layout",
+      "description": "Bright Canvas Design creates apps for schools. In this practice role you would sketch screens and test them with students.",
       "questions": [
-        { "prompt": "Students cannot find the Submit button. What is the best fix?", "options": ["Make it bigger and place it where people expect it", "Hide it in a menu", "Change the font only"], "correctOptionIndex": 0, "feedback": "Important actions should be easy to see and in a familiar place." },
-        { "prompt": "Why test a design with real users?", "options": ["It is a rule", "To see where people get confused", "To make the design slower"], "correctOptionIndex": 1, "feedback": "Watching real users shows problems designers do not notice themselves." }
+        {
+          "prompt": "Students cannot find the Submit button. What is the best fix?",
+          "options": [
+            "Make it bigger and place it where people expect it",
+            "Hide it in a menu",
+            "Change the font only"
+          ],
+          "correctOptionIndex": 0,
+          "feedback": "Important actions should be easy to see and in a familiar place."
+        },
+        {
+          "prompt": "Why test a design with real users?",
+          "options": [
+            "It is a rule",
+            "To see where people get confused",
+            "To make the design slower"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "Watching real users shows problems designers do not notice themselves."
+        }
       ]
     },
     {
-      "key": "nile-numbers-data", "companyName": "Nile Numbers", "role": "Junior Data Analyst", "trackCode": "DATA", "level": "Beginner",
-      "skills": "Spreadsheets, Charts, Basic statistics", "description": "Nile Numbers helps small businesses understand their sales. In this practice role you would clean data and make simple charts.",
+      "key": "nile-numbers-data",
+      "companyName": "Nile Numbers",
+      "role": "Junior Data Analyst",
+      "trackCode": "DATA",
+      "level": "Beginner",
+      "skills": "Spreadsheets, Charts, Basic statistics",
+      "description": "Nile Numbers helps small businesses understand their sales. In this practice role you would clean data and make simple charts.",
       "questions": [
-        { "prompt": "Which chart best shows sales over 12 months?", "options": ["A pie chart", "A line chart", "A single number"], "correctOptionIndex": 1, "feedback": "Line charts show how a value changes over time." },
-        { "prompt": "Sales were 10, 20 and 30. What is the average?", "options": ["60", "30", "20"], "correctOptionIndex": 2, "feedback": "(10 + 20 + 30) ÷ 3 = 20." }
+        {
+          "prompt": "Which chart best shows sales over 12 months?",
+          "options": [
+            "A pie chart",
+            "A line chart",
+            "A single number"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "Line charts show how a value changes over time."
+        },
+        {
+          "prompt": "Sales were 10, 20 and 30. What is the average?",
+          "options": [
+            "60",
+            "30",
+            "20"
+          ],
+          "correctOptionIndex": 2,
+          "feedback": "(10 + 20 + 30) ÷ 3 = 20."
+        }
       ]
     },
     {
-      "key": "careful-code-testing", "companyName": "Careful Code Lab", "role": "Junior Software Tester", "trackCode": "TESTING", "level": "Intermediate",
-      "skills": "Attention to detail, Writing test cases, Bug reports", "description": "Careful Code Lab tests apps before they are released. In this practice role you would find bugs and write clear reports.",
+      "key": "careful-code-testing",
+      "companyName": "Careful Code Lab",
+      "role": "Junior Software Tester",
+      "trackCode": "TESTING",
+      "level": "Intermediate",
+      "skills": "Attention to detail, Writing test cases, Bug reports",
+      "description": "Careful Code Lab tests apps before they are released. In this practice role you would find bugs and write clear reports.",
       "questions": [
-        { "prompt": "An age field accepts the value -5. What do you do?", "options": ["Report it as a bug with the steps to repeat it", "Nothing, it is fine", "Fix the code yourself without telling anyone"], "correctOptionIndex": 0, "feedback": "Ages cannot be negative, so this is a bug worth a clear report." },
-        { "prompt": "Which is the most useful bug report title?", "options": ["It is broken", "Login fails when the password has a space", "Help"], "correctOptionIndex": 1, "feedback": "A good title says what fails and when." }
+        {
+          "prompt": "An age field accepts the value -5. What do you do?",
+          "options": [
+            "Report it as a bug with the steps to repeat it",
+            "Nothing, it is fine",
+            "Fix the code yourself without telling anyone"
+          ],
+          "correctOptionIndex": 0,
+          "feedback": "Ages cannot be negative, so this is a bug worth a clear report."
+        },
+        {
+          "prompt": "Which is the most useful bug report title?",
+          "options": [
+            "It is broken",
+            "Login fails when the password has a space",
+            "Help"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "A good title says what fails and when."
+        }
+      ]
+    },
+    {
+      "key": "cairo-cloud-backend",
+      "companyName": "Cairo Cloud Works",
+      "role": "Junior Backend Developer",
+      "trackCode": "BACKEND",
+      "level": "Beginner",
+      "skills": "APIs, Databases, C# or Python",
+      "description": "Cairo Cloud Works builds the servers behind delivery apps. In this practice role you would add simple API endpoints and save data in a database.",
+      "questions": [
+        {
+          "prompt": "An app asks the server for a user that does not exist. Which response fits best?",
+          "options": [
+            "200 OK with an empty page",
+            "404 Not Found",
+            "500 Server Error"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "404 tells the app that the thing it asked for does not exist."
+        },
+        {
+          "prompt": "Where should an app keep its users' passwords?",
+          "options": [
+            "In plain text so they are easy to read",
+            "As a secure hash in the database",
+            "In the website's JavaScript"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "Passwords are stored as a secure hash so nobody can read them, even if the database leaks."
+        }
+      ]
+    },
+    {
+      "key": "pocket-apps-mobile",
+      "companyName": "Pocket Apps Co.",
+      "role": "Junior Mobile Developer",
+      "trackCode": "MOBILE",
+      "level": "Beginner",
+      "skills": "Flutter or React Native, Screen layouts, Testing on phones",
+      "description": "Pocket Apps Co. makes mobile apps for sports clubs. In this practice role you would build simple screens and test them on different phones.",
+      "questions": [
+        {
+          "prompt": "Your app looks fine on a big phone but text overlaps on a small one. What do you do?",
+          "options": [
+            "Use layouts that adapt to the screen size",
+            "Tell users to buy a bigger phone",
+            "Make the text smaller everywhere"
+          ],
+          "correctOptionIndex": 0,
+          "feedback": "Flexible layouts let the same screen work on phones of every size."
+        },
+        {
+          "prompt": "The app needs the camera. When should it ask for permission?",
+          "options": [
+            "When the app is installed, for everything at once",
+            "When the user taps the feature that needs the camera",
+            "Never, it can use the camera without asking"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "Asking at the moment it is needed explains why, so users are more likely to agree."
+        }
+      ]
+    },
+    {
+      "key": "smart-nile-ai",
+      "companyName": "Smart Nile Labs",
+      "role": "Junior AI Engineer",
+      "trackCode": "AI",
+      "level": "Beginner",
+      "skills": "Python, Data preparation, Training simple models",
+      "description": "Smart Nile Labs builds models that sort photos of plants. In this practice role you would prepare data and check how well a model works.",
+      "questions": [
+        {
+          "prompt": "Why do we keep some data aside as a test set?",
+          "options": [
+            "To check the model on data it has not seen",
+            "To make training faster",
+            "Because we have too much data"
+          ],
+          "correctOptionIndex": 0,
+          "feedback": "A test set shows how the model works on new data, not just data it memorised."
+        },
+        {
+          "prompt": "A model is 99% accurate on training data but 60% on new data. What is the likely problem?",
+          "options": [
+            "Underfitting",
+            "Overfitting",
+            "The computer is too slow"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "Overfitting means the model memorised the training data instead of learning the pattern."
+        }
+      ]
+    },
+    {
+      "key": "pyramid-play-gaming",
+      "companyName": "Pyramid Play Games",
+      "role": "Junior Game Developer",
+      "trackCode": "GAMING",
+      "level": "Beginner",
+      "skills": "Unity or Godot, Game logic, Playtesting",
+      "description": "Pyramid Play Games makes small puzzle games. In this practice role you would code simple game rules and fix bugs that players report.",
+      "questions": [
+        {
+          "prompt": "Players say the character moves faster on fast computers. What is the fix?",
+          "options": [
+            "Multiply the movement by the time since the last frame",
+            "Lower the screen resolution",
+            "Remove the movement"
+          ],
+          "correctOptionIndex": 0,
+          "feedback": "Using the frame time (delta time) makes speed the same on every computer."
+        },
+        {
+          "prompt": "What is the best way to find out if a level is too hard?",
+          "options": [
+            "Guess",
+            "Watch real players try it (playtesting)",
+            "Make it easier for everyone without checking"
+          ],
+          "correctOptionIndex": 1,
+          "feedback": "Playtesting shows where real players get stuck."
+        }
       ]
     }
   ]

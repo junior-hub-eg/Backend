@@ -10,6 +10,7 @@ using JuniorHub.Application.Hub;
 using JuniorHub.Application.Interns;
 using JuniorHub.Application.Learning;
 using JuniorHub.Application.Mentorship;
+using JuniorHub.Application.Recruitment;
 using JuniorHub.Application.Students;
 using JuniorHub.Infrastructure.Auth;
 using JuniorHub.Infrastructure.DiscoveryAi;
@@ -87,6 +88,7 @@ public static class DependencyInjection
         services.AddSingleton<IProjectCatalog, ProjectCatalog>();
         services.AddScoped<ILearningRepository, LearningRepository>();
         services.AddScoped<IMentorshipRepository, MentorshipRepository>();
+        services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
 
         // Track Discovery: the in-process mock until the AI service is ready, then DiscoveryAi__Mode=Http.
         services.Configure<DiscoveryOptions>(configuration.GetSection(DiscoveryOptions.SectionName));

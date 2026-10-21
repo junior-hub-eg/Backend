@@ -8,6 +8,7 @@ using JuniorHub.Application.Hub;
 using JuniorHub.Application.Interns;
 using JuniorHub.Application.Learning;
 using JuniorHub.Application.Mentorship;
+using JuniorHub.Application.Recruitment;
 using JuniorHub.Application.Students;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,6 +57,12 @@ public static class DependencyInjection
         services.AddScoped<GetTasksHandler>();
         services.AddScoped<MoveTaskHandler>();
         services.AddScoped<GetLeaderboardHandler>();
+        services.AddScoped<GetJobsHandler>();
+        services.AddScoped<GetJobHandler>();
+        services.AddScoped<ApplyToJobHandler>();
+        services.AddScoped<SubmitInterviewHandler>();
+        services.AddScoped<GetMyCertificatesHandler>();
+        services.AddScoped<VerifyCertificateHandler>();
         services.AddScoped<GetTracksHandler>();
         services.AddScoped<GetTrackHandler>();
         services.AddScoped<RecordVideoProgressHandler>();

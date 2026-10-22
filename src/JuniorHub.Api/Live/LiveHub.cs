@@ -7,7 +7,9 @@ namespace JuniorHub.Api.Live;
 /// <summary>
 /// FR-INT-05: the live channel at /hubs/live. A signed-in student joins their squad and their school, and hears
 /// "TaskUpdated" (TaskUpdatedEvent) for the squad's board and "LeaderboardUpdated" (LeaderboardUpdatedEvent) for the
-/// school's. Clients only listen; there is nothing to call. Browsers send the access token as ?access_token=.
+/// school's. Since 22 Oct 2026 also "SquadUpdated" (SquadUpdatedEvent: someone joined, the project was revealed) and
+/// "ChatMessage" (ChatMessageEvent): group messages to the squad, private ones to the person's own group. Clients only
+/// listen; there is nothing to call. Browsers send the access token as ?access_token=.
 /// </summary>
 public sealed class LiveHub(IInternsRepository interns) : Hub
 {
@@ -17,10 +19,19 @@ public sealed class LiveHub(IInternsRepository interns) : Hub
 
     public static string SchoolGroup(Guid schoolId) => $"school:{schoolId}";
 
+    /// <summary>Every open page of one student or mentor, for private chat messages.</summary>
+    public static string PersonGroup(Guid personId) => $"person:{personId}";
+
     public override async Task OnConnectedAsync()
     {
-        if (Guid.TryParse(Context.User?.FindFirst(JwtClaims.Subject)?.Value, out var studentId)
-            && await interns.GetSquadAsync(studentId, Context.ConnectionAborted) is { } squad)
+        if (!Guid.TryParse(Context.User?.FindFirst(JwtClaims.Subject)?.Value, out var studentId))
+        {
+            await base.OnConnectedAsync();
+            return;
+        }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, PersonGroup(studentId), Context.ConnectionAborted);
+        if (await interns.GetSquadAsync(studentId, Context.ConnectionAborted) is { } squad)
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, SquadGroup(squad.Id), Context.ConnectionAborted);
             await Groups.AddToGroupAsync(Context.ConnectionId, SchoolGroup(squad.SchoolId), Context.ConnectionAborted);

@@ -164,7 +164,8 @@ internal sealed class AssistantContextReader(JuniorHubDbContext db, TimeProvider
     private async Task<AssistantSquadFacts?> ReadSquadAsync(Guid studentId, CancellationToken cancellationToken)
     {
         var membership = await db.SquadMembers.AsNoTracking()
-            .Where(m => m.StudentId == studentId)
+            // The project of a squad still waiting for members is hidden, also from the assistant.
+            .Where(m => m.StudentId == studentId && m.Squad.ProjectRevealedUtc != null)
             .Select(m => new { m.SquadId, m.Role, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription })
             .FirstOrDefaultAsync(cancellationToken);
         if (membership is null) return null;

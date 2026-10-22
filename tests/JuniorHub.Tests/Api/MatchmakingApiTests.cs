@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using JuniorHub.Domain.Enums;
 using static JuniorHub.Tests.Api.TracksApiTests;
 
 namespace JuniorHub.Tests.Api;
@@ -13,7 +14,7 @@ public sealed class MatchmakingApiTests
     private const string Password = "New-pass-2026!";
 
     /// <summary>A new student (no school, no squad) learning the track at Beginner.</summary>
-    private static async Task<string> NewStudentAsync(HttpClient client, string email, string trackCode)
+    internal static async Task<string> NewStudentAsync(HttpClient client, string email, string trackCode)
     {
         (await client.PostJsonAsync("/api/v1/auth/register",
             new { fullName = "Test Student", phone = "01012345678", email, password = Password, gender = "Female" })).EnsureSuccessStatusCode();
@@ -23,7 +24,7 @@ public sealed class MatchmakingApiTests
         return token;
     }
 
-    private static async Task<JsonElement> JoinAsync(HttpClient client, string token)
+    internal static async Task<JsonElement> JoinAsync(HttpClient client, string token)
     {
         var response = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/squad/join", token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -57,7 +58,11 @@ public sealed class MatchmakingApiTests
         // Teammates are from other tracks, and the squad has a monitor.
         Assert.Single(squad.GetProperty("members").EnumerateArray(), m => m.GetProperty("role").GetString() == "UIUX");
         Assert.Equal(JsonValueKind.Object, squad.GetProperty("monitor").ValueKind);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/interns/sprint", token)).StatusCode);
+        // A Beginner project needs one student of every track: the project stays hidden until the squad is full.
+        Assert.False(squad.GetProperty("projectRevealed").GetBoolean());
+        var sprint = await client.GetAsync("/api/v1/interns/sprint", token);
+        Assert.Equal(HttpStatusCode.Conflict, sprint.StatusCode);
+        Assert.Equal("PROJECT_NOT_READY", (await sprint.JsonAsync()).GetProperty("code").GetString());
 
         var again = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/squad/join", token);
         Assert.Equal("ALREADY_IN_SQUAD", (await again.JsonAsync()).GetProperty("code").GetString());
@@ -83,7 +88,8 @@ public sealed class MatchmakingApiTests
     [Fact]
     public async Task Students_write_their_own_tasks_and_drag_them_across_the_board()
     {
-        await using var factory = new ApiFactory();
+        // A one-seat project, so the squad is full and its project revealed as soon as the student joins.
+        await using var factory = new CatalogApiFactory((SquadRole.Backend, 1));
         var client = factory.CreateApiClient();
         var token = await NewStudentAsync(client, "builder@example.com", "BACKEND");
         await CoursesApiTests.FinishFirstCourseAsync(factory, client, token, "backend");

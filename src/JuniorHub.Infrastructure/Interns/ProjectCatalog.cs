@@ -17,10 +17,12 @@ internal sealed class ProjectCatalog : IProjectCatalog
     });
 
     public IReadOnlyList<ProjectIdea> For(TrackLevel level) =>
-        _file.Value.Projects.Where(p => p.Level == level).Select(p => new ProjectIdea(p.Title, p.Description)).ToList();
+        _file.Value.Projects.Where(p => p.Level == level)
+            .Select(p => new ProjectIdea(p.Title, p.Description, p.Seats ?? Enum.GetValues<SquadRole>().ToDictionary(r => r, _ => 1)))
+            .ToList();
 
     public IReadOnlyList<string> SquadNames => _file.Value.SquadNames;
 
     private sealed record ProjectsFile(List<string> SquadNames, List<ProjectContent> Projects);
-    private sealed record ProjectContent(TrackLevel Level, string Title, string Description);
+    private sealed record ProjectContent(TrackLevel Level, string Title, string Description, Dictionary<SquadRole, int>? Seats);
 }

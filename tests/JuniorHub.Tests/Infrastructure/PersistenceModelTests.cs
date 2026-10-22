@@ -28,8 +28,8 @@ public sealed class PersistenceModelTests : IDisposable
 
         // The 34 JH-DCS entities, plus ActivationInvite for the school activation pages and SquadWorkLink for the
         // session page (decision of 20 Oct 2026).
-        Assert.Equal(41, domainEntities.Count); // + LevelExamAttempt (21 Oct 2026) // + MentorSession, SquadReview (21 Oct 2026)
-        // + AssistantConversation, AssistantMessage (student assistant)
+        Assert.Equal(43, domainEntities.Count); // + LevelExamAttempt (21 Oct 2026) // + MentorSession, SquadReview (21 Oct 2026)
+        // + AssistantConversation, AssistantMessage (student assistant) // + SquadChatMessage, SquadChatRead (22 Oct 2026)
         Assert.Subset(mapped, domainEntities);
         Assert.Equal(["StoredOneTimeCode", "StoredRefreshToken"], technical.Order());
     }
@@ -71,6 +71,7 @@ public sealed class PersistenceModelTests : IDisposable
         { "ActivationInvites", ["LinkToken"], null },
         { "RefreshTokens", ["TokenHash"], null },
         { "AssistantMessages", ["ConversationId", "OrderIndex"], null },
+        { "SquadChatReads", ["SquadId", "ReaderId", "PartnerId"], null },  // one read mark per chat (22 Oct 2026)
     };
 
     [Theory]

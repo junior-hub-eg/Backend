@@ -11,8 +11,20 @@ public interface ILiveUpdates
 
     /// <summary>"LeaderboardUpdated" to every student of the school; pages then reload GET /interns/leaderboard.</summary>
     Task LeaderboardUpdatedAsync(Guid schoolId, LeaderboardUpdatedEvent update, CancellationToken cancellationToken);
+
+    /// <summary>"SquadUpdated" to every member when someone joins and when the project is revealed (the cube rolls).</summary>
+    Task SquadUpdatedAsync(Guid squadId, SquadUpdatedEvent update, CancellationToken cancellationToken);
+
+    /// <summary>"ChatMessage" to the squad for the group chat, or to the two people of a private chat.</summary>
+    Task ChatMessageAsync(Guid squadId, ChatMessageEvent message, CancellationToken cancellationToken);
 }
 
 public sealed record TaskUpdatedEvent(Guid TaskId, string Status, Guid? AssigneeStudentId, SprintProgressDto Sprint);
 
 public sealed record LeaderboardUpdatedEvent(Guid SquadId, decimal ProgressPercent);
+
+public sealed record SquadUpdatedEvent(Guid SquadId, int Members, int SeatsTotal, bool ProjectRevealed);
+
+/// <param name="RecipientId">Null for the group chat.</param>
+public sealed record ChatMessageEvent(
+    Guid Id, Guid SquadId, Guid SenderId, string SenderName, string? SenderPhotoUrl, Guid? RecipientId, string Body, DateTime SentUtc);

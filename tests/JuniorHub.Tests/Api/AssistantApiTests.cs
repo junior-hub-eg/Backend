@@ -184,14 +184,19 @@ public sealed class AssistantContextApiTests(RecordingAssistantApiFactory factor
     }
 
     [Fact]
-    public async Task No_own_name_email_school_full_names_or_quiz_answer_is_sent()
+    public async Task Only_the_first_name_and_no_email_school_full_names_or_quiz_answer_is_sent()
     {
         var (request, _) = await AskAsync("omar.khaled@juniorhub.demo");
 
         // Serialised exactly as the HTTP client sends it.
         var json = JsonSerializer.Serialize(request.Context, HttpDiscoveryAiClient.Json);
-        foreach (var forbidden in new[] { "Omar", "Khaled", "Hassan", "juniorhub.demo", "correct", "school_id", "email" })
+        foreach (var forbidden in new[] { "Khaled", "Hassan", "juniorhub.demo", "correct", "school_id", "email" })
             Assert.DoesNotContain(forbidden, json, StringComparison.OrdinalIgnoreCase);
+        // The student's own first name, once, so the assistant can greet them; never the rest of the name.
+        Assert.Contains("\"first_name\":\"Omar\"", json);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(json, "Omar"));
+        Assert.Matches("\"gender\":(\"Male\"|\"Female\"|null)", json);
+        Assert.Matches("\"member_since\":\"\\d{4}-\\d{2}-\\d{2}\"", json);
         Assert.Contains("\"in_focus\":true", json);
         Assert.Contains("\"name\":\"Nour\"", json); // teammates by first name
         Assert.Contains("\"next_lesson_id\":", json);

@@ -16,7 +16,8 @@ internal sealed class AssistantContextReader(JuniorHubDbContext db, TimeProvider
 
     public async Task<AssistantContext?> GetAsync(Guid studentId, CancellationToken cancellationToken)
     {
-        var student = await db.Students.AsNoTracking().SingleOrDefaultAsync(s => s.Id == studentId, cancellationToken);
+        var student = await db.Students.AsNoTracking().Include(s => s.User)
+            .SingleOrDefaultAsync(s => s.Id == studentId, cancellationToken);
         if (student is null) return null;
         var today = SchoolCalendar.Today(clock);
 
@@ -150,7 +151,8 @@ internal sealed class AssistantContextReader(JuniorHubDbContext db, TimeProvider
 
         return new AssistantContext(
             today,
-            new AssistantStudentFacts(student.Grade, student.IsIndependent, student.TotalXp, student.CurrentStreak(today), student.LastActiveDate),
+            new AssistantStudentFacts(student.Grade, student.IsIndependent, student.TotalXp, student.CurrentStreak(today), student.LastActiveDate,
+                Names.FirstName(student.User.FullName), student.Gender, DateOnly.FromDateTime(student.User.CreatedUtc)),
             discovery,
             tracks,
             exploration,

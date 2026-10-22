@@ -30,10 +30,12 @@ Student ──► Backend (.NET) ──► Assistant AI service
   and sends the recent history with each call. The AI service is stateless and stores nothing.
 - The AI service never calls the backend and never touches the database. Everything it needs about the student
   arrives in `context`; everything about the platform's content is in its own catalog (see *Catalog*).
-- The student is known only by `student_ref` (BR-15). No name, email, phone, school, class or parent is ever sent.
-  Teammates in the squad are sent by first name and role only (never the student's own name). Mentors are seeded
-  profiles, so their full names are sent. Sending teammates' first names is a product decision beyond BR-15 as
-  written in JH-SRS v0.1; the backend team should confirm it.
+- The student is known by `student_ref` (BR-15). Their full name, email, phone, school, class, photo and parents are
+  never sent. Only `student.first_name`, `student.gender` (Male, Female or null) and `student.member_since` (the day
+  the account was created) are sent, so the assistant can greet the student by name and use the right Arabic form
+  (انت / انتي). Teammates in the squad are sent by first name and role only. Mentors are seeded profiles, so their
+  full names are sent. Sending first names (the student's and teammates') is a product decision beyond BR-15 as
+  written in JH-SRS v0.1 (22 Oct 2026).
 - Every call carries `Authorization: Bearer <JWT>` signed by the backend with RS256, audience `assistant-ai`,
   issuer `JuniorHub.Api`, valid 5 minutes. The service holds only the public key and rejects any other token with 401.
 - Correct quiz answers (`CorrectOptionIndex` of track quizzes, lesson quizzes and recruitment questions) never reach the
@@ -91,7 +93,8 @@ All fields are present; empty lists and `null` mean "none". Dates are UTC ISO 86
 ```json
 {
   "today": "2026-10-20",
-  "student": { "grade": 9, "is_independent": false, "total_xp": 95, "streak_days": 3, "last_active_date": "2026-10-19" },
+  "student": { "grade": 9, "is_independent": false, "total_xp": 95, "streak_days": 3, "last_active_date": "2026-10-19",
+               "first_name": "Omar", "gender": "Male", "member_since": "2026-10-10" },
   "discovery": {
     "status": "Completed",
     "path": "Unsure",

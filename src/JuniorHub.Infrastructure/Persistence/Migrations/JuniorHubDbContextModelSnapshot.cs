@@ -337,6 +337,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<DateTime?>("ProjectRevealedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ProjectStatus")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -350,6 +353,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SchoolId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Seats")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MonitorId");
@@ -357,6 +365,62 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("SchoolId");
 
                     b.ToTable("Squads", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.SquadChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid?>("RecipientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SentUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SquadId", "RecipientId", "SentUtc");
+
+                    b.HasIndex("SquadId", "SenderId", "SentUtc");
+
+                    b.ToTable("SquadChatMessages", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.SquadChatRead", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("LastReadUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReaderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SquadId", "ReaderId", "PartnerId")
+                        .IsUnique();
+
+                    b.ToTable("SquadChatReads", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.SquadMember", b =>
@@ -1749,6 +1813,24 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("School");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.SquadChatMessage", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Interns.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.SquadChatRead", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Interns.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.SquadMember", b =>

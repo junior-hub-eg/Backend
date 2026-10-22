@@ -16,6 +16,7 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.Property(x => x.Name).HasMaxLength(60);
         builder.Property(x => x.ProjectTitle).HasMaxLength(120);
         builder.Property(x => x.ProjectDescription).HasMaxLength(1000);
+        builder.Property(x => x.Seats).HasMaxLength(200);
 
         builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
         builder.HasMany(x => x.Members).WithOne(x => x.Squad).HasForeignKey(x => x.SquadId);
@@ -79,5 +80,27 @@ internal sealed class SquadTaskConfiguration : IEntityTypeConfiguration<SquadTas
         builder.Property(x => x.Title).HasMaxLength(150);
         builder.Property(x => x.Description).HasMaxLength(1000);
         builder.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeStudentId);
+    }
+}
+
+internal sealed class SquadChatMessageConfiguration : IEntityTypeConfiguration<SquadChatMessage>
+{
+    public void Configure(EntityTypeBuilder<SquadChatMessage> builder)
+    {
+        builder.Property(x => x.Body).HasMaxLength(SquadChatMessage.BodyMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+
+        // Sender and recipient are a student or the monitor, so they have no foreign key.
+        builder.HasIndex(x => new { x.SquadId, x.RecipientId, x.SentUtc });
+        builder.HasIndex(x => new { x.SquadId, x.SenderId, x.SentUtc });
+    }
+}
+
+internal sealed class SquadChatReadConfiguration : IEntityTypeConfiguration<SquadChatRead>
+{
+    public void Configure(EntityTypeBuilder<SquadChatRead> builder)
+    {
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasIndex(x => new { x.SquadId, x.ReaderId, x.PartnerId }).IsUnique();
     }
 }

@@ -19,11 +19,17 @@ public sealed class GetSquadHandler(ICurrentStudent currentStudent, IInternsRepo
         return ToResponse(squad, currentStudent.Id);
     }
 
-    internal static SquadResponse ToResponse(SquadInfo squad, Guid me) =>
-        new(squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription,
+    /// <summary>The project stays hidden (null) until every seat is taken (decision of 22 Oct 2026).</summary>
+    internal static SquadResponse ToResponse(SquadInfo squad, Guid me)
+    {
+        var revealed = squad.IsProjectRevealed;
+        var seats = SquadSeats.Of(squad);
+        return new(squad.Id, squad.Name, revealed ? squad.ProjectTitle : null, revealed ? squad.ProjectDescription : null,
             squad.Members.Select(m => new SquadMemberDto(m.StudentId, Names.FirstName(m.FullName), m.FullName, m.PhotoUrl,
                 m.Role.ToString(), m.StudentId == me)).ToList(),
-            SquadMonitorDto.From(squad.Monitor));
+            SquadMonitorDto.From(squad.Monitor), squad.Level.ToString(), revealed, squad.ProjectRevealedUtc,
+            seats, seats.Sum(s => s.Needed));
+    }
 }
 
 /// <summary>FR-INT-02: the active sprint with its progress, tasks and story points (US-32).</summary>
@@ -33,6 +39,7 @@ public sealed class GetSprintHandler(ICurrentStudent currentStudent, IInternsRep
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
         if (sprint is null) return InternsErrors.NoActiveSprint;
 
@@ -52,6 +59,7 @@ public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepo
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
         if (sprint is null) return InternsErrors.NoActiveSprint;
 
@@ -86,6 +94,7 @@ public sealed class MoveTaskHandler(
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         var task = await interns.GetActiveTaskAsync(taskId, squad.Id, cancellationToken);
         if (task is null) return InternsErrors.TaskNotFound;
         if (task.AssigneeStudentId != currentStudent.Id) return InternsErrors.NotTaskOwner;
@@ -132,6 +141,7 @@ public sealed class GetLeaderboardHandler(ICurrentStudent currentStudent, IInter
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
 
         var ranked = (await interns.GetStandingsAsync(squad.SchoolId, cancellationToken))
             .Select(s => (Standing: s, Progress: Sprint.CalculateProgressPercent(s.TasksDone, s.TasksTotal)))
@@ -166,13 +176,29 @@ public static class InternsErrors
     public static readonly Error NotYourSquad = new("NOT_YOUR_SQUAD", "You do not monitor this squad.", ErrorType.NotFound);
     public static readonly Error ReviewInvalid = new(
         "REVIEW_INVALID", "Choose Approve or Request changes and write your review (up to 2000 characters).", ErrorType.Validation);
+    public static readonly Error ProjectNotReady = new(
+        "PROJECT_NOT_READY", "Your squad's project is not revealed yet: it appears when every seat in the squad is taken.", ErrorType.Conflict);
+    public static readonly Error ChatNotFound = new("CHAT_NOT_FOUND", "You can only chat with your squad and its monitor.", ErrorType.NotFound);
     public static readonly Error NotTaskOwner = new("NOT_TASK_OWNER", "Only the student the task is assigned to can move it.", ErrorType.Forbidden);
 }
 
 /// <summary>Role: Frontend, Backend, UIUX, AI, Testing, Data, Mobile or Gaming.</summary>
 /// <param name="Monitor">The mentor who supervises the project (not the student's own mentor), or null.</param>
+/// <param name="ProjectTitle">Null until the project is revealed.</param>
+/// <param name="Seats">The seats the project needs by role and how many are taken; empty for squads formed before seats.</param>
 public sealed record SquadResponse(
-    Guid Id, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberDto> Members, SquadMonitorDto? Monitor);
+    Guid Id, string Name, string? ProjectTitle, string? ProjectDescription, IReadOnlyList<SquadMemberDto> Members, SquadMonitorDto? Monitor,
+    string Level, bool ProjectRevealed, DateTime? ProjectRevealedUtc, IReadOnlyList<SquadSeatDto> Seats, int SeatsTotal);
+
+public sealed record SquadSeatDto(string Role, int Needed, int Filled);
+
+internal static class SquadSeats
+{
+    public static IReadOnlyList<SquadSeatDto> Of(SquadInfo squad) =>
+        Squad.ParseSeats(squad.Seats)
+            .Select(s => new SquadSeatDto(s.Key.ToString(), s.Value, squad.Members.Count(m => m.Role == s.Key)))
+            .ToList();
+}
 
 public sealed record SquadMonitorDto(Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl)
 {

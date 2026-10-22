@@ -61,6 +61,10 @@ public static class DependencyInjection
         services.AddScoped<GetTasksHandler>();
         services.AddScoped<MoveTaskHandler>();
         services.AddScoped<GetLeaderboardHandler>();
+        services.AddScoped<GetChatThreadsHandler>();
+        services.AddScoped<GetChatMessagesHandler>();
+        services.AddScoped<SendChatMessageHandler>();
+        services.AddScoped<MarkChatReadHandler>();
         services.AddScoped<GetJobsHandler>();
         services.AddScoped<GetJobHandler>();
         services.AddScoped<ApplyToJobHandler>();

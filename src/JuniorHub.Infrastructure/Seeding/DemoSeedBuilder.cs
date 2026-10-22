@@ -331,6 +331,7 @@ internal sealed class DemoSeedBuilder
                 ProjectTitle = s.ProjectTitle,
                 ProjectDescription = s.ProjectDescription,
                 MonitorId = monitors.Count > 0 ? monitors[monitorPicker.Next(monitors.Count)].Id : null,
+                ProjectRevealedUtc = sprintStartUtc,
             };
             _seed.Squads.Add(squad);
             if (s.Key == content.DemoSquadKey) _seed.DemoSquadId = squad.Id;
@@ -413,6 +414,7 @@ internal sealed class DemoSeedBuilder
                 MonitorId = monitors.Count > 0 ? monitors[monitorPicker.Next(monitors.Count)].Id : null,
                 ProjectStatus = ProjectStatus.Completed,
                 CompletedUtc = endUtc,
+                ProjectRevealedUtc = startUtc,
             };
             _seed.Squads.Add(squad);
 

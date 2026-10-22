@@ -30,7 +30,7 @@ public interface IInternsRepository
     /// <summary>Total XP of each student, for their level on the session page.</summary>
     Task<IReadOnlyDictionary<Guid, int>> GetTotalXpAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken);
 
-    /// <summary>Squads of the school at this level with an active sprint, with their members' roles.</summary>
+    /// <summary>Squads of the school at this level still waiting for members (project not revealed), with their seats and members' roles.</summary>
     Task<IReadOnlyList<OpenSquadInfo>> GetOpenSquadsAsync(Guid schoolId, TrackLevel level, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<string>> GetSquadNamesAsync(Guid schoolId, CancellationToken cancellationToken);
@@ -57,6 +57,22 @@ public interface IInternsRepository
     /// <summary>The squad of the student's last completed project, or null.</summary>
     Task<Guid?> GetLastCompletedSquadIdAsync(Guid studentId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The newest messages of one chat of the squad, newest first: the group chat (<paramref name="with"/> null) or the
+    /// private chat between <paramref name="me"/> and <paramref name="with"/>; only those sent before <paramref name="before"/>.
+    /// </summary>
+    Task<IReadOnlyList<ChatMessageInfo>> GetChatMessagesAsync(
+        Guid squadId, Guid me, Guid? with, DateTime? before, int take, CancellationToken cancellationToken);
+
+    /// <summary>One chat's unread count for <paramref name="me"/> (messages from others after the read mark) and its last message.</summary>
+    Task<ChatSummaryInfo> GetChatSummaryAsync(Guid squadId, Guid me, Guid? with, CancellationToken cancellationToken);
+
+    /// <summary>The read mark of one chat, tracked, or null.</summary>
+    Task<SquadChatRead?> GetChatReadAsync(Guid squadId, Guid readerId, Guid partnerId, CancellationToken cancellationToken);
+
+    void Add(SquadChatMessage message);
+    void Add(SquadChatRead read);
+
     void Add(SquadReview review);
     void Add(Squad squad);
     void Add(Sprint sprint);
@@ -73,7 +89,11 @@ public interface IInternsRepository
 /// <param name="Monitor">The mentor who supervises the project, or null.</param>
 public sealed record SquadInfo(
     Guid Id, Guid SchoolId, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberInfo> Members,
-    SquadMonitorInfo? Monitor = null, TrackLevel Level = TrackLevel.Beginner, ProjectStatus ProjectStatus = ProjectStatus.InProgress);
+    SquadMonitorInfo? Monitor = null, TrackLevel Level = TrackLevel.Beginner, ProjectStatus ProjectStatus = ProjectStatus.InProgress,
+    DateTime? ProjectRevealedUtc = null, string Seats = "")
+{
+    public bool IsProjectRevealed => ProjectRevealedUtc is not null;
+}
 
 public sealed record SquadReviewInfo(ReviewDecision Decision, string Feedback, string MonitorName, DateTime CreatedUtc);
 
@@ -86,3 +106,7 @@ public sealed record SprintInfo(Guid Id, string Name, DateOnly StartDate, DateOn
 public sealed record SprintTaskInfo(Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId);
 
 public sealed record SquadStanding(Guid SquadId, string Name, int TasksDone, int TasksTotal, int Xp);
+
+public sealed record ChatMessageInfo(Guid Id, Guid SenderId, Guid? RecipientId, string Body, DateTime SentUtc);
+
+public sealed record ChatSummaryInfo(int Unread, ChatMessageInfo? Last);

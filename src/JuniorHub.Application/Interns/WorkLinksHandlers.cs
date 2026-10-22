@@ -12,6 +12,7 @@ public sealed class GetWorkLinksHandler(ICurrentStudent currentStudent, IInterns
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         return await WorkLinks.ViewAsync(interns, squad, currentStudent.Id, cancellationToken);
     }
 }
@@ -26,6 +27,7 @@ public sealed class SaveWorkLinksHandler(ICurrentStudent currentStudent, IIntern
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
 
         var links = (request.Links ?? []).Where(l => !string.IsNullOrWhiteSpace(l.Url)).ToList();
         var errors = new Dictionary<string, string[]>();

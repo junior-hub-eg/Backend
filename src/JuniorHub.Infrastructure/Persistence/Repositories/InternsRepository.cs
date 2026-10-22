@@ -18,11 +18,10 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     public async Task<IReadOnlyList<OpenSquadInfo>> GetOpenSquadsAsync(Guid schoolId, TrackLevel level, CancellationToken cancellationToken)
     {
         var squads = await db.Squads.AsNoTracking()
-            .Where(s => s.SchoolId == schoolId && s.Level == level && s.ProjectStatus == ProjectStatus.InProgress
-                && s.Sprints.Any(p => p.Status == SprintStatus.Active))
-            .Select(s => new { s.Id, Roles = s.Members.Where(m => m.LeftUtc == null).Select(m => m.Role).ToList() })
+            .Where(s => s.SchoolId == schoolId && s.Level == level && s.ProjectStatus == ProjectStatus.InProgress && s.ProjectRevealedUtc == null)
+            .Select(s => new { s.Id, s.Seats, Roles = s.Members.Where(m => m.LeftUtc == null).Select(m => m.Role).ToList() })
             .ToListAsync(cancellationToken);
-        return squads.Select(s => new OpenSquadInfo(s.Id, s.Roles)).ToList();
+        return squads.Select(s => new OpenSquadInfo(s.Id, s.Roles, s.Seats)).ToList();
     }
 
     public async Task<IReadOnlyList<string>> GetSquadNamesAsync(Guid schoolId, CancellationToken cancellationToken) =>
@@ -54,6 +53,44 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
         await db.SquadMembers.AsNoTracking().Where(m => m.StudentId == studentId && m.LeftUtc != null)
             .OrderByDescending(m => m.LeftUtc).Select(m => (Guid?)m.SquadId).FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<ChatMessageInfo>> GetChatMessagesAsync(
+        Guid squadId, Guid me, Guid? with, DateTime? before, int take, CancellationToken cancellationToken) =>
+        await Chat(squadId, me, with)
+            .Where(m => before == null || m.SentUtc < before)
+            .OrderByDescending(m => m.SentUtc)
+            .Take(take)
+            .Select(m => new ChatMessageInfo(m.Id, m.SenderId, m.RecipientId, m.Body, m.SentUtc))
+            .ToListAsync(cancellationToken);
+
+    public async Task<ChatSummaryInfo> GetChatSummaryAsync(Guid squadId, Guid me, Guid? with, CancellationToken cancellationToken)
+    {
+        var partner = with ?? Guid.Empty;
+        var readUntil = await db.SquadChatReads.AsNoTracking()
+            .Where(r => r.SquadId == squadId && r.ReaderId == me && r.PartnerId == partner)
+            .Select(r => (DateTime?)r.LastReadUtc)
+            .SingleOrDefaultAsync(cancellationToken);
+        var unread = await Chat(squadId, me, with)
+            .CountAsync(m => m.SenderId != me && (readUntil == null || m.SentUtc > readUntil), cancellationToken);
+        var last = await Chat(squadId, me, with)
+            .OrderByDescending(m => m.SentUtc)
+            .Select(m => new ChatMessageInfo(m.Id, m.SenderId, m.RecipientId, m.Body, m.SentUtc))
+            .FirstOrDefaultAsync(cancellationToken);
+        return new ChatSummaryInfo(unread, last);
+    }
+
+    public Task<SquadChatRead?> GetChatReadAsync(Guid squadId, Guid readerId, Guid partnerId, CancellationToken cancellationToken) =>
+        db.SquadChatReads.SingleOrDefaultAsync(r => r.SquadId == squadId && r.ReaderId == readerId && r.PartnerId == partnerId, cancellationToken);
+
+    /// <summary>The group chat (no recipient) or the private chat between the two people.</summary>
+    private IQueryable<SquadChatMessage> Chat(Guid squadId, Guid me, Guid? with) =>
+        with is { } other
+            ? db.SquadChatMessages.AsNoTracking().Where(m => m.SquadId == squadId
+                && ((m.SenderId == me && m.RecipientId == other) || (m.SenderId == other && m.RecipientId == me)))
+            : db.SquadChatMessages.AsNoTracking().Where(m => m.SquadId == squadId && m.RecipientId == null);
+
+    public void Add(SquadChatMessage message) => db.SquadChatMessages.Add(message);
+    public void Add(SquadChatRead read) => db.SquadChatReads.Add(read);
+
     public void Add(SquadReview review) => db.SquadReviews.Add(review);
     public void Add(Squad squad) => db.Squads.Add(squad);
     public void Add(Sprint sprint) => db.Sprints.Add(sprint);
@@ -76,7 +113,7 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     {
         var squad = await db.Squads.AsNoTracking()
             .Where(s => s.Id == squadId)
-            .Select(s => new { s.Id, s.SchoolId, s.Name, s.ProjectTitle, s.ProjectDescription, s.MonitorId, s.Level, s.ProjectStatus })
+            .Select(s => new { s.Id, s.SchoolId, s.Name, s.ProjectTitle, s.ProjectDescription, s.MonitorId, s.Level, s.ProjectStatus, s.ProjectRevealedUtc, s.Seats })
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
 
@@ -95,7 +132,7 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
             : null;
 
         return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members, monitor,
-            squad.Level, squad.ProjectStatus);
+            squad.Level, squad.ProjectStatus, squad.ProjectRevealedUtc, squad.Seats);
     }
 
     public async Task<SprintInfo?> GetActiveSprintAsync(Guid squadId, CancellationToken cancellationToken)

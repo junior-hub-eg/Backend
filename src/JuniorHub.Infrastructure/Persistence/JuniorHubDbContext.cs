@@ -66,6 +66,8 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<SquadReview> SquadReviews => Set<SquadReview>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
     public DbSet<SquadTask> SquadTasks => Set<SquadTask>();
+    public DbSet<SquadChatMessage> SquadChatMessages => Set<SquadChatMessage>();
+    public DbSet<SquadChatRead> SquadChatReads => Set<SquadChatRead>();
 
     // M6 Recruitment (Simulation)
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();

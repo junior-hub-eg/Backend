@@ -9,7 +9,8 @@ internal sealed class StudentProjectsReader(JuniorHubDbContext db) : IStudentPro
     public async Task<StudentProjectsData> GetAsync(Guid studentId, CancellationToken cancellationToken)
     {
         var memberships = await db.SquadMembers.AsNoTracking()
-            .Where(m => m.StudentId == studentId)
+            // A squad still waiting for members has no project yet (decision of 22 Oct 2026).
+            .Where(m => m.StudentId == studentId && m.Squad.ProjectRevealedUtc != null)
             .Select(m => new ProjectMembershipRow(m.SquadId, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription,
                 m.Squad.ProjectStatus, m.Squad.Level, m.Role, m.JoinedUtc, m.LeftUtc, m.Squad.CompletedUtc, m.Squad.MonitorId))
             .ToListAsync(cancellationToken);

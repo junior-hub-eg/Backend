@@ -34,6 +34,7 @@ public sealed class GetProjectStatusHandler(ICurrentStudent currentStudent, IInt
     {
         var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (squad is null) return InternsErrors.NoSquad;
+        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         return await ProjectViews.StatusAsync(interns, squad, currentStudent.Id, cancellationToken);
     }
 }
@@ -48,6 +49,7 @@ public sealed class SubmitWorkHandler(ICurrentStudent currentStudent, IInternsRe
     {
         var info = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (info is null) return InternsErrors.NoSquad;
+        if (!info.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         var squad = (await interns.GetSquadEntityAsync(info.Id, cancellationToken))!;
         if (squad.ProjectStatus != ProjectStatus.InProgress) return InternsErrors.ProjectNotInProgress;
 
@@ -78,6 +80,7 @@ public sealed class WithdrawSubmissionHandler(ICurrentStudent currentStudent, II
     {
         var info = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
         if (info is null) return InternsErrors.NoSquad;
+        if (!info.IsProjectRevealed) return InternsErrors.ProjectNotReady;
         var squad = (await interns.GetSquadEntityAsync(info.Id, cancellationToken))!;
         if (squad.ProjectStatus != ProjectStatus.InProgress) return InternsErrors.ProjectNotInProgress;
 

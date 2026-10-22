@@ -92,4 +92,40 @@ public sealed class InternsController : ControllerBase
     [ProducesResponseType<LeaderboardResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Leaderboard([FromServices] GetLeaderboardHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// The team page's chats: the squad group (with the monitor), the monitor and each teammate, with unread counts and
+    /// last messages. 409 PROJECT_NOT_READY before the project is revealed.
+    /// </summary>
+    [HttpGet("chat/threads")]
+    [ProducesResponseType<ChatThreadsResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChatThreads([FromServices] GetChatThreadsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// One chat's last 50 messages, oldest first: the group chat, or the private chat with <paramref name="with"/>.
+    /// With <paramref name="before"/> (the first message's sentUtc), the 50 before it. 404 CHAT_NOT_FOUND outside the squad.
+    /// </summary>
+    [HttpGet("chat/messages")]
+    [ProducesResponseType<ChatMessagesResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChatMessages(
+        [FromQuery] Guid? with, [FromQuery] DateTime? before, [FromServices] GetChatMessagesHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(with, before, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Send a message (1 to 1000 characters) to the squad (no <c>with</c>) or privately; open pages get "ChatMessage".</summary>
+    [HttpPost("chat/messages")]
+    [ProducesResponseType<ChatMessageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendChatMessage(
+        [FromBody] SendChatMessageRequest request, [FromServices] SendChatMessageHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Mark a chat read up to now.</summary>
+    [HttpPost("chat/read")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkChatRead(
+        [FromBody] MarkChatReadRequest request, [FromServices] MarkChatReadHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request, cancellationToken);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
 }

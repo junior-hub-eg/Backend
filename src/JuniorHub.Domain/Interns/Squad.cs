@@ -28,6 +28,35 @@ public sealed class Squad : Entity
     public ProjectStatus ProjectStatus { get; set; } = ProjectStatus.InProgress;
     public DateTime? CompletedUtc { get; set; }
 
+    /// <summary>
+    /// The seats the project needs, by role, for example "Frontend:2,Backend:1" (decision of 22 Oct 2026). The squad takes
+    /// students until every seat is filled; then the project is revealed. Empty for squads formed before seats.
+    /// </summary>
+    public string Seats { get; set; } = "";
+
+    /// <summary>When the last seat was taken and the cube revealed the project to the squad; null while it waits for members.</summary>
+    public DateTime? ProjectRevealedUtc { get; set; }
+
+    public bool IsProjectRevealed => ProjectRevealedUtc is not null;
+
+    /// <summary>The seats as role and count, in the order they were written.</summary>
+    public IReadOnlyDictionary<SquadRole, int> SeatCounts() => ParseSeats(Seats);
+
+    public static string FormatSeats(IReadOnlyDictionary<SquadRole, int> seats) =>
+        string.Join(",", seats.Where(s => s.Value > 0).Select(s => $"{s.Key}:{s.Value}"));
+
+    public static IReadOnlyDictionary<SquadRole, int> ParseSeats(string seats)
+    {
+        var result = new Dictionary<SquadRole, int>();
+        foreach (var part in seats.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var pair = part.Split(':');
+            if (pair.Length == 2 && Enum.TryParse<SquadRole>(pair[0], out var role) && int.TryParse(pair[1], out var count) && count > 0)
+                result[role] = count;
+        }
+        return result;
+    }
+
     public ICollection<SquadMember> Members { get; } = new List<SquadMember>();
     public ICollection<Sprint> Sprints { get; } = new List<Sprint>();
 }

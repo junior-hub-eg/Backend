@@ -16,6 +16,7 @@ public sealed class RegisterHandler(
     IUserRepository users,
     IStudentRepository students,
     ISignupRepository signup,
+    Platform.IPlatformSettings settings,
     IPasswordHasher passwordHasher,
     IOneTimeCodeStore codes,
     IEmailSender email,
@@ -35,6 +36,9 @@ public sealed class RegisterHandler(
         if (user is null)
         {
             var role = request.Role ?? UserRole.Student;
+            // System Settings: closing registration stops student sign-up; monitors and teachers wait for approval anyway.
+            if (role == UserRole.Student && !(await settings.GetAsync(cancellationToken)).AllowStudentRegistration)
+                return Platform.PlatformErrors.RegistrationClosed;
             Guid? trackId = null;
             if (role == UserRole.Mentor && (trackId = await signup.GetTrackIdAsync(request.TrackCode!.Trim().ToUpperInvariant(), cancellationToken)) is null)
                 return RegistrationErrors.TrackNotFound;

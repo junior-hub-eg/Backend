@@ -16,6 +16,7 @@ namespace JuniorHub.Application.Admin;
 public interface IAdminRepository
 {
     Task<AdminOverviewDto> GetOverviewAsync(DateTime nowUtc, CancellationToken cancellationToken);
+    Task<AdminReportDto> GetReportAsync(ReportPeriod period, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminStudentDto>> GetStudentsAsync(DateTime nowUtc, CancellationToken cancellationToken);
     Task<AdminStudentDetailDto?> GetStudentAsync(Guid studentId, DateTime nowUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminSquadDto>> GetSquadsAsync(Guid? squadId, CancellationToken cancellationToken);
@@ -319,7 +320,7 @@ public sealed class GetApprovalsHandler(IAdminRepository admin)
 /// <summary>
 /// The admin accepts a sign-up: the account becomes active and a mentor is shown to students. The person is emailed.
 /// </summary>
-public sealed class ApproveSignupHandler(IAdminRepository admin, IEmailSender email, IUnitOfWork unitOfWork)
+public sealed class ApproveSignupHandler(IAdminRepository admin, IEmailSender email, Platform.IPlatformSettings settings, IUnitOfWork unitOfWork)
 {
     public async Task<Result<bool>> HandleAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -330,7 +331,8 @@ public sealed class ApproveSignupHandler(IAdminRepository admin, IEmailSender em
         if (user.Role == UserRole.Mentor && await admin.FindMentorAsync(user.Id, cancellationToken) is { } mentor) mentor.IsActive = true;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        await email.SendAsync(new EmailMessage(user.Email, "Your Junior Hub account is ready",
+        if ((await settings.GetAsync(cancellationToken)).EmailNotifications)
+            await email.SendAsync(new EmailMessage(user.Email, "Your Junior Hub account is ready",
             $"Hello {user.FullName}, the Junior Hub admin approved your account. You can sign in now."), cancellationToken);
         return true;
     }
@@ -338,7 +340,7 @@ public sealed class ApproveSignupHandler(IAdminRepository admin, IEmailSender em
 
 /// <summary>The admin turns down a sign-up. The account can no longer sign in; the person is emailed with the reason.</summary>
 public sealed class RejectSignupHandler(
-    IValidator<RejectSignupRequest> validator, IAdminRepository admin, IEmailSender email, IUnitOfWork unitOfWork)
+    IValidator<RejectSignupRequest> validator, IAdminRepository admin, IEmailSender email, Platform.IPlatformSettings settings, IUnitOfWork unitOfWork)
 {
     public async Task<Result<bool>> HandleAsync(Guid userId, RejectSignupRequest request, CancellationToken cancellationToken)
     {
@@ -350,7 +352,8 @@ public sealed class RejectSignupHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? "" : $" Reason: {request.Reason.Trim()}";
-        await email.SendAsync(new EmailMessage(user.Email, "Your Junior Hub sign-up",
+        if ((await settings.GetAsync(cancellationToken)).EmailNotifications)
+            await email.SendAsync(new EmailMessage(user.Email, "Your Junior Hub sign-up",
             $"Hello {user.FullName}, the Junior Hub admin did not approve your account.{reason}"), cancellationToken);
         return true;
     }
@@ -359,4 +362,18 @@ public sealed class RejectSignupHandler(
 public sealed class RejectSignupRequestValidator : AbstractValidator<RejectSignupRequest>
 {
     public RejectSignupRequestValidator() => RuleFor(x => x.Reason).MaximumLength(500).WithMessage("The reason is too long.");
+}
+
+/// <summary>Reports & Analytics for the last week, month or year.</summary>
+public sealed class GetAdminReportHandler(IAdminRepository admin, TimeProvider clock)
+{
+    public async Task<Result<AdminReportDto>> HandleAsync(string? period, CancellationToken cancellationToken)
+    {
+        if (!Enum.TryParse<ReportPeriod>(period ?? "month", ignoreCase: true, out var p) || !Enum.IsDefined(p))
+            return Error.Validation(new Dictionary<string, string[]> { ["period"] = ["Choose week, month or year."] });
+
+        var to = clock.GetUtcNow().UtcDateTime;
+        var from = p switch { ReportPeriod.Week => to.AddDays(-7), ReportPeriod.Month => to.AddMonths(-1), _ => to.AddYears(-1) };
+        return await admin.GetReportAsync(p, from, to, cancellationToken);
+    }
 }

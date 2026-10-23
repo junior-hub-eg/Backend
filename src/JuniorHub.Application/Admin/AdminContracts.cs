@@ -157,3 +157,23 @@ public sealed record AdminApprovalDto(
 
 /// <param name="Reason">Optional; sent to the person by email.</param>
 public sealed record RejectSignupRequest(string? Reason);
+
+// ---------- Reports & Analytics (23 Oct 2026) ----------
+
+public enum ReportPeriod
+{
+    Week,
+    Month,
+    Year,
+}
+
+/// <param name="CompletionRate">Lessons completed out of lessons started in the period, 0 to 100.</param>
+/// <param name="ActiveEngagement">Students with activity in the period out of all students, 0 to 100.</param>
+/// <param name="AverageScore">Average of level exams, track quizzes and job simulations in the period, 0 to 100.</param>
+/// <param name="CertificatesIssued">Simulation certificates issued in the period.</param>
+public sealed record AdminReportStatsDto(decimal CompletionRate, decimal ActiveEngagement, decimal AverageScore, int CertificatesIssued);
+
+/// <summary>One of 7 equal parts of the period, oldest first.</summary>
+public sealed record AdminReportPointDto(DateTime From, DateTime To, int LessonsPassed, int TasksDone);
+
+public sealed record AdminReportDto(ReportPeriod Period, DateTime From, DateTime To, AdminReportStatsDto Stats, IReadOnlyList<AdminReportPointDto> Performance, AdminLevelsDto Levels);

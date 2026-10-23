@@ -78,3 +78,14 @@ internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
         builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
     }
 }
+
+/// <summary>System Settings (23 Oct 2026): one row.</summary>
+internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<Domain.Platform.PlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<Domain.Platform.PlatformSettings> builder)
+    {
+        builder.Property(x => x.PlatformName).HasMaxLength(80);
+        builder.Property(x => x.SupportEmail).HasMaxLength(256);
+        builder.Property(x => x.TimeZone).HasMaxLength(60);
+    }
+}

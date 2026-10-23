@@ -118,6 +118,27 @@ public sealed class AdminController : ControllerBase
         return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
     }
 
+    /// <summary>Reports &amp; Analytics for the last week, month or year (period=week|month|year, month by default).</summary>
+    [HttpGet("reports")]
+    [ProducesResponseType<AdminReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Reports([FromQuery] string? period, [FromServices] GetAdminReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(period, cancellationToken)).ToActionResult(this);
+
+    /// <summary>System Settings.</summary>
+    [HttpGet("settings")]
+    [ProducesResponseType<JuniorHub.Application.Platform.PlatformSettingsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Settings(
+        [FromServices] JuniorHub.Application.Platform.GetPlatformSettingsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Saves System Settings. Maintenance mode, registration and notifications take effect at once.</summary>
+    [HttpPut("settings")]
+    [ProducesResponseType<JuniorHub.Application.Platform.PlatformSettingsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveSettings(
+        [FromBody] JuniorHub.Application.Platform.UpdatePlatformSettingsRequest request,
+        [FromServices] JuniorHub.Application.Platform.UpdatePlatformSettingsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>Every track with students, squads and progress, and the tracks' stats.</summary>
     [HttpGet("tracks")]
     [ProducesResponseType<AdminTracksPageDto>(StatusCodes.Status200OK)]

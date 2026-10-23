@@ -25,12 +25,17 @@ internal sealed class DemoDataService(
         if (await db.Schools.AnyAsync(cancellationToken))
         {
             await UpdateExistingAsync(cancellationToken);
+            await EnsureAdminAsync(cancellationToken);
             return false;
         }
 
         await LoadAsync(cancellationToken);
         return true;
     }
+
+    /// <summary>Adds the admin from Seed:Admin when it is set and there is no account with its email yet.</summary>
+    public Task<bool> EnsureAdminAsync(CancellationToken cancellationToken = default) =>
+        AdminAccount.EnsureAsync(db, seedOptions.Value.Admin, passwordHasher.Hash, clock.GetUtcNow().UtcDateTime, cancellationToken);
 
     /// <summary>On a database that already has data: what the seed gained since it was loaded, without deleting anything.</summary>
     internal async Task UpdateExistingAsync(CancellationToken cancellationToken)
@@ -509,6 +514,7 @@ internal sealed class DemoDataService(
         db.AddRange(seed.All());
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
+        await EnsureAdminAsync(cancellationToken);
     }
 
     private Task<int> DeleteAllAsync<TEntity>(CancellationToken cancellationToken) where TEntity : class =>

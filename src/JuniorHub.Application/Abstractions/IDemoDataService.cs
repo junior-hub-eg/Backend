@@ -9,6 +9,9 @@ public interface IDemoDataService
     /// </summary>
     Task<bool> SeedAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Adds the admin account from the server settings if it is set and missing. Returns true when it was added.</summary>
+    Task<bool> EnsureAdminAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Deletes everything created during the demo and loads the seed again (FR-DEMO-02).</summary>
     Task ResetAsync(CancellationToken cancellationToken = default);
 }

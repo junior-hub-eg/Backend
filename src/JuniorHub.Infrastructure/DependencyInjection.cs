@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.Configure<XpOptions>(configuration.GetSection(XpOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<IDemoDataService, DemoDataService>();
+        services.AddSingleton<IAdminOwner, AdminOwner>();
 
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<ITokenService, JwtTokenService>();
@@ -81,6 +82,7 @@ public static class DependencyInjection
             throw new InvalidOperationException("Email:Smtp:EnableSsl must be true in Production.");
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IActivationInviteRepository, ActivationInviteRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();

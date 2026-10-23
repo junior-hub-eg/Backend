@@ -30,6 +30,14 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Teacher> Teachers => Set<Teacher>();
     public DbSet<Domain.Platform.PlatformSettings> PlatformSettings => Set<Domain.Platform.PlatformSettings>();
+
+    // Teaching (23 Oct 2026)
+    public DbSet<Domain.Teaching.SchoolClass> SchoolClasses => Set<Domain.Teaching.SchoolClass>();
+    public DbSet<Domain.Teaching.ClassMembership> ClassMemberships => Set<Domain.Teaching.ClassMembership>();
+    public DbSet<Domain.Teaching.Assignment> Assignments => Set<Domain.Teaching.Assignment>();
+    public DbSet<Domain.Teaching.AssignmentSubmission> AssignmentSubmissions => Set<Domain.Teaching.AssignmentSubmission>();
+    public DbSet<Domain.Teaching.LessonPlanItem> LessonPlanItems => Set<Domain.Teaching.LessonPlanItem>();
+    public DbSet<Domain.Teaching.StudentQuestion> StudentQuestions => Set<Domain.Teaching.StudentQuestion>();
     public DbSet<Parent> Parents => Set<Parent>();
     public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
 

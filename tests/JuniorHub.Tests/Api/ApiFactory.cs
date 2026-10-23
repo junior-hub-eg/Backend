@@ -21,6 +21,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     public const string Password = "Demo-password-1!";
     public const string DemoEmail = "mohammed.yasser@juniorhub.demo";
     public const string DemoCode = "123456";
+    public const string AdminEmail = "admin@juniorhub.test";
+    public const string AdminPassword = "Admin-password-1!";
 
     /// <summary>High by default so tests are not slowed by the limit; <see cref="LowRateLimitApiFactory"/> tests it.</summary>
     protected virtual int AuthPerMinute => 10_000;
@@ -40,6 +42,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-that-is-long-enough-1234567890");
         builder.UseSetting("OneTimeCodes:DemoCode", DemoCode);
         builder.UseSetting("RateLimiting:AuthPerMinute", AuthPerMinute.ToString());
+        builder.UseSetting("Seed:Admin:Email", AdminEmail);
+        builder.UseSetting("Seed:Admin:Password", AdminPassword);
+        builder.UseSetting("Seed:Admin:FullName", "Hub Admin");
         foreach (var (key, value) in ExtraSettings) builder.UseSetting(key, value);
 
         builder.ConfigureServices(services =>
@@ -61,6 +66,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         var seed = DemoSeedBuilder.Build(SeedContent.Load(), new XpOptions(), hasher.Hash(Password), DateTime.UtcNow);
         db.AddRange(seed.All());
         db.SaveChanges();
+        scope.ServiceProvider.GetRequiredService<IDemoDataService>().EnsureAdminAsync().GetAwaiter().GetResult();
 
         return host;
     }

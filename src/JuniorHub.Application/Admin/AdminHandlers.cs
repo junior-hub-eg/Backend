@@ -28,6 +28,8 @@ public interface IAdminRepository
     Task<Track?> FindTrackAsync(string code, CancellationToken cancellationToken);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken cancellationToken);
     Task<IReadOnlyList<User>> GetAdminsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<AdminApprovalDto>> GetApprovalsAsync(CancellationToken cancellationToken);
+    Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken);
     Task<bool> IsLearningTrackAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
     Task<MentorAssignment?> FindOpenAssignmentAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
 
@@ -69,6 +71,7 @@ public static class AdminErrors
     public static readonly Error MentorNotInStudentTracks = new(
         "MENTOR_NOT_IN_STUDENT_TRACKS", "This mentor teaches a track the student is not learning.", ErrorType.Conflict);
     public static readonly Error EmailTaken = new("EMAIL_TAKEN", "An account with this email already exists.", ErrorType.Conflict);
+    public static readonly Error AccountNotFound = new("ACCOUNT_NOT_FOUND", "We could not find this account.", ErrorType.NotFound);
     public static readonly Error NotTheOwner = new("NOT_THE_OWNER", "Only the main admin can manage admins.", ErrorType.Forbidden);
 }
 
@@ -304,4 +307,56 @@ public sealed class CreateAdminRequestValidator : AbstractValidator<CreateAdminR
         RuleFor(x => x.Email).NotEmpty().WithMessage("Email is required.").MaximumLength(256).EmailAddress().WithMessage("Enter a valid email address.");
         RuleFor(x => x.Password).StrongPassword();
     }
+}
+
+/// <summary>Mentors and teachers who signed up and wait for approval, oldest first.</summary>
+public sealed class GetApprovalsHandler(IAdminRepository admin)
+{
+    public async Task<Result<IReadOnlyList<AdminApprovalDto>>> HandleAsync(CancellationToken cancellationToken) =>
+        (await admin.GetApprovalsAsync(cancellationToken)).ToList();
+}
+
+/// <summary>
+/// The admin accepts a sign-up: the account becomes active and a mentor is shown to students. The person is emailed.
+/// </summary>
+public sealed class ApproveSignupHandler(IAdminRepository admin, IEmailSender email, IUnitOfWork unitOfWork)
+{
+    public async Task<Result<bool>> HandleAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await admin.FindUserAsync(userId, cancellationToken);
+        if (user is null || user.Role is not (UserRole.Mentor or UserRole.Teacher)) return AdminErrors.AccountNotFound;
+
+        user.Approve();
+        if (user.Role == UserRole.Mentor && await admin.FindMentorAsync(user.Id, cancellationToken) is { } mentor) mentor.IsActive = true;
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await email.SendAsync(new EmailMessage(user.Email, "Your Junior Hub account is ready",
+            $"Hello {user.FullName}, the Junior Hub admin approved your account. You can sign in now."), cancellationToken);
+        return true;
+    }
+}
+
+/// <summary>The admin turns down a sign-up. The account can no longer sign in; the person is emailed with the reason.</summary>
+public sealed class RejectSignupHandler(
+    IValidator<RejectSignupRequest> validator, IAdminRepository admin, IEmailSender email, IUnitOfWork unitOfWork)
+{
+    public async Task<Result<bool>> HandleAsync(Guid userId, RejectSignupRequest request, CancellationToken cancellationToken)
+    {
+        if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
+        var user = await admin.FindUserAsync(userId, cancellationToken);
+        if (user is null || user.Role is not (UserRole.Mentor or UserRole.Teacher)) return AdminErrors.AccountNotFound;
+
+        user.Reject();
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var reason = string.IsNullOrWhiteSpace(request.Reason) ? "" : $" Reason: {request.Reason.Trim()}";
+        await email.SendAsync(new EmailMessage(user.Email, "Your Junior Hub sign-up",
+            $"Hello {user.FullName}, the Junior Hub admin did not approve your account.{reason}"), cancellationToken);
+        return true;
+    }
+}
+
+public sealed class RejectSignupRequestValidator : AbstractValidator<RejectSignupRequest>
+{
+    public RejectSignupRequestValidator() => RuleFor(x => x.Reason).MaximumLength(500).WithMessage("The reason is too long.");
 }

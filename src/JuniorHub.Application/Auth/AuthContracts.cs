@@ -8,7 +8,11 @@ public sealed record LoginRequest(string? Email, string? Password, bool Remember
 /// the admin account Admin.
 /// </param>
 public sealed record AuthResponse(
-    string AccessToken, int ExpiresIn, StudentSummary? Student, string Role = "Student", MentorSummary? Mentor = null, AdminSummary? Admin = null);
+    string AccessToken, int ExpiresIn, StudentSummary? Student, string Role = "Student", MentorSummary? Mentor = null, AdminSummary? Admin = null,
+    TeacherSummary? Teacher = null);
+
+/// <summary>A school teacher's account (23 Oct 2026).</summary>
+public sealed record TeacherSummary(Guid Id, string FirstName, string FullName, string SchoolName);
 
 /// <summary>An admin account, which runs the admin pages. The owner (the admin from the server settings) also adds admins.</summary>
 public sealed record AdminSummary(Guid Id, string FirstName, string FullName, bool IsOwner);
@@ -37,6 +41,13 @@ public static class AuthErrors
 
     public static readonly Common.Error EmailNotConfirmed =
         new("EMAIL_NOT_CONFIRMED", "Please confirm your email first with the code we sent you.", Common.ErrorType.Forbidden);
+
+    // A mentor or teacher who signed up waits for the admin (23 Oct 2026).
+    public static readonly Common.Error AccountPendingApproval = new("ACCOUNT_PENDING_APPROVAL",
+        "Your account is waiting for the admin's approval. We will email you when it is ready.", Common.ErrorType.Forbidden);
+
+    public static readonly Common.Error AccountRejected = new("ACCOUNT_REJECTED",
+        "This sign-up was not approved. Please contact Junior Hub.", Common.ErrorType.Forbidden);
 
     public static readonly Common.Error NotAStudent =
         new("NOT_A_STUDENT", "This account is not linked to a student.", Common.ErrorType.Forbidden);

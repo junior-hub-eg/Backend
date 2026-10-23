@@ -62,6 +62,8 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
             .ToListAsync(cancellationToken);
         int Level(TrackLevel level) => levels.SingleOrDefault(l => l.Level == level)?.Count ?? 0;
 
+        var pendingApprovals = await db.Users.CountAsync(u => u.Status == UserStatus.PendingApproval, cancellationToken);
+
         return new AdminOverviewDto(
             totalStudents,
             active,
@@ -72,7 +74,8 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
             squads.Count(s => s.MonitorId == null),
             withMembers.Count == 0 ? 0 : Math.Round((decimal)withMembers.Average(s => s.Members), 1, MidpointRounding.AwayFromZero),
             activity,
-            new AdminLevelsDto(Level(TrackLevel.Beginner), Level(TrackLevel.Intermediate), Level(TrackLevel.Advanced)));
+            new AdminLevelsDto(Level(TrackLevel.Beginner), Level(TrackLevel.Intermediate), Level(TrackLevel.Advanced)),
+            pendingApprovals);
     }
 
     // ---------- Students ----------
@@ -204,8 +207,11 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
 
     public async Task<AdminMentorsPageDto> GetMentorsAsync(Guid? mentorId, DateTime nowUtc, CancellationToken cancellationToken)
     {
+        // A mentor who signed up is listed only once the admin approved the account (on the Approvals page until then).
         var mentors = await db.Mentors.AsNoTracking()
             .Where(m => mentorId == null || m.Id == mentorId)
+            .Where(m => !db.Users.Any(u => u.Id == m.Id && (u.Status == UserStatus.PendingEmailConfirmation
+                || u.Status == UserStatus.PendingApproval || u.Status == UserStatus.Rejected)))
             .OrderBy(m => m.Track.SortOrder).ThenBy(m => m.FullName)
             .Select(m => new { m.Id, m.FullName, m.Title, m.PhotoUrl, m.Track.Code, TrackName = m.Track.Name, m.Rating, m.YearsOfExperience, m.IsActive })
             .ToListAsync(cancellationToken);
@@ -314,6 +320,37 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
 
     public async Task<IReadOnlyList<User>> GetAdminsAsync(CancellationToken cancellationToken) =>
         await db.Users.AsNoTracking().Where(u => u.Role == UserRole.Admin).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AdminApprovalDto>> GetApprovalsAsync(CancellationToken cancellationToken)
+    {
+        var users = await db.Users.AsNoTracking()
+            .Where(u => u.Status == UserStatus.PendingApproval)
+            .OrderBy(u => u.CreatedUtc)
+            .Select(u => new { u.Id, u.Role, u.FullName, u.Email, u.Phone, u.CreatedUtc })
+            .ToListAsync(cancellationToken);
+        var ids = users.Select(u => u.Id).ToList();
+        var mentors = await db.Mentors.AsNoTracking()
+            .Where(m => ids.Contains(m.Id))
+            .Select(m => new { m.Id, m.Track.Code, TrackName = m.Track.Name, m.Title, m.YearsOfExperience })
+            .ToDictionaryAsync(m => m.Id, cancellationToken);
+        var teachers = (await db.Teachers.AsNoTracking()
+                .Where(t => ids.Contains(t.Id))
+                .Include(t => t.School)
+                .ToListAsync(cancellationToken))
+            .ToDictionary(t => t.Id);
+
+        return users.Select(u =>
+        {
+            var m = mentors.GetValueOrDefault(u.Id);
+            var t = teachers.GetValueOrDefault(u.Id);
+            return new AdminApprovalDto(u.Id, u.Role, u.FullName, u.Email, u.Phone, u.CreatedUtc,
+                m?.Code, m?.TrackName, m?.Title, m?.YearsOfExperience,
+                t?.SchoolId, t?.School.Name, t?.SubjectList() ?? [], t?.GradeList() ?? []);
+        }).ToList();
+    }
+
+    public Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
     public Task<bool> IsLearningTrackAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken) =>
         db.StudentTracks.AnyAsync(t => t.StudentId == studentId && t.TrackId == trackId && t.Status == StudentTrackStatus.Active, cancellationToken);

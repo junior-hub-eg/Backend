@@ -46,6 +46,18 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
     }
 }
 
+/// <summary>A school teacher (23 Oct 2026); Teacher.Id is the same value as User.Id.</summary>
+internal sealed class TeacherConfiguration : IEntityTypeConfiguration<Teacher>
+{
+    public void Configure(EntityTypeBuilder<Teacher> builder)
+    {
+        builder.Property(x => x.Subjects).HasMaxLength(100);
+        builder.Property(x => x.Grades).HasMaxLength(40);
+        builder.HasOne(x => x.User).WithOne().HasForeignKey<Teacher>(x => x.Id);
+        builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
+    }
+}
+
 internal sealed class ActivationInviteConfiguration : IEntityTypeConfiguration<ActivationInvite>
 {
     public void Configure(EntityTypeBuilder<ActivationInvite> builder)

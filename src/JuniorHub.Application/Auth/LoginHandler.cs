@@ -8,7 +8,10 @@ using JuniorHub.Domain.People;
 
 namespace JuniorHub.Application.Auth;
 
-/// <summary>FR-AUTH-01 to FR-AUTH-04: log a student in with email and password.</summary>
+/// <summary>
+/// FR-AUTH-01 to FR-AUTH-04: log a student, mentor or the admin in with email and password. The admin login page passes
+/// adminOnly, so a student or mentor cannot sign in there.
+/// </summary>
 public sealed class LoginHandler(
     IValidator<LoginRequest> validator,
     IUserRepository users,
@@ -20,7 +23,7 @@ public sealed class LoginHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
-    public async Task<Result<AuthSession>> HandleAsync(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<Result<AuthSession>> HandleAsync(LoginRequest request, CancellationToken cancellationToken, bool adminOnly = false)
     {
         if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
 
@@ -38,6 +41,7 @@ public sealed class LoginHandler(
 
         // Only after the right password, so the answer does not reveal unconfirmed accounts.
         if (user.Status == UserStatus.PendingEmailConfirmation) return AuthErrors.EmailNotConfirmed;
+        if (adminOnly && user.Role != UserRole.Admin) return AuthErrors.NotAnAdmin;
 
         var response = await AuthResponses.ForAsync(user, students, mentors, tokens.CreateAccessToken(user, now), cancellationToken);
         if (response is null) return AuthErrors.NotAStudent;
@@ -59,10 +63,14 @@ internal static class AuthResponses
         new(token.Token, token.ExpiresInSeconds,
             new StudentSummary(student.Id, Names.FirstName(user.FullName), student.Grade, student.ClassName));
 
-    /// <summary>The response for a student or a mentor account; null when the account is neither.</summary>
+    /// <summary>The response for a student, mentor or admin account; null when a student or mentor account has no profile.</summary>
     public static async Task<AuthResponse?> ForAsync(
         User user, IStudentRepository students, IMentorshipRepository mentors, AccessToken token, CancellationToken cancellationToken)
     {
+        if (user.Role == UserRole.Admin)
+            return new AuthResponse(token.Token, token.ExpiresInSeconds, null, nameof(UserRole.Admin),
+                Admin: new AdminSummary(user.Id, Names.FirstName(user.FullName), user.FullName));
+
         if (user.Role == UserRole.Mentor)
         {
             var mentor = await mentors.GetMentorAsync(user.Id, cancellationToken);

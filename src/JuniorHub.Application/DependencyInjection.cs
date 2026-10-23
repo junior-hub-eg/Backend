@@ -23,6 +23,17 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
 
         services.AddScoped<LoginHandler>();
+        services.AddScoped<Admin.GetAdminOverviewHandler>();
+        services.AddScoped<Admin.GetAdminStudentsHandler>();
+        services.AddScoped<Admin.GetAdminStudentHandler>();
+        services.AddScoped<Admin.ChangeStudentMentorHandler>();
+        services.AddScoped<Admin.GetAdminSquadsHandler>();
+        services.AddScoped<Admin.SetSquadMonitorHandler>();
+        services.AddScoped<Admin.GetAdminMentorsHandler>();
+        services.AddScoped<Admin.GetAdminMentorHandler>();
+        services.AddScoped<Admin.CreateMentorHandler>();
+        services.AddScoped<Admin.UpdateMentorHandler>();
+        services.AddScoped<Admin.GetAdminTracksHandler>();
         services.AddScoped<RefreshHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<CheckActivationHandler>();

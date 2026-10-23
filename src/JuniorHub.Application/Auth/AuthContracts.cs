@@ -3,8 +3,15 @@ namespace JuniorHub.Application.Auth;
 public sealed record LoginRequest(string? Email, string? Password, bool RememberMe = false);
 
 /// <summary>JH-SRS §5.3 "Log in".</summary>
-/// <param name="Role">Student or Mentor (decision of 21 Oct 2026): a student account has Student, a mentor account Mentor.</param>
-public sealed record AuthResponse(string AccessToken, int ExpiresIn, StudentSummary? Student, string Role = "Student", MentorSummary? Mentor = null);
+/// <param name="Role">
+/// Student, Mentor (decision of 21 Oct 2026) or Admin (23 Oct 2026): a student account has Student, a mentor account Mentor,
+/// the admin account Admin.
+/// </param>
+public sealed record AuthResponse(
+    string AccessToken, int ExpiresIn, StudentSummary? Student, string Role = "Student", MentorSummary? Mentor = null, AdminSummary? Admin = null);
+
+/// <summary>The admin account, which runs the admin pages.</summary>
+public sealed record AdminSummary(Guid Id, string FirstName, string FullName);
 
 /// <summary>A mentor's account: the mentor who also monitors squads.</summary>
 public sealed record MentorSummary(Guid Id, string FirstName, string FullName, string Title, string TrackCode);
@@ -33,6 +40,10 @@ public static class AuthErrors
 
     public static readonly Common.Error NotAStudent =
         new("NOT_A_STUDENT", "This account is not linked to a student.", Common.ErrorType.Forbidden);
+
+    // The admin login (23 Oct 2026) is only for the admin; students and mentors sign in on the main login.
+    public static readonly Common.Error NotAnAdmin =
+        new("NOT_AN_ADMIN", "This sign-in is for admins only. Please use the main sign-in page.", Common.ErrorType.Forbidden);
 
     // FR-AUTH-04
     public static Common.Error AccountLocked(int minutesRemaining) => new(

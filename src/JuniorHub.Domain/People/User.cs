@@ -4,7 +4,7 @@ using JuniorHub.Domain.Enums;
 namespace JuniorHub.Domain.People;
 
 /// <summary>
-/// A login account: a student, or a mentor (who also monitors squads). Password hashing is done outside the Domain;
+/// A login account: a student, a mentor (who also monitors squads), or the admin. Password hashing is done outside the Domain;
 /// this entity only stores the hash.
 /// </summary>
 public sealed class User : Entity
@@ -35,6 +35,10 @@ public sealed class User : Entity
     /// <summary>A mentor's account (decision of 21 Oct 2026); its id is the mentor's id.</summary>
     public static User CreateMentor(Guid mentorId, string email, string passwordHash, string fullName, DateTime createdUtc) =>
         new(mentorId, email, passwordHash, fullName, createdUtc) { Role = UserRole.Mentor };
+
+    /// <summary>The admin account (23 Oct 2026), seeded from the server settings. It has no student or mentor profile.</summary>
+    public static User CreateAdmin(Guid id, string email, string passwordHash, string fullName, DateTime createdUtc) =>
+        new(id, email, passwordHash, fullName, createdUtc) { Role = UserRole.Admin };
 
     /// <summary>An account the school created. It has no password until the student activates it.</summary>
     public static User CreateForSchool(Guid id, string email, string fullName, DateTime createdUtc) =>

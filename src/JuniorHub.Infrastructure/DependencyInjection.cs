@@ -81,6 +81,7 @@ public static class DependencyInjection
             throw new InvalidOperationException("Email:Smtp:EnableSsl must be true in Production.");
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IActivationInviteRepository, ActivationInviteRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();

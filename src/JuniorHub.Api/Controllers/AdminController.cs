@@ -1,0 +1,88 @@
+using JuniorHub.Api.Http;
+using JuniorHub.Application.Admin;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace JuniorHub.Api.Controllers;
+
+/// <summary>
+/// The admin pages (23 Oct 2026): dashboard, students, squads, mentors and tracks. Only the Admin account, which signs in on
+/// api/v1/auth/admin/login, can use them.
+/// </summary>
+[ApiController]
+[Route("api/v1/admin")]
+[Authorize(Roles = AdminRole)]
+[AllowWithoutTrack]
+public sealed class AdminController : ControllerBase
+{
+    private const string AdminRole = "Admin";
+
+    /// <summary>The dashboard: active students, reviews waiting, squads without a monitor, last 7 days and levels.</summary>
+    [HttpGet("overview")]
+    [ProducesResponseType<AdminOverviewDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Overview([FromServices] GetAdminOverviewHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every student with the track in focus, the current squad and a status.</summary>
+    [HttpGet("students")]
+    [ProducesResponseType<IReadOnlyList<AdminStudentDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Students([FromServices] GetAdminStudentsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>One student's profile, with the tracks they learn and their mentor in each.</summary>
+    [HttpGet("students/{id:guid}")]
+    [ProducesResponseType<AdminStudentDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Student(Guid id, [FromServices] GetAdminStudentHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Gives the student another mentor in the mentor's track (a track the student learns).</summary>
+    [HttpPut("students/{id:guid}/mentor")]
+    [ProducesResponseType<AdminStudentDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChangeStudentMentor(
+        Guid id, [FromBody] ChangeStudentMentorRequest request, [FromServices] ChangeStudentMentorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every squad with its monitor, progress and seats.</summary>
+    [HttpGet("squads")]
+    [ProducesResponseType<IReadOnlyList<AdminSquadDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Squads([FromServices] GetAdminSquadsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Sets the mentor who monitors the squad.</summary>
+    [HttpPut("squads/{id:guid}/monitor")]
+    [ProducesResponseType<AdminSquadDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetMonitor(
+        Guid id, [FromBody] SetSquadMonitorRequest request, [FromServices] SetSquadMonitorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every mentor with students and squads, and the mentors' stats.</summary>
+    [HttpGet("mentors")]
+    [ProducesResponseType<AdminMentorsPageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Mentors([FromServices] GetAdminMentorsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    [HttpGet("mentors/{id:guid}")]
+    [ProducesResponseType<AdminMentorDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Mentor(Guid id, [FromServices] GetAdminMentorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Adds a mentor with a login account.</summary>
+    [HttpPost("mentors")]
+    [ProducesResponseType<AdminMentorDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateMentor(
+        [FromBody] CreateMentorRequest request, [FromServices] CreateMentorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Activates or deactivates a mentor.</summary>
+    [HttpPatch("mentors/{id:guid}")]
+    [ProducesResponseType<AdminMentorDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateMentor(
+        Guid id, [FromBody] UpdateMentorRequest request, [FromServices] UpdateMentorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every track with students, squads and progress, and the tracks' stats.</summary>
+    [HttpGet("tracks")]
+    [ProducesResponseType<AdminTracksPageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Tracks([FromServices] GetAdminTracksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+}

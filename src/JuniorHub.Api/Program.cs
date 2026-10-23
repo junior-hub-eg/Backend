@@ -23,6 +23,7 @@ builder.Services
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
 builder.Services.AddScoped<ICurrentMentor, HttpCurrentMentor>();
+builder.Services.AddScoped<ICurrentAdmin, HttpCurrentAdmin>();
 
 // Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -153,6 +154,19 @@ if (app.Services.GetRequiredService<IOptions<DemoOptions>>().Value is { Enabled:
     await using var scope = app.Services.CreateAsyncScope();
     var loaded = await scope.ServiceProvider.GetRequiredService<IDemoDataService>().SeedAsync();
     app.Logger.LogInformation(loaded ? "Database prepared and demo data loaded." : "Database prepared; existing data kept.");
+}
+
+// The admin account (Seed:Admin, 23 Oct 2026) is added at start-up in every environment when it is set and missing,
+// so the live server, which has no demo seed, gets it too. A failure is logged and does not stop the site.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    if (await scope.ServiceProvider.GetRequiredService<IDemoDataService>().EnsureAdminAsync())
+        app.Logger.LogInformation("Admin account added from Seed:Admin.");
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not add the admin account from Seed:Admin.");
 }
 
 app.UseExceptionHandler();

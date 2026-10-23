@@ -27,6 +27,7 @@ public interface IAdminRepository
     Task<Mentor?> FindMentorAsync(Guid mentorId, CancellationToken cancellationToken);
     Task<Track?> FindTrackAsync(string code, CancellationToken cancellationToken);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken cancellationToken);
+    Task<IReadOnlyList<User>> GetAdminsAsync(CancellationToken cancellationToken);
     Task<bool> IsLearningTrackAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
     Task<MentorAssignment?> FindOpenAssignmentAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
 
@@ -68,6 +69,7 @@ public static class AdminErrors
     public static readonly Error MentorNotInStudentTracks = new(
         "MENTOR_NOT_IN_STUDENT_TRACKS", "This mentor teaches a track the student is not learning.", ErrorType.Conflict);
     public static readonly Error EmailTaken = new("EMAIL_TAKEN", "An account with this email already exists.", ErrorType.Conflict);
+    public static readonly Error NotTheOwner = new("NOT_THE_OWNER", "Only the main admin can manage admins.", ErrorType.Forbidden);
 }
 
 public sealed class GetAdminOverviewHandler(IAdminRepository admin, TimeProvider clock)
@@ -244,4 +246,62 @@ public sealed class GetAdminTracksHandler(IAdminRepository admin)
 {
     public async Task<Result<AdminTracksPageDto>> HandleAsync(CancellationToken cancellationToken) =>
         await admin.GetTracksAsync(cancellationToken);
+}
+
+/// <summary>Whether the signed-in admin is the owner, the only one who manages admins.</summary>
+internal static class Owner
+{
+    public static async Task<bool> IsSignedInAsync(ICurrentAdmin current, IUserRepository users, IAdminOwner owner, CancellationToken cancellationToken) =>
+        await users.FindByIdAsync(current.Id, cancellationToken) is { Role: UserRole.Admin } me && owner.IsOwner(me.Email);
+
+    public static IReadOnlyList<AdminAccountDto> List(IEnumerable<User> admins, IAdminOwner owner) =>
+        admins.Select(a => Dto(a, owner)).OrderByDescending(a => a.IsOwner).ThenBy(a => a.FullName).ToList();
+
+    public static AdminAccountDto Dto(User admin, IAdminOwner owner) =>
+        new(admin.Id, admin.FullName, admin.Email, owner.IsOwner(admin.Email), admin.CreatedUtc, admin.LastLoginUtc);
+}
+
+/// <summary>The admins, owner first. Only the owner sees them.</summary>
+public sealed class GetAdminsHandler(ICurrentAdmin current, IUserRepository users, IAdminRepository admin, IAdminOwner owner)
+{
+    public async Task<Result<IReadOnlyList<AdminAccountDto>>> HandleAsync(CancellationToken cancellationToken)
+    {
+        if (!await Owner.IsSignedInAsync(current, users, owner, cancellationToken)) return AdminErrors.NotTheOwner;
+        return Owner.List(await admin.GetAdminsAsync(cancellationToken), owner).ToList();
+    }
+}
+
+/// <summary>The owner adds an admin from the admin pages; there is no other way to become an admin.</summary>
+public sealed class CreateAdminHandler(
+    IValidator<CreateAdminRequest> validator,
+    ICurrentAdmin current,
+    IUserRepository users,
+    IAdminRepository admin,
+    IAdminOwner owner,
+    IPasswordHasher passwordHasher,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock)
+{
+    public async Task<Result<AdminAccountDto>> HandleAsync(CreateAdminRequest request, CancellationToken cancellationToken)
+    {
+        if (!await Owner.IsSignedInAsync(current, users, owner, cancellationToken)) return AdminErrors.NotTheOwner;
+        if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
+        var email = User.NormalizeEmail(request.Email!);
+        if (await admin.EmailExistsAsync(email, cancellationToken)) return AdminErrors.EmailTaken;
+
+        var account = User.CreateAdmin(Guid.NewGuid(), email, passwordHasher.Hash(request.Password!), request.FullName!.Trim(), clock.GetUtcNow().UtcDateTime);
+        users.Add(account);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Owner.Dto(account, owner);
+    }
+}
+
+public sealed class CreateAdminRequestValidator : AbstractValidator<CreateAdminRequest>
+{
+    public CreateAdminRequestValidator()
+    {
+        RuleFor(x => x.FullName).NotEmpty().WithMessage("Full name is required.").MaximumLength(100);
+        RuleFor(x => x.Email).NotEmpty().WithMessage("Email is required.").MaximumLength(256).EmailAddress().WithMessage("Enter a valid email address.");
+        RuleFor(x => x.Password).StrongPassword();
+    }
 }

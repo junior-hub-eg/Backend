@@ -17,6 +17,7 @@ public sealed class LoginHandler(
     IUserRepository users,
     IStudentRepository students,
     IMentorshipRepository mentors,
+    IAdminOwner adminOwner,
     IPasswordHasher passwordHasher,
     ITokenService tokens,
     IRefreshTokenStore refreshTokens,
@@ -43,7 +44,7 @@ public sealed class LoginHandler(
         if (user.Status == UserStatus.PendingEmailConfirmation) return AuthErrors.EmailNotConfirmed;
         if (adminOnly && user.Role != UserRole.Admin) return AuthErrors.NotAnAdmin;
 
-        var response = await AuthResponses.ForAsync(user, students, mentors, tokens.CreateAccessToken(user, now), cancellationToken);
+        var response = await AuthResponses.ForAsync(user, students, mentors, adminOwner, tokens.CreateAccessToken(user, now), cancellationToken);
         if (response is null) return AuthErrors.NotAStudent;
 
         user.RecordSuccessfulLogin(now);
@@ -65,11 +66,12 @@ internal static class AuthResponses
 
     /// <summary>The response for a student, mentor or admin account; null when a student or mentor account has no profile.</summary>
     public static async Task<AuthResponse?> ForAsync(
-        User user, IStudentRepository students, IMentorshipRepository mentors, AccessToken token, CancellationToken cancellationToken)
+        User user, IStudentRepository students, IMentorshipRepository mentors, IAdminOwner adminOwner, AccessToken token,
+        CancellationToken cancellationToken)
     {
         if (user.Role == UserRole.Admin)
             return new AuthResponse(token.Token, token.ExpiresInSeconds, null, nameof(UserRole.Admin),
-                Admin: new AdminSummary(user.Id, Names.FirstName(user.FullName), user.FullName));
+                Admin: new AdminSummary(user.Id, Names.FirstName(user.FullName), user.FullName, adminOwner.IsOwner(user.Email)));
 
         if (user.Role == UserRole.Mentor)
         {

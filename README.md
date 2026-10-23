@@ -70,10 +70,12 @@ Team logins in the seed: set `Seed__Accounts__0__Email`, `Seed__Accounts__0__Ful
 (then `__1__`, ...) on the server or with user-secrets, never in appsettings. Each account is loaded with the seed (or a reset)
 like the demo student: Grade 9 in the demo school, in Code Hunters with three tasks of its own, and no track yet.
 
-Admin login (admin pages, 23 Oct 2026): set `Seed__Admin__Email`, `Seed__Admin__Password` and, optionally,
-`Seed__Admin__FullName` on the server or with user-secrets, never in appsettings. `seed` (and the start-up preparation in
-demo mode) adds the admin if no account has that email; nobody can sign up as an admin. The admin signs in on
-`POST /api/v1/auth/admin/login` and uses `api/v1/admin/*`; students and mentors are refused there.
+Admin login (admin pages, 23 Oct 2026): the main admin (the owner) is `Seed:Admin:Email` in appsettings.json
+(junorhub@gmail.com). Its password is never committed: set `Seed__Admin__Password` on the server, or
+`dotnet user-secrets set "Seed:Admin:Password" "<password>" --project src/JuniorHub.Api`. At start-up, in every environment,
+the API adds this admin if no account has that email. Nobody can sign up as an admin: only the owner adds admins, from the
+admin pages (`POST /api/v1/admin/admins`). Admins sign in on `POST /api/v1/auth/admin/login` and use `api/v1/admin/*`;
+students and mentors are refused there.
 
 Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
 

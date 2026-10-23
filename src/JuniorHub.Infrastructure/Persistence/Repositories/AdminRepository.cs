@@ -312,6 +312,9 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
     public Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         db.Users.AnyAsync(u => u.Email == normalizedEmail, cancellationToken);
 
+    public async Task<IReadOnlyList<User>> GetAdminsAsync(CancellationToken cancellationToken) =>
+        await db.Users.AsNoTracking().Where(u => u.Role == UserRole.Admin).ToListAsync(cancellationToken);
+
     public Task<bool> IsLearningTrackAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken) =>
         db.StudentTracks.AnyAsync(t => t.StudentId == studentId && t.TrackId == trackId && t.Status == StudentTrackStatus.Active, cancellationToken);
 

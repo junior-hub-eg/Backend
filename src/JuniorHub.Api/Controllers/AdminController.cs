@@ -80,6 +80,19 @@ public sealed class AdminController : ControllerBase
         Guid id, [FromBody] UpdateMentorRequest request, [FromServices] UpdateMentorHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>The admins, owner first. Only the owner (the admin from the server settings) can see them.</summary>
+    [HttpGet("admins")]
+    [ProducesResponseType<IReadOnlyList<AdminAccountDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Admins([FromServices] GetAdminsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Adds an admin. Only the owner can; this is the only way to become an admin.</summary>
+    [HttpPost("admins")]
+    [ProducesResponseType<AdminAccountDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateAdmin(
+        [FromBody] CreateAdminRequest request, [FromServices] CreateAdminHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>Every track with students, squads and progress, and the tracks' stats.</summary>
     [HttpGet("tracks")]
     [ProducesResponseType<AdminTracksPageDto>(StatusCodes.Status200OK)]

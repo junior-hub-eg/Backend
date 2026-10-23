@@ -10,8 +10,8 @@ public sealed record LoginRequest(string? Email, string? Password, bool Remember
 public sealed record AuthResponse(
     string AccessToken, int ExpiresIn, StudentSummary? Student, string Role = "Student", MentorSummary? Mentor = null, AdminSummary? Admin = null);
 
-/// <summary>The admin account, which runs the admin pages.</summary>
-public sealed record AdminSummary(Guid Id, string FirstName, string FullName);
+/// <summary>An admin account, which runs the admin pages. The owner (the admin from the server settings) also adds admins.</summary>
+public sealed record AdminSummary(Guid Id, string FirstName, string FullName, bool IsOwner);
 
 /// <summary>A mentor's account: the mentor who also monitors squads.</summary>
 public sealed record MentorSummary(Guid Id, string FirstName, string FullName, string Title, string TrackCode);

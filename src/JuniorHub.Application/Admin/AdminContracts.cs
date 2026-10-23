@@ -124,3 +124,10 @@ public sealed record AdminTrackStatsDto(int TotalTracks, int ActiveSprints, deci
 /// <param name="Squads">Squads with a current member in the track's role.</param>
 /// <param name="Progress">Average share of the track's lessons its students have passed, 0 to 100.</param>
 public sealed record AdminTrackDto(Guid Id, string Code, string Name, int Students, int Squads, decimal Progress);
+
+// ---------- Admins ----------
+
+/// <param name="IsOwner">The admin from the server settings, who adds the other admins.</param>
+public sealed record AdminAccountDto(Guid Id, string FullName, string Email, bool IsOwner, DateTime CreatedUtc, DateTime? LastLoginUtc);
+
+public sealed record CreateAdminRequest(string? FullName, string? Email, string? Password);

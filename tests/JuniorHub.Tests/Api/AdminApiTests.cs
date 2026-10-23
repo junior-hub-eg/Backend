@@ -77,6 +77,55 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal("Admin", refreshed.GetProperty("role").GetString());
     }
 
+    [Fact]
+    public async Task The_seeded_admin_is_the_owner()
+    {
+        var body = await OkAsync(await AdminLoginAsync());
+
+        Assert.True(body.GetProperty("admin").GetProperty("isOwner").GetBoolean());
+    }
+
+    // ---------- Admins (only the owner adds them, 23 Oct 2026) ----------
+
+    [Fact]
+    public async Task The_owner_adds_an_admin_who_can_sign_in_but_cannot_add_admins()
+    {
+        var owner = await AdminTokenAsync();
+        var request = new { fullName = "Second Admin", email = "Second.Admin@JuniorHub.Test", password = "Second-pass-1!" };
+
+        var created = await OkAsync(await SendAsync(HttpMethod.Post, "/api/v1/admin/admins", owner, request));
+        Assert.Equal("second.admin@juniorhub.test", created.GetProperty("email").GetString());
+        Assert.False(created.GetProperty("isOwner").GetBoolean());
+
+        var admins = await OkAsync(await _client.GetAsync("/api/v1/admin/admins", owner));
+        Assert.Equal(ApiFactory.AdminEmail, admins[0].GetProperty("email").GetString()); // the owner first
+        Assert.Contains(admins.EnumerateArray(), a => a.GetProperty("email").GetString() == "second.admin@juniorhub.test");
+
+        // The new admin signs in on the admin login and uses the admin pages...
+        var login = await OkAsync(await AdminLoginAsync("second.admin@juniorhub.test", "Second-pass-1!"));
+        Assert.False(login.GetProperty("admin").GetProperty("isOwner").GetBoolean());
+        var second = login.GetProperty("accessToken").GetString()!;
+        await OkAsync(await _client.GetAsync("/api/v1/admin/overview", second));
+
+        // ...but cannot add or list admins.
+        await AssertErrorAsync(await SendAsync(HttpMethod.Post, "/api/v1/admin/admins", second, request with { email = "third@juniorhub.test" }),
+            HttpStatusCode.Forbidden, "NOT_THE_OWNER");
+        await AssertErrorAsync(await _client.GetAsync("/api/v1/admin/admins", second), HttpStatusCode.Forbidden, "NOT_THE_OWNER");
+
+        await AssertErrorAsync(await SendAsync(HttpMethod.Post, "/api/v1/admin/admins", owner, request), HttpStatusCode.Conflict, "EMAIL_TAKEN");
+        await AssertErrorAsync(await SendAsync(HttpMethod.Post, "/api/v1/admin/admins", owner, request with { email = "weak@juniorhub.test", password = "weak" }),
+            HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+    }
+
+    [Fact]
+    public async Task Students_cannot_add_admins()
+    {
+        var student = await _client.LoginForTokenAsync();
+        var response = await SendAsync(HttpMethod.Post, "/api/v1/admin/admins", student, new { fullName = "X", email = "x@juniorhub.test", password = "Some-pass-1!" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     // ---------- Access ----------
 
     [Theory]

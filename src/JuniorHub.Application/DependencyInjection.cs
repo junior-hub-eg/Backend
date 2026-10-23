@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<Admin.CreateMentorHandler>();
         services.AddScoped<Admin.UpdateMentorHandler>();
         services.AddScoped<Admin.GetAdminTracksHandler>();
+        services.AddScoped<Admin.GetAdminsHandler>();
+        services.AddScoped<Admin.CreateAdminHandler>();
         services.AddScoped<RefreshHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<CheckActivationHandler>();

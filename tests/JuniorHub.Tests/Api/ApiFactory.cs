@@ -4,6 +4,7 @@ using JuniorHub.Infrastructure.Persistence;
 using JuniorHub.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,6 +53,8 @@ public class ApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<JuniorHubDbContext>>();
             services.RemoveAll(typeof(IDbContextOptionsConfiguration<JuniorHubDbContext>));
             services.AddDbContext<JuniorHubDbContext>(o => o.UseInMemoryDatabase(_databaseName));
+            // Live tests wait for "Ready" before acting (see LiveReady).
+            services.Configure<HubOptions>(o => o.AddFilter(new ReadyHubFilter()));
             ConfigureTestServices(services);
         });
     }

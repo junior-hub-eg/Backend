@@ -40,6 +40,10 @@ public static class DependencyInjection
         services.AddScoped<Admin.ApproveSignupHandler>();
         services.AddScoped<Admin.RejectSignupHandler>();
         services.AddScoped<GetSignupOptionsHandler>();
+        services.AddScoped<Admin.GetAdminReportHandler>();
+        services.AddScoped<Platform.GetPlatformSettingsHandler>();
+        services.AddScoped<Platform.UpdatePlatformSettingsHandler>();
+        services.AddScoped<Platform.GetPlatformStatusHandler>();
         services.AddScoped<Teachers.GetTeacherHandler>();
         services.AddScoped<RefreshHandler>();
         services.AddScoped<LogoutHandler>();

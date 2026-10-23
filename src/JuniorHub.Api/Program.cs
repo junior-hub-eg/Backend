@@ -175,6 +175,7 @@ app.UseSwaggerOutsideProduction();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<MaintenanceMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

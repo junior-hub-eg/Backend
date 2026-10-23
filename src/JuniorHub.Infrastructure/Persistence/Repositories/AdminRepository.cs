@@ -78,6 +78,73 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
             pendingApprovals);
     }
 
+    // ---------- Reports ----------
+
+    public async Task<AdminReportDto> GetReportAsync(ReportPeriod period, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)
+    {
+        var started = await db.LessonProgress.AsNoTracking()
+            .Where(p => p.StartedUtc >= fromUtc && p.StartedUtc <= toUtc)
+            .Select(p => new { p.StudentId, p.CompletedUtc })
+            .ToListAsync(cancellationToken);
+        var passed = await db.LessonProgress.AsNoTracking()
+            .Where(p => p.CompletedUtc >= fromUtc && p.CompletedUtc <= toUtc)
+            .Select(p => new { p.StudentId, CompletedUtc = p.CompletedUtc!.Value })
+            .ToListAsync(cancellationToken);
+        var events = await db.ActivityEvents.AsNoTracking()
+            .Where(e => e.CreatedUtc >= fromUtc && e.CreatedUtc <= toUtc)
+            .Select(e => new { e.StudentId, e.Type, e.CreatedUtc })
+            .ToListAsync(cancellationToken);
+
+        var totalStudents = await db.Students.CountAsync(cancellationToken);
+        var active = events.Select(e => e.StudentId).Concat(passed.Select(p => p.StudentId)).Distinct().Count();
+
+        // Scores out of 100: level exams, track quizzes and job simulations.
+        var exams = await db.LevelExamAttempts.AsNoTracking()
+            .Where(a => a.SubmittedUtc >= fromUtc && a.SubmittedUtc <= toUtc && a.Total > 0)
+            .Select(a => new { a.Score, a.Total }).ToListAsync(cancellationToken);
+        var quizzes = await db.TrackQuizAttempts.AsNoTracking()
+            .Where(a => a.SubmittedUtc >= fromUtc && a.SubmittedUtc <= toUtc && a.Total > 0)
+            .Select(a => new { a.Score, a.Total }).ToListAsync(cancellationToken);
+        var simulations = await db.SimulationAttempts.AsNoTracking()
+            .Where(a => a.CompletedUtc >= fromUtc && a.CompletedUtc <= toUtc)
+            .Select(a => a.ScorePercent).ToListAsync(cancellationToken);
+        var scores = exams.Concat(quizzes).Select(a => a.Score * 100m / a.Total).Concat(simulations.Select(s => (decimal)s)).ToList();
+
+        var certificates = await db.SimulationCertificates.CountAsync(c => c.IssuedUtc >= fromUtc && c.IssuedUtc <= toUtc, cancellationToken);
+
+        static decimal Percent(int part, int whole) =>
+            whole == 0 ? 0 : Math.Round(part * 100m / whole, 1, MidpointRounding.AwayFromZero);
+
+        var stats = new AdminReportStatsDto(
+            Percent(started.Count(s => s.CompletedUtc != null), started.Count),
+            Percent(active, totalStudents),
+            scores.Count == 0 ? 0 : Math.Round(scores.Average(), 1, MidpointRounding.AwayFromZero),
+            certificates);
+
+        var step = (toUtc - fromUtc) / ReportBuckets;
+        var performance = Enumerable.Range(0, ReportBuckets).Select(i =>
+        {
+            var from = fromUtc + step * i;
+            var to = i == ReportBuckets - 1 ? toUtc : from + step;
+            bool In(DateTime t) => t >= from && (i == ReportBuckets - 1 ? t <= to : t < to);
+            return new AdminReportPointDto(from, to,
+                passed.Count(p => In(p.CompletedUtc)),
+                events.Count(e => e.Type == ActivityType.TaskDone && In(e.CreatedUtc)));
+        }).ToList();
+
+        var levels = await db.StudentTracks.AsNoTracking()
+            .Where(t => t.Status == StudentTrackStatus.Active)
+            .GroupBy(t => t.Level)
+            .Select(g => new { Level = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        int Level(TrackLevel level) => levels.SingleOrDefault(l => l.Level == level)?.Count ?? 0;
+
+        return new AdminReportDto(period, fromUtc, toUtc, stats, performance,
+            new AdminLevelsDto(Level(TrackLevel.Beginner), Level(TrackLevel.Intermediate), Level(TrackLevel.Advanced)));
+    }
+
+    private const int ReportBuckets = 7;
+
     // ---------- Students ----------
 
     private sealed record StudentRow(

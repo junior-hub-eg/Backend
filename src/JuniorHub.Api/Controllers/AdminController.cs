@@ -93,6 +93,31 @@ public sealed class AdminController : ControllerBase
         [FromBody] CreateAdminRequest request, [FromServices] CreateAdminHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Mentors and teachers who signed up and wait for approval, oldest first.</summary>
+    [HttpGet("approvals")]
+    [ProducesResponseType<IReadOnlyList<AdminApprovalDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Approvals([FromServices] GetApprovalsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Accepts a sign-up: the account becomes active (a mentor is shown to students) and the person is emailed.</summary>
+    [HttpPost("approvals/{id:guid}/approve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Approve(Guid id, [FromServices] ApproveSignupHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(id, cancellationToken);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
+
+    /// <summary>Turns down a sign-up: the account cannot sign in and the person is emailed with the reason.</summary>
+    [HttpPost("approvals/{id:guid}/reject")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Reject(
+        Guid id, [FromBody] RejectSignupRequest? request, [FromServices] RejectSignupHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(id, request ?? new RejectSignupRequest(null), cancellationToken);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
+
     /// <summary>Every track with students, squads and progress, and the tracks' stats.</summary>
     [HttpGet("tracks")]
     [ProducesResponseType<AdminTracksPageDto>(StatusCodes.Status200OK)]

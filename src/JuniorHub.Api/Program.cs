@@ -24,6 +24,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
 builder.Services.AddScoped<ICurrentMentor, HttpCurrentMentor>();
 builder.Services.AddScoped<ICurrentAdmin, HttpCurrentAdmin>();
+builder.Services.AddScoped<JuniorHub.Application.Teachers.ICurrentTeacher, HttpCurrentTeacher>();
 
 // Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

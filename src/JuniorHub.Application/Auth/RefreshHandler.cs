@@ -10,6 +10,7 @@ public sealed class RefreshHandler(
     IStudentRepository students,
     Mentorship.IMentorshipRepository mentors,
     IAdminOwner adminOwner,
+    Teachers.ITeacherRepository teachers,
     ITokenService tokens,
     IRefreshTokenStore refreshTokens,
     IUnitOfWork unitOfWork,
@@ -25,7 +26,7 @@ public sealed class RefreshHandler(
 
         var user = await users.FindByIdAsync(userId.Value, cancellationToken);
         var response = user is { IsActive: true } && !user.IsLockedOut(now)
-            ? await AuthResponses.ForAsync(user, students, mentors, adminOwner, tokens.CreateAccessToken(user, now), cancellationToken)
+            ? await AuthResponses.ForAsync(user, students, mentors, adminOwner, teachers, tokens.CreateAccessToken(user, now), cancellationToken)
             : null;
         if (user is null || response is null)
         {

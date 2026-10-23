@@ -1202,6 +1202,31 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("Students", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.People.Teacher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Grades")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Subjects")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId");
+
+                    b.ToTable("Teachers", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.People.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2104,6 +2129,25 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ActiveTrack");
+
+                    b.Navigation("School");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.People.Teacher", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.User", "User")
+                        .WithOne()
+                        .HasForeignKey("JuniorHub.Domain.People.Teacher", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.People.School", "School")
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("School");
 

@@ -83,6 +83,8 @@ public static class DependencyInjection
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
+        services.AddScoped<JuniorHub.Application.Auth.Registration.ISignupRepository, SignupRepository>();
+        services.AddScoped<JuniorHub.Application.Teachers.ITeacherRepository, TeacherRepository>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IActivationInviteRepository, ActivationInviteRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();

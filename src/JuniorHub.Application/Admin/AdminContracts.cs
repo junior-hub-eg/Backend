@@ -19,7 +19,8 @@ public sealed record AdminOverviewDto(
     int SquadsWithoutMonitor,
     decimal AverageSquadSize,
     IReadOnlyList<AdminActivityDayDto> Activity,
-    AdminLevelsDto Levels);
+    AdminLevelsDto Levels,
+    int PendingApprovals = 0);
 
 /// <summary>One of the last 7 days, oldest first.</summary>
 public sealed record AdminActivityDayDto(DateOnly Date, int LessonsPassed, int TasksDone);
@@ -131,3 +132,28 @@ public sealed record AdminTrackDto(Guid Id, string Code, string Name, int Studen
 public sealed record AdminAccountDto(Guid Id, string FullName, string Email, bool IsOwner, DateTime CreatedUtc, DateTime? LastLoginUtc);
 
 public sealed record CreateAdminRequest(string? FullName, string? Email, string? Password);
+
+// ---------- Approvals (sign-ups of mentors and teachers, 23 Oct 2026) ----------
+
+/// <summary>
+/// A mentor (monitor) or teacher who signed up and confirmed the email, waiting for the admin. The mentor fields are set
+/// for a mentor, the teacher fields for a teacher.
+/// </summary>
+public sealed record AdminApprovalDto(
+    Guid Id,
+    UserRole Role,
+    string FullName,
+    string Email,
+    string? Phone,
+    DateTime CreatedUtc,
+    string? TrackCode,
+    string? TrackName,
+    string? Title,
+    int? YearsOfExperience,
+    Guid? SchoolId,
+    string? SchoolName,
+    IReadOnlyList<SchoolSubject> Subjects,
+    IReadOnlyList<int> Grades);
+
+/// <param name="Reason">Optional; sent to the person by email.</param>
+public sealed record RejectSignupRequest(string? Reason);

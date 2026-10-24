@@ -20,8 +20,8 @@ public sealed class MonitorController : ControllerBase
     /// <summary>The signed-in mentor.</summary>
     [HttpGet("me")]
     [ProducesResponseType<MentorProfileDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Me([FromServices] ICurrentMentor mentor, [FromServices] GetMentorHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(mentor.Id, cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Me([FromServices] GetMonitorProfileHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
     /// <summary>Updates mentor's own profile.</summary>
     [HttpPut("me")]
@@ -82,9 +82,9 @@ public sealed class MonitorController : ControllerBase
         [FromBody] UpdateSessionDetailsRequest request,
         [FromServices] UpdateMonitorSessionHandler handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(id, request, false, cancellationToken)).ToActionResult(this);
+        (await handler.HandleAsync(id, request, null, cancellationToken)).ToActionResult(this);
 
-    /// <summary>Update session status (mark no-show or update details).</summary>
+    /// <summary>Saves the details and sets the status: noShow=true marks a no-show, noShow=false undoes it (completed).</summary>
     [HttpPost("sessions/{id:guid}/status")]
     public async Task<IActionResult> UpdateStatus(
         Guid id,

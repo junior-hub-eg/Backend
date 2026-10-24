@@ -219,7 +219,11 @@ public sealed record MentorDto(
     private static string[] Split(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
-public sealed record MentorProfileDto(MentorDto Mentor, int CurrentStudents)
+/// <param name="MeetingLink">The mentor's own fixed meeting link; only on /monitor/me.</param>
+/// <param name="MentoringLevel">The level of students the mentor prefers; only on /monitor/me.</param>
+/// <param name="BookingWindowWeeks">How far ahead students can book; only on /monitor/me.</param>
+public sealed record MentorProfileDto(
+    MentorDto Mentor, int CurrentStudents, string? MeetingLink = null, Domain.Enums.MentoringLevel? MentoringLevel = null, int? BookingWindowWeeks = null)
 {
     public Guid Id => Mentor.Id;
     public string Bio => Mentor.Bio;

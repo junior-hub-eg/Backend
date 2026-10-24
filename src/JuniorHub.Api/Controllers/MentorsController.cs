@@ -11,6 +11,7 @@ public sealed class MentorsController : ControllerBase
 {
     /// <summary>Active mentors of the track in focus by default; ?track=CODE for another track, ?all=true for every mentor. Also accessible without sign-in.</summary>
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    [GateSignedInStudents]
     [HttpGet("mentors")]
     [ProducesResponseType<IReadOnlyList<MentorDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(
@@ -29,6 +30,7 @@ public sealed class MentorsController : ControllerBase
 
     /// <summary>A mentor's profile with the number of students they mentor now. Accessible without sign-in.</summary>
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    [GateSignedInStudents]
     [HttpGet("mentors/{id:guid}")]
     [ProducesResponseType<MentorProfileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(

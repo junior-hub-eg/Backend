@@ -177,6 +177,7 @@ public static class DependencyInjection
         services.AddScoped<GetMonitorSessionHandler>();
         services.AddScoped<UpdateMonitorSessionHandler>();
         services.AddScoped<UpdateMonitorProfileHandler>();
+        services.AddScoped<GetMonitorProfileHandler>();
         services.AddScoped<GetMonitorStudentsHandler>();
         services.AddScoped<GetMonitorStudentHandler>();
         services.AddScoped<GetMonitorFeedbackHandler>();

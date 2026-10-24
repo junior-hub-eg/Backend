@@ -77,4 +77,7 @@ public sealed class MentorSession : Entity
         if (nowUtc < StartsUtc) throw new DomainException("SESSION_NOT_STARTED", "The session has not started yet.");
         IsNoShow = true;
     }
+
+    /// <summary>Undoes a no-show: the past session counts as completed again (the mentor's "Mark Completed").</summary>
+    public void ClearNoShow() => IsNoShow = false;
 }

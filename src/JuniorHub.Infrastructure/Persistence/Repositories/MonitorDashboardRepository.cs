@@ -58,6 +58,16 @@ internal sealed class MonitorDashboardRepository(JuniorHubDbContext db) : IMonit
             .OrderBy(s => s.StartsUtc)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> GetStudentNamesAsync(IReadOnlyCollection<Guid> studentIds, CancellationToken cancellationToken)
+    {
+        var ids = studentIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, string>();
+        return await db.Students.AsNoTracking()
+            .Where(s => ids.Contains(s.Id))
+            .Select(s => new { s.Id, s.User.FullName })
+            .ToDictionaryAsync(x => x.Id, x => x.FullName, cancellationToken);
+    }
+
     public Task<int> CountUnreadMessagesForMentorAsync(Guid mentorId, CancellationToken cancellationToken) =>
         db.DirectMessages.CountAsync(m => m.RecipientId == mentorId && m.ReadUtc == null, cancellationToken);
 

@@ -36,6 +36,23 @@ public sealed class TrackLockApiTests
     }
 
     [Fact]
+    public async Task Visitors_see_the_mentors_but_a_student_without_a_track_does_not()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+
+        // The public mentor pages work without signing in (24 Oct 2026)...
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/mentors")).StatusCode);
+        var mentors = await (await client.GetAsync("/api/v1/mentors")).JsonAsync();
+        var id = mentors[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/mentors/{id}")).StatusCode);
+
+        // ...but a signed-in student still finds their track first.
+        var token = await client.LoginForTokenAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/v1/mentors/{id}", token)).StatusCode);
+    }
+
+    [Fact]
     public async Task Choosing_a_track_opens_the_rest()
     {
         await using var factory = new ApiFactory();

@@ -82,9 +82,9 @@ public sealed class MonitorController : ControllerBase
         [FromBody] UpdateSessionDetailsRequest request,
         [FromServices] UpdateMonitorSessionHandler handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(id, request, false, cancellationToken)).ToActionResult(this);
+        (await handler.HandleAsync(id, request, null, cancellationToken)).ToActionResult(this);
 
-    /// <summary>Update session status (mark no-show or update details).</summary>
+    /// <summary>Saves the details and sets the status: noShow=true marks a no-show, noShow=false undoes it (completed).</summary>
     [HttpPost("sessions/{id:guid}/status")]
     public async Task<IActionResult> UpdateStatus(
         Guid id,

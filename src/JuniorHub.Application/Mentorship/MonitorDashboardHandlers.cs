@@ -293,7 +293,9 @@ public sealed class UpdateMonitorSessionHandler(
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         session.UpdateDetails(request.Topic, request.Agenda, request.MeetingLink, request.MentorNotes, request.FollowUpPoints, request.LearningGoals);
+        // null: details only; true: the student did not come; false: undo that, the session is completed.
         if (noShow == true) session.MarkNoShow(nowUtc);
+        else if (noShow == false) session.ClearNoShow();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return GetMonitorSessionsHandler.ToDto(session, nowUtc);

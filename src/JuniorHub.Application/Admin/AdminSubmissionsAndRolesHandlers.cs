@@ -73,9 +73,10 @@ public sealed record CreateRoleRequest(
     string Description,
     IReadOnlyList<RolePermissionDto>? Permissions);
 
+/// <param name="Description">Null keeps the current description.</param>
 public sealed record UpdateRoleRequest(
     string Name,
-    string Description,
+    string? Description,
     IReadOnlyList<RolePermissionDto>? Permissions);
 
 public sealed record AssignUserRoleRequest(
@@ -143,7 +144,7 @@ public sealed class UpdateAdminRoleHandler(
         var role = await repo.GetRoleTrackedAsync(id, cancellationToken);
         if (role is null) return new Error("ROLE_NOT_FOUND", "Role not found.", ErrorType.NotFound);
 
-        role.Update(request.Name, request.Description ?? "");
+        role.Update(request.Name, request.Description ?? role.Description);
         if (request.Permissions is not null)
             await repo.UpdateRolePermissionsAsync(id, request.Permissions, cancellationToken);
 

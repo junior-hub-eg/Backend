@@ -78,4 +78,64 @@ public sealed class StudentController : ControllerBase
     [ProducesResponseType<AchievementsDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Achievements([FromServices] GetAchievementsHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Rate and review a completed session with a mentor.</summary>
+    [HttpPost("student/sessions/{id:guid}/feedback")]
+    [ProducesResponseType<JuniorHub.Application.Mentorship.FeedbackItemDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SubmitFeedback(
+        Guid id,
+        [FromBody] JuniorHub.Application.Mentorship.SubmitSessionFeedbackRequest request,
+        [FromServices] JuniorHub.Application.Mentorship.SubmitSessionFeedbackHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Active conversations with mentors.</summary>
+    [HttpGet("student/conversations")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Mentorship.ConversationSummaryDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Conversations(
+        [FromServices] JuniorHub.Application.Mentorship.GetStudentConversationsHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Messages in a conversation with a mentor.</summary>
+    [HttpGet("student/conversations/{mentorId:guid}/messages")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Mentorship.DirectMessageDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Messages(
+        Guid mentorId,
+        [FromServices] JuniorHub.Application.Mentorship.GetStudentMessagesHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(mentorId, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Send a message to a mentor.</summary>
+    [HttpPost("student/conversations/{mentorId:guid}/messages")]
+    [ProducesResponseType<JuniorHub.Application.Mentorship.DirectMessageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendMessage(
+        Guid mentorId,
+        [FromBody] JuniorHub.Application.Mentorship.SendMessageRequest request,
+        [FromServices] JuniorHub.Application.Mentorship.SendStudentMessageHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(mentorId, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Mark messages from a mentor as read.</summary>
+    [HttpPost("student/conversations/{mentorId:guid}/read")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkRead(
+        Guid mentorId,
+        [FromServices] JuniorHub.Application.Mentorship.MarkStudentMessagesReadHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(mentorId, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Submit an attempt on a curriculum problem.</summary>
+    [HttpPost("student/problems/{id:guid}/attempt")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.ProblemAttemptDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SubmitProblemAttempt(
+        Guid id,
+        [FromBody] JuniorHub.Application.Teachers.SubmitProblemAttemptRequest request,
+        [FromServices] JuniorHub.Application.Teachers.SubmitProblemAttemptHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 }
+

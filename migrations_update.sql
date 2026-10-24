@@ -1,0 +1,2636 @@
+﻿IF OBJECT_ID(N'[jh].[__EFMigrationsHistory]') IS NULL
+BEGIN
+    IF SCHEMA_ID(N'jh') IS NULL EXEC(N'CREATE SCHEMA [jh];');
+    CREATE TABLE [jh].[__EFMigrationsHistory] (
+        [MigrationId] nvarchar(150) NOT NULL,
+        [ProductVersion] nvarchar(32) NOT NULL,
+        CONSTRAINT [PK___EFMigrationsHistory] PRIMARY KEY ([MigrationId])
+    );
+END;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    IF SCHEMA_ID(N'jh') IS NULL EXEC(N'CREATE SCHEMA [jh];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Badges] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(40) NOT NULL,
+        [Name] nvarchar(80) NOT NULL,
+        [Type] nvarchar(30) NOT NULL,
+        [IconKey] nvarchar(40) NOT NULL,
+        CONSTRAINT [PK_Badges] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[SchoolLessons] (
+        [Id] uniqueidentifier NOT NULL,
+        [Subject] nvarchar(30) NOT NULL,
+        [Grade] int NOT NULL,
+        [Unit] nvarchar(80) NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        CONSTRAINT [PK_SchoolLessons] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Schools] (
+        [Id] uniqueidentifier NOT NULL,
+        [Name] nvarchar(150) NOT NULL,
+        [City] nvarchar(80) NULL,
+        [Country] nvarchar(30) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Schools] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Tracks] (
+        [Id] uniqueidentifier NOT NULL,
+        [Code] nvarchar(20) NOT NULL,
+        [Name] nvarchar(60) NOT NULL,
+        [ShortDescription] nvarchar(200) NOT NULL,
+        [DiscoveryProfile] nvarchar(2000) NOT NULL,
+        [IconKey] nvarchar(40) NOT NULL,
+        [SortOrder] int NOT NULL,
+        [HasLessons] bit NOT NULL,
+        CONSTRAINT [PK_Tracks] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Users] (
+        [Id] uniqueidentifier NOT NULL,
+        [Email] nvarchar(256) NOT NULL,
+        [PasswordHash] nvarchar(max) NOT NULL,
+        [Role] nvarchar(30) NOT NULL,
+        [FullName] nvarchar(150) NOT NULL,
+        [IsActive] bit NOT NULL,
+        [FailedLoginCount] int NOT NULL,
+        [LockoutEndUtc] datetime2 NULL,
+        [LastLoginUtc] datetime2 NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Users] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Squads] (
+        [Id] uniqueidentifier NOT NULL,
+        [SchoolId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(60) NOT NULL,
+        [ProjectTitle] nvarchar(120) NOT NULL,
+        [ProjectDescription] nvarchar(1000) NOT NULL,
+        CONSTRAINT [PK_Squads] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Squads_Schools_SchoolId] FOREIGN KEY ([SchoolId]) REFERENCES [jh].[Schools] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[JobPostings] (
+        [Id] uniqueidentifier NOT NULL,
+        [CompanyName] nvarchar(100) NOT NULL,
+        [Role] nvarchar(100) NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Level] nvarchar(30) NOT NULL,
+        [Skills] nvarchar(300) NOT NULL,
+        [Description] nvarchar(1500) NOT NULL,
+        [IsSimulation] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_JobPostings] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_JobPostings_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Mentors] (
+        [Id] uniqueidentifier NOT NULL,
+        [FullName] nvarchar(150) NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [PhotoUrl] nvarchar(500) NOT NULL,
+        [YearsOfExperience] int NOT NULL,
+        [Rating] decimal(2,1) NOT NULL,
+        [Languages] nvarchar(100) NOT NULL,
+        [Availability] nvarchar(100) NOT NULL,
+        [Bio] nvarchar(1000) NOT NULL,
+        [Skills] nvarchar(300) NOT NULL,
+        [IsActive] bit NOT NULL,
+        CONSTRAINT [PK_Mentors] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Mentors_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Modules] (
+        [Id] uniqueidentifier NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_Modules] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Modules_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[TrackQuizQuestions] (
+        [Id] uniqueidentifier NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Prompt] nvarchar(500) NOT NULL,
+        [Options] nvarchar(max) NOT NULL,
+        [CorrectOptionIndex] int NOT NULL,
+        [Explanation] nvarchar(300) NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_TrackQuizQuestions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TrackQuizQuestions_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[TrackVideos] (
+        [Id] uniqueidentifier NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        [FileUrl] nvarchar(500) NOT NULL,
+        [PosterUrl] nvarchar(500) NULL,
+        [DurationSeconds] int NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_TrackVideos] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TrackVideos_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Students] (
+        [Id] uniqueidentifier NOT NULL,
+        [SchoolId] uniqueidentifier NOT NULL,
+        [Grade] int NOT NULL,
+        [ClassName] nvarchar(10) NOT NULL,
+        [PhotoUrl] nvarchar(500) NULL,
+        [StudentRef] uniqueidentifier NOT NULL,
+        [ActiveTrackId] uniqueidentifier NULL,
+        [TotalXp] int NOT NULL,
+        [StreakDays] int NOT NULL,
+        [LastActiveDate] date NULL,
+        CONSTRAINT [PK_Students] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Students_Schools_SchoolId] FOREIGN KEY ([SchoolId]) REFERENCES [jh].[Schools] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Students_Tracks_ActiveTrackId] FOREIGN KEY ([ActiveTrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Students_Users_Id] FOREIGN KEY ([Id]) REFERENCES [jh].[Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Sprints] (
+        [Id] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NOT NULL,
+        [Name] nvarchar(60) NOT NULL,
+        [StartDate] date NOT NULL,
+        [EndDate] date NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        CONSTRAINT [PK_Sprints] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Sprints_Squads_SquadId] FOREIGN KEY ([SquadId]) REFERENCES [jh].[Squads] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[RecruitmentQuestions] (
+        [Id] uniqueidentifier NOT NULL,
+        [JobPostingId] uniqueidentifier NOT NULL,
+        [Prompt] nvarchar(600) NOT NULL,
+        [Options] nvarchar(max) NOT NULL,
+        [CorrectOptionIndex] int NOT NULL,
+        [Feedback] nvarchar(300) NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_RecruitmentQuestions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RecruitmentQuestions_JobPostings_JobPostingId] FOREIGN KEY ([JobPostingId]) REFERENCES [jh].[JobPostings] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Lessons] (
+        [Id] uniqueidentifier NOT NULL,
+        [ModuleId] uniqueidentifier NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        [Concept] nvarchar(60) NOT NULL,
+        [VideoUrl] nvarchar(500) NOT NULL,
+        [DurationSeconds] int NOT NULL,
+        [TryItStarterCode] nvarchar(4000) NOT NULL,
+        [TryItExpectedOutput] nvarchar(500) NOT NULL,
+        [XpReward] int NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_Lessons] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Lessons_Modules_ModuleId] FOREIGN KEY ([ModuleId]) REFERENCES [jh].[Modules] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[ActivityEvents] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [SchoolId] uniqueidentifier NOT NULL,
+        [Type] nvarchar(30) NOT NULL,
+        [Text] nvarchar(200) NOT NULL,
+        [RelatedId] uniqueidentifier NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ActivityEvents] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ActivityEvents_Schools_SchoolId] FOREIGN KEY ([SchoolId]) REFERENCES [jh].[Schools] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ActivityEvents_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[DiscoveryInterviews] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [Mode] nvarchar(30) NOT NULL,
+        [MaxQuestions] int NOT NULL,
+        [ResultSource] nvarchar(30) NULL,
+        [AiSummary] nvarchar(1500) NULL,
+        [PromptVersion] nvarchar(60) NULL,
+        [ModelId] nvarchar(80) NULL,
+        [StartedUtc] datetime2 NOT NULL,
+        [CompletedUtc] datetime2 NULL,
+        CONSTRAINT [PK_DiscoveryInterviews] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DiscoveryInterviews_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[JobApplications] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [JobPostingId] uniqueidentifier NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [AppliedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_JobApplications] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_JobApplications_JobPostings_JobPostingId] FOREIGN KEY ([JobPostingId]) REFERENCES [jh].[JobPostings] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_JobApplications_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorAssignments] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [StartedUtc] datetime2 NOT NULL,
+        [EndedUtc] datetime2 NULL,
+        CONSTRAINT [PK_MentorAssignments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorAssignments_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_MentorAssignments_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[Parents] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [FullName] nvarchar(150) NOT NULL,
+        [Relation] nvarchar(30) NOT NULL,
+        CONSTRAINT [PK_Parents] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Parents_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[SquadMembers] (
+        [Id] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Role] nvarchar(30) NOT NULL,
+        [JoinedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SquadMembers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SquadMembers_Squads_SquadId] FOREIGN KEY ([SquadId]) REFERENCES [jh].[Squads] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_SquadMembers_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[StudentBadges] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [BadgeId] uniqueidentifier NOT NULL,
+        [EarnedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_StudentBadges] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_StudentBadges_Badges_BadgeId] FOREIGN KEY ([BadgeId]) REFERENCES [jh].[Badges] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_StudentBadges_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[StudentTracks] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [Source] nvarchar(30) NOT NULL,
+        [SelectedUtc] datetime2 NOT NULL,
+        [EndedUtc] datetime2 NULL,
+        CONSTRAINT [PK_StudentTracks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_StudentTracks_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_StudentTracks_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[TrackQuizAttempts] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Score] int NOT NULL,
+        [Total] int NOT NULL,
+        [Passed] bit NOT NULL,
+        [AnswersJson] nvarchar(max) NOT NULL,
+        [SubmittedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_TrackQuizAttempts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TrackQuizAttempts_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TrackQuizAttempts_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[TrackVideoViews] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [TrackVideoId] uniqueidentifier NOT NULL,
+        [WatchedPercent] int NOT NULL,
+        [CompletedUtc] datetime2 NULL,
+        CONSTRAINT [PK_TrackVideoViews] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TrackVideoViews_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TrackVideoViews_TrackVideos_TrackVideoId] FOREIGN KEY ([TrackVideoId]) REFERENCES [jh].[TrackVideos] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[XpTransactions] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Points] int NOT NULL,
+        [Reason] nvarchar(30) NOT NULL,
+        [SourceId] uniqueidentifier NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_XpTransactions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_XpTransactions_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[SquadTasks] (
+        [Id] uniqueidentifier NOT NULL,
+        [SprintId] uniqueidentifier NOT NULL,
+        [AssigneeStudentId] uniqueidentifier NULL,
+        [Title] nvarchar(150) NOT NULL,
+        [Description] nvarchar(1000) NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [StoryPoints] int NOT NULL,
+        [SortOrder] int NOT NULL,
+        [UpdatedUtc] datetime2 NOT NULL,
+        [CompletedUtc] datetime2 NULL,
+        CONSTRAINT [PK_SquadTasks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SquadTasks_Sprints_SprintId] FOREIGN KEY ([SprintId]) REFERENCES [jh].[Sprints] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_SquadTasks_Students_AssigneeStudentId] FOREIGN KEY ([AssigneeStudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[LessonLinks] (
+        [Id] uniqueidentifier NOT NULL,
+        [LessonId] uniqueidentifier NOT NULL,
+        [SchoolLessonId] uniqueidentifier NOT NULL,
+        [CardHeadline] nvarchar(80) NOT NULL,
+        [SchoolExample] nvarchar(200) NOT NULL,
+        [BridgeText] nvarchar(300) NOT NULL,
+        [GraphSpec] nvarchar(max) NULL,
+        [BadgeId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_LessonLinks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_LessonLinks_Badges_BadgeId] FOREIGN KEY ([BadgeId]) REFERENCES [jh].[Badges] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_LessonLinks_Lessons_LessonId] FOREIGN KEY ([LessonId]) REFERENCES [jh].[Lessons] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_LessonLinks_SchoolLessons_SchoolLessonId] FOREIGN KEY ([SchoolLessonId]) REFERENCES [jh].[SchoolLessons] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[LessonProgress] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [LessonId] uniqueidentifier NOT NULL,
+        [CurrentStep] nvarchar(30) NOT NULL,
+        [SchoolLinkDone] bit NOT NULL,
+        [VideoDone] bit NOT NULL,
+        [TryItDone] bit NOT NULL,
+        [QuizAttempts] int NOT NULL,
+        [StartedUtc] datetime2 NOT NULL,
+        [CompletedUtc] datetime2 NULL,
+        CONSTRAINT [PK_LessonProgress] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_LessonProgress_Lessons_LessonId] FOREIGN KEY ([LessonId]) REFERENCES [jh].[Lessons] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_LessonProgress_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[LessonQuestions] (
+        [Id] uniqueidentifier NOT NULL,
+        [LessonId] uniqueidentifier NOT NULL,
+        [Prompt] nvarchar(500) NOT NULL,
+        [Options] nvarchar(max) NOT NULL,
+        [CorrectOptionIndex] int NOT NULL,
+        [HelpIfWrong] nvarchar(400) NOT NULL,
+        [IsSchoolLinked] bit NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_LessonQuestions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_LessonQuestions_Lessons_LessonId] FOREIGN KEY ([LessonId]) REFERENCES [jh].[Lessons] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[DiscoveryAnswers] (
+        [Id] uniqueidentifier NOT NULL,
+        [InterviewId] uniqueidentifier NOT NULL,
+        [OrderIndex] int NOT NULL,
+        [QuestionText] nvarchar(500) NOT NULL,
+        [QuestionSource] nvarchar(30) NOT NULL,
+        [AnswerMode] nvarchar(30) NULL,
+        [Transcript] nvarchar(4000) NULL,
+        [AskedUtc] datetime2 NOT NULL,
+        [AnsweredUtc] datetime2 NULL,
+        CONSTRAINT [PK_DiscoveryAnswers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DiscoveryAnswers_DiscoveryInterviews_InterviewId] FOREIGN KEY ([InterviewId]) REFERENCES [jh].[DiscoveryInterviews] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[DiscoveryRecommendations] (
+        [Id] uniqueidentifier NOT NULL,
+        [InterviewId] uniqueidentifier NOT NULL,
+        [TrackId] uniqueidentifier NOT NULL,
+        [Rank] int NOT NULL,
+        [MatchPercent] int NOT NULL,
+        [Reason] nvarchar(300) NOT NULL,
+        CONSTRAINT [PK_DiscoveryRecommendations] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DiscoveryRecommendations_DiscoveryInterviews_InterviewId] FOREIGN KEY ([InterviewId]) REFERENCES [jh].[DiscoveryInterviews] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_DiscoveryRecommendations_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[SimulationAttempts] (
+        [Id] uniqueidentifier NOT NULL,
+        [JobApplicationId] uniqueidentifier NOT NULL,
+        [AttemptNo] int NOT NULL,
+        [ScorePercent] int NOT NULL,
+        [Passed] bit NOT NULL,
+        [AnswersJson] nvarchar(max) NOT NULL,
+        [CompletedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SimulationAttempts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SimulationAttempts_JobApplications_JobApplicationId] FOREIGN KEY ([JobApplicationId]) REFERENCES [jh].[JobApplications] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE TABLE [jh].[SimulationCertificates] (
+        [Id] uniqueidentifier NOT NULL,
+        [SimulationAttemptId] uniqueidentifier NOT NULL,
+        [CertificateCode] nvarchar(20) NOT NULL,
+        [IssuedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SimulationCertificates] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SimulationCertificates_SimulationAttempts_SimulationAttemptId] FOREIGN KEY ([SimulationAttemptId]) REFERENCES [jh].[SimulationAttempts] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_ActivityEvents_SchoolId_CreatedUtc] ON [jh].[ActivityEvents] ([SchoolId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_ActivityEvents_StudentId_CreatedUtc] ON [jh].[ActivityEvents] ([StudentId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Badges_Code] ON [jh].[Badges] ([Code]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_DiscoveryAnswers_InterviewId_OrderIndex] ON [jh].[DiscoveryAnswers] ([InterviewId], [OrderIndex]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_DiscoveryInterviews_StudentId] ON [jh].[DiscoveryInterviews] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_DiscoveryRecommendations_InterviewId_Rank] ON [jh].[DiscoveryRecommendations] ([InterviewId], [Rank]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_DiscoveryRecommendations_TrackId] ON [jh].[DiscoveryRecommendations] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_JobApplications_JobPostingId] ON [jh].[JobApplications] ([JobPostingId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_JobApplications_StudentId_JobPostingId] ON [jh].[JobApplications] ([StudentId], [JobPostingId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_JobPostings_TrackId] ON [jh].[JobPostings] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_LessonLinks_BadgeId] ON [jh].[LessonLinks] ([BadgeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_LessonLinks_LessonId_SchoolLessonId] ON [jh].[LessonLinks] ([LessonId], [SchoolLessonId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_LessonLinks_SchoolLessonId] ON [jh].[LessonLinks] ([SchoolLessonId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_LessonProgress_LessonId] ON [jh].[LessonProgress] ([LessonId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_LessonProgress_StudentId_LessonId] ON [jh].[LessonProgress] ([StudentId], [LessonId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_LessonQuestions_LessonId] ON [jh].[LessonQuestions] ([LessonId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Lessons_ModuleId] ON [jh].[Lessons] ([ModuleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_MentorAssignments_MentorId] ON [jh].[MentorAssignments] ([MentorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_MentorAssignments_StudentId] ON [jh].[MentorAssignments] ([StudentId]) WHERE [EndedUtc] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Mentors_TrackId] ON [jh].[Mentors] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Modules_TrackId] ON [jh].[Modules] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Parents_StudentId] ON [jh].[Parents] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_RecruitmentQuestions_JobPostingId] ON [jh].[RecruitmentQuestions] ([JobPostingId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SimulationAttempts_JobApplicationId_AttemptNo] ON [jh].[SimulationAttempts] ([JobApplicationId], [AttemptNo]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SimulationCertificates_CertificateCode] ON [jh].[SimulationCertificates] ([CertificateCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SimulationCertificates_SimulationAttemptId] ON [jh].[SimulationCertificates] ([SimulationAttemptId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Sprints_SquadId] ON [jh].[Sprints] ([SquadId]) WHERE [Status] = N''Active''');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_SquadMembers_SquadId] ON [jh].[SquadMembers] ([SquadId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SquadMembers_StudentId] ON [jh].[SquadMembers] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Squads_SchoolId] ON [jh].[Squads] ([SchoolId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_SquadTasks_AssigneeStudentId] ON [jh].[SquadTasks] ([AssigneeStudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_SquadTasks_SprintId] ON [jh].[SquadTasks] ([SprintId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_StudentBadges_BadgeId] ON [jh].[StudentBadges] ([BadgeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_StudentBadges_StudentId_BadgeId] ON [jh].[StudentBadges] ([StudentId], [BadgeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Students_ActiveTrackId] ON [jh].[Students] ([ActiveTrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Students_SchoolId] ON [jh].[Students] ([SchoolId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Students_StudentRef] ON [jh].[Students] ([StudentRef]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_StudentTracks_StudentId] ON [jh].[StudentTracks] ([StudentId]) WHERE [Status] = N''Active''');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_StudentTracks_TrackId] ON [jh].[StudentTracks] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_TrackQuizAttempts_StudentId] ON [jh].[TrackQuizAttempts] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_TrackQuizAttempts_TrackId] ON [jh].[TrackQuizAttempts] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_TrackQuizQuestions_TrackId] ON [jh].[TrackQuizQuestions] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Tracks_Code] ON [jh].[Tracks] ([Code]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_TrackVideos_TrackId] ON [jh].[TrackVideos] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_TrackVideoViews_StudentId_TrackVideoId] ON [jh].[TrackVideoViews] ([StudentId], [TrackVideoId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE INDEX [IX_TrackVideoViews_TrackVideoId] ON [jh].[TrackVideoViews] ([TrackVideoId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Users_Email] ON [jh].[Users] ([Email]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_XpTransactions_StudentId_Reason_SourceId] ON [jh].[XpTransactions] ([StudentId], [Reason], [SourceId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015162734_InitialSchema'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261015162734_InitialSchema', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015202532_AddRefreshTokens'
+)
+BEGIN
+    CREATE TABLE [jh].[RefreshTokens] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [TokenHash] nvarchar(64) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [ExpiresUtc] datetime2 NOT NULL,
+        [RevokedUtc] datetime2 NULL,
+        CONSTRAINT [PK_RefreshTokens] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_RefreshTokens_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [jh].[Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015202532_AddRefreshTokens'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_RefreshTokens_TokenHash] ON [jh].[RefreshTokens] ([TokenHash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015202532_AddRefreshTokens'
+)
+BEGIN
+    CREATE INDEX [IX_RefreshTokens_UserId] ON [jh].[RefreshTokens] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015202532_AddRefreshTokens'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261015202532_AddRefreshTokens', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    DECLARE @var sysname;
+    SELECT @var = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[Users]') AND [c].[name] = N'PasswordHash');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [jh].[Users] DROP CONSTRAINT [' + @var + '];');
+    ALTER TABLE [jh].[Users] ALTER COLUMN [PasswordHash] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    ALTER TABLE [jh].[Users] ADD [Phone] nvarchar(20) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    ALTER TABLE [jh].[Users] ADD [Status] nvarchar(30) NOT NULL DEFAULT N'Active';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    EXEC(N'UPDATE [jh].[Users] SET [Status] = CASE WHEN [IsActive] = 1 THEN N''Active'' ELSE N''PendingActivation'' END;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    DECLARE @var1 sysname;
+    SELECT @var1 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[Users]') AND [c].[name] = N'IsActive');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [jh].[Users] DROP CONSTRAINT [' + @var1 + '];');
+    ALTER TABLE [jh].[Users] DROP COLUMN [IsActive];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    DECLARE @var2 sysname;
+    SELECT @var2 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[Students]') AND [c].[name] = N'SchoolId');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [jh].[Students] DROP CONSTRAINT [' + @var2 + '];');
+    ALTER TABLE [jh].[Students] ALTER COLUMN [SchoolId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    DECLARE @var3 sysname;
+    SELECT @var3 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[Students]') AND [c].[name] = N'Grade');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [jh].[Students] DROP CONSTRAINT [' + @var3 + '];');
+    ALTER TABLE [jh].[Students] ALTER COLUMN [Grade] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    DECLARE @var4 sysname;
+    SELECT @var4 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[Students]') AND [c].[name] = N'ClassName');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [jh].[Students] DROP CONSTRAINT [' + @var4 + '];');
+    ALTER TABLE [jh].[Students] ALTER COLUMN [ClassName] nvarchar(10) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    DECLARE @var5 sysname;
+    SELECT @var5 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[ActivityEvents]') AND [c].[name] = N'SchoolId');
+    IF @var5 IS NOT NULL EXEC(N'ALTER TABLE [jh].[ActivityEvents] DROP CONSTRAINT [' + @var5 + '];');
+    ALTER TABLE [jh].[ActivityEvents] ALTER COLUMN [SchoolId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE TABLE [jh].[ActivationInvites] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Code] nvarchar(6) NOT NULL,
+        [LinkToken] nvarchar(100) NOT NULL,
+        [ExpiresUtc] datetime2 NOT NULL,
+        [UsedUtc] datetime2 NULL,
+        CONSTRAINT [PK_ActivationInvites] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ActivationInvites_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE TABLE [jh].[OneTimeCodes] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [SecretHash] nvarchar(64) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [ExpiresUtc] datetime2 NOT NULL,
+        [ConsumedUtc] datetime2 NULL,
+        [FailedAttempts] int NOT NULL,
+        CONSTRAINT [PK_OneTimeCodes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_OneTimeCodes_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [jh].[Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ActivationInvites_Code] ON [jh].[ActivationInvites] ([Code]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ActivationInvites_LinkToken] ON [jh].[ActivationInvites] ([LinkToken]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE INDEX [IX_ActivationInvites_StudentId] ON [jh].[ActivationInvites] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE INDEX [IX_OneTimeCodes_SecretHash] ON [jh].[OneTimeCodes] ([SecretHash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    CREATE INDEX [IX_OneTimeCodes_UserId_Kind] ON [jh].[OneTimeCodes] ([UserId], [Kind]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261015203825_AddActivationAndSignup'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261015203825_AddActivationAndSignup', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016112949_AddTrackLevels'
+)
+BEGIN
+    ALTER TABLE [jh].[StudentTracks] ADD [Level] nvarchar(30) NOT NULL DEFAULT N'Beginner';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016112949_AddTrackLevels'
+)
+BEGIN
+    ALTER TABLE [jh].[Lessons] ADD [Level] nvarchar(30) NOT NULL DEFAULT N'Beginner';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016112949_AddTrackLevels'
+)
+BEGIN
+    ALTER TABLE [jh].[DiscoveryRecommendations] ADD [Level] nvarchar(30) NOT NULL DEFAULT N'Beginner';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016112949_AddTrackLevels'
+)
+BEGIN
+    ALTER TABLE [jh].[DiscoveryRecommendations] ADD [LevelReason] nvarchar(300) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016112949_AddTrackLevels'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261016112949_AddTrackLevels', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    DROP INDEX [IX_StudentTracks_StudentId] ON [jh].[StudentTracks];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    ALTER TABLE [jh].[DiscoveryInterviews] ADD [ChosenTrackId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    ALTER TABLE [jh].[DiscoveryInterviews] ADD [Path] nvarchar(30) NOT NULL DEFAULT N'Unsure';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_StudentTracks_StudentId_TrackId] ON [jh].[StudentTracks] ([StudentId], [TrackId]) WHERE [Status] = N''Active''');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    CREATE INDEX [IX_DiscoveryInterviews_ChosenTrackId] ON [jh].[DiscoveryInterviews] ([ChosenTrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    ALTER TABLE [jh].[DiscoveryInterviews] ADD CONSTRAINT [FK_DiscoveryInterviews_Tracks_ChosenTrackId] FOREIGN KEY ([ChosenTrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261016184830_AddDiscoveryPaths'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261016184830_AddDiscoveryPaths', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020133825_AddSquadWorkLinks'
+)
+BEGIN
+    CREATE TABLE [jh].[SquadWorkLinks] (
+        [Id] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [Url] nvarchar(500) NOT NULL,
+        [UpdatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SquadWorkLinks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SquadWorkLinks_Squads_SquadId] FOREIGN KEY ([SquadId]) REFERENCES [jh].[Squads] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_SquadWorkLinks_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020133825_AddSquadWorkLinks'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SquadWorkLinks_SquadId_StudentId_Kind] ON [jh].[SquadWorkLinks] ([SquadId], [StudentId], [Kind]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020133825_AddSquadWorkLinks'
+)
+BEGIN
+    CREATE INDEX [IX_SquadWorkLinks_StudentId] ON [jh].[SquadWorkLinks] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020133825_AddSquadWorkLinks'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261020133825_AddSquadWorkLinks', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020214645_AddSquadMonitor'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [MonitorId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020214645_AddSquadMonitor'
+)
+BEGIN
+    CREATE INDEX [IX_Squads_MonitorId] ON [jh].[Squads] ([MonitorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020214645_AddSquadMonitor'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD CONSTRAINT [FK_Squads_Mentors_MonitorId] FOREIGN KEY ([MonitorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020214645_AddSquadMonitor'
+)
+BEGIN
+    UPDATE s SET MonitorId = m.Id
+    FROM jh.Squads AS s
+    CROSS APPLY (SELECT TOP 1 x.Id FROM jh.Mentors AS x WHERE x.IsActive = 1 ORDER BY CHECKSUM(NEWID(), s.Id)) AS m
+    WHERE s.MonitorId IS NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020214645_AddSquadMonitor'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261020214645_AddSquadMonitor', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020220817_AddStudentGender'
+)
+BEGIN
+    ALTER TABLE [jh].[Students] ADD [Gender] nvarchar(30) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020220817_AddStudentGender'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261020220817_AddStudentGender', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    DROP INDEX [IX_MentorAssignments_StudentId] ON [jh].[MentorAssignments];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorAssignments] ADD [TrackId] uniqueidentifier NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    UPDATE a SET TrackId = m.TrackId
+    FROM jh.MentorAssignments AS a
+    JOIN jh.Mentors AS m ON m.Id = a.MentorId;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorSessions] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Type] nvarchar(30) NOT NULL,
+        [StartsUtc] datetime2 NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [CancelledUtc] datetime2 NULL,
+        CONSTRAINT [PK_MentorSessions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorSessions_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_MentorSessions_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_MentorAssignments_StudentId_TrackId] ON [jh].[MentorAssignments] ([StudentId], [TrackId]) WHERE [EndedUtc] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    CREATE INDEX [IX_MentorAssignments_TrackId] ON [jh].[MentorAssignments] ([TrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    CREATE INDEX [IX_MentorSessions_MentorId_StartsUtc] ON [jh].[MentorSessions] ([MentorId], [StartsUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    CREATE INDEX [IX_MentorSessions_StudentId_StartsUtc] ON [jh].[MentorSessions] ([StudentId], [StartsUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorAssignments] ADD CONSTRAINT [FK_MentorAssignments_Tracks_TrackId] FOREIGN KEY ([TrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020225522_MentorPerTrackAndSessions'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261020225522_MentorPerTrackAndSessions', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020232017_SquadLevelAndManyLinks'
+)
+BEGIN
+    DROP INDEX [IX_SquadWorkLinks_SquadId_StudentId_Kind] ON [jh].[SquadWorkLinks];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020232017_SquadLevelAndManyLinks'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [Level] nvarchar(30) NOT NULL DEFAULT N'Beginner';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020232017_SquadLevelAndManyLinks'
+)
+BEGIN
+    CREATE INDEX [IX_SquadWorkLinks_SquadId_StudentId] ON [jh].[SquadWorkLinks] ([SquadId], [StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020232017_SquadLevelAndManyLinks'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261020232017_SquadLevelAndManyLinks', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    DROP INDEX [IX_SquadMembers_StudentId] ON [jh].[SquadMembers];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [CompletedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [ProjectStatus] nvarchar(30) NOT NULL DEFAULT N'InProgress';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    ALTER TABLE [jh].[SquadMembers] ADD [LeftUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    ALTER TABLE [jh].[SquadMembers] ADD [SubmittedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    CREATE TABLE [jh].[SquadReviews] (
+        [Id] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [Decision] nvarchar(30) NOT NULL,
+        [Feedback] nvarchar(2000) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SquadReviews] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SquadReviews_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_SquadReviews_Squads_SquadId] FOREIGN KEY ([SquadId]) REFERENCES [jh].[Squads] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_SquadMembers_StudentId] ON [jh].[SquadMembers] ([StudentId]) WHERE [LeftUtc] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    CREATE INDEX [IX_SquadReviews_MentorId] ON [jh].[SquadReviews] ([MentorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    CREATE INDEX [IX_SquadReviews_SquadId_CreatedUtc] ON [jh].[SquadReviews] ([SquadId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261020233943_ProjectReviewAndMentorAccounts'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261020233943_ProjectReviewAndMentorAccounts', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021125659_AddCourseLevels'
+)
+BEGIN
+    ALTER TABLE [jh].[Modules] ADD [IconKey] nvarchar(40) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021125659_AddCourseLevels'
+)
+BEGIN
+    ALTER TABLE [jh].[Modules] ADD [Summary] nvarchar(300) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021125659_AddCourseLevels'
+)
+BEGIN
+    CREATE TABLE [jh].[LevelExamAttempts] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [ModuleId] uniqueidentifier NOT NULL,
+        [Level] nvarchar(30) NOT NULL,
+        [Score] int NOT NULL,
+        [Total] int NOT NULL,
+        [Passed] bit NOT NULL,
+        [SubmittedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_LevelExamAttempts] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_LevelExamAttempts_Modules_ModuleId] FOREIGN KEY ([ModuleId]) REFERENCES [jh].[Modules] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_LevelExamAttempts_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021125659_AddCourseLevels'
+)
+BEGIN
+    CREATE INDEX [IX_LevelExamAttempts_ModuleId] ON [jh].[LevelExamAttempts] ([ModuleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021125659_AddCourseLevels'
+)
+BEGIN
+    CREATE INDEX [IX_LevelExamAttempts_StudentId_ModuleId_Level] ON [jh].[LevelExamAttempts] ([StudentId], [ModuleId], [Level]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021125659_AddCourseLevels'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261021125659_AddCourseLevels', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021130958_LongerLessonConcept'
+)
+BEGIN
+    DECLARE @var6 sysname;
+    SELECT @var6 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[jh].[Lessons]') AND [c].[name] = N'Concept');
+    IF @var6 IS NOT NULL EXEC(N'ALTER TABLE [jh].[Lessons] DROP CONSTRAINT [' + @var6 + '];');
+    ALTER TABLE [jh].[Lessons] ALTER COLUMN [Concept] nvarchar(200) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021130958_LongerLessonConcept'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261021130958_LongerLessonConcept', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021202314_AddAssistantConversations'
+)
+BEGIN
+    CREATE TABLE [jh].[AssistantConversations] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Title] nvarchar(80) NOT NULL,
+        [StartedUtc] datetime2 NOT NULL,
+        [LastMessageUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_AssistantConversations] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AssistantConversations_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021202314_AddAssistantConversations'
+)
+BEGIN
+    CREATE TABLE [jh].[AssistantMessages] (
+        [Id] uniqueidentifier NOT NULL,
+        [ConversationId] uniqueidentifier NOT NULL,
+        [OrderIndex] int NOT NULL,
+        [Role] nvarchar(30) NOT NULL,
+        [Text] nvarchar(2000) NOT NULL,
+        [Source] nvarchar(30) NULL,
+        [Topic] nvarchar(30) NULL,
+        [PromptVersion] nvarchar(60) NULL,
+        [ModelId] nvarchar(80) NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_AssistantMessages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AssistantMessages_AssistantConversations_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [jh].[AssistantConversations] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021202314_AddAssistantConversations'
+)
+BEGIN
+    CREATE INDEX [IX_AssistantConversations_StudentId_LastMessageUtc] ON [jh].[AssistantConversations] ([StudentId], [LastMessageUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021202314_AddAssistantConversations'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_AssistantMessages_ConversationId_OrderIndex] ON [jh].[AssistantMessages] ([ConversationId], [OrderIndex]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021202314_AddAssistantConversations'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261021202314_AddAssistantConversations', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261021211057_UpdateDatabaseSchema'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261021211057_UpdateDatabaseSchema', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [ProjectRevealedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [Seats] nvarchar(200) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    UPDATE [jh].[Squads] SET [ProjectRevealedUtc] = SYSUTCDATETIME() WHERE [ProjectRevealedUtc] IS NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    CREATE TABLE [jh].[SquadChatMessages] (
+        [Id] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NOT NULL,
+        [SenderId] uniqueidentifier NOT NULL,
+        [RecipientId] uniqueidentifier NULL,
+        [Body] nvarchar(1000) NOT NULL,
+        [SentUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SquadChatMessages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SquadChatMessages_Squads_SquadId] FOREIGN KEY ([SquadId]) REFERENCES [jh].[Squads] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    CREATE TABLE [jh].[SquadChatReads] (
+        [Id] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NOT NULL,
+        [ReaderId] uniqueidentifier NOT NULL,
+        [PartnerId] uniqueidentifier NOT NULL,
+        [LastReadUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SquadChatReads] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SquadChatReads_Squads_SquadId] FOREIGN KEY ([SquadId]) REFERENCES [jh].[Squads] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    CREATE INDEX [IX_SquadChatMessages_SquadId_RecipientId_SentUtc] ON [jh].[SquadChatMessages] ([SquadId], [RecipientId], [SentUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    CREATE INDEX [IX_SquadChatMessages_SquadId_SenderId_SentUtc] ON [jh].[SquadChatMessages] ([SquadId], [SenderId], [SentUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SquadChatReads_SquadId_ReaderId_PartnerId] ON [jh].[SquadChatReads] ([SquadId], [ReaderId], [PartnerId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261022121312_SquadSeatsAndChat'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261022121312_SquadSeatsAndChat', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023132306_AddTeachers'
+)
+BEGIN
+    CREATE TABLE [jh].[Teachers] (
+        [Id] uniqueidentifier NOT NULL,
+        [SchoolId] uniqueidentifier NOT NULL,
+        [Subjects] nvarchar(100) NOT NULL,
+        [Grades] nvarchar(40) NOT NULL,
+        CONSTRAINT [PK_Teachers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Teachers_Schools_SchoolId] FOREIGN KEY ([SchoolId]) REFERENCES [jh].[Schools] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Teachers_Users_Id] FOREIGN KEY ([Id]) REFERENCES [jh].[Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023132306_AddTeachers'
+)
+BEGIN
+    CREATE INDEX [IX_Teachers_SchoolId] ON [jh].[Teachers] ([SchoolId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023132306_AddTeachers'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261023132306_AddTeachers', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023195801_AddPlatformSettings'
+)
+BEGIN
+    CREATE TABLE [jh].[PlatformSettings] (
+        [Id] uniqueidentifier NOT NULL,
+        [PlatformName] nvarchar(80) NOT NULL,
+        [SupportEmail] nvarchar(256) NOT NULL,
+        [TimeZone] nvarchar(60) NOT NULL,
+        [MaintenanceMode] bit NOT NULL,
+        [AllowStudentRegistration] bit NOT NULL,
+        [EmailNotifications] bit NOT NULL,
+        [UpdatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_PlatformSettings] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023195801_AddPlatformSettings'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261023195801_AddPlatformSettings', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE TABLE [jh].[SchoolClasses] (
+        [Id] uniqueidentifier NOT NULL,
+        [SchoolId] uniqueidentifier NOT NULL,
+        [Grade] int NOT NULL,
+        [Name] nvarchar(10) NOT NULL,
+        [JoinCode] nvarchar(6) NOT NULL,
+        [AutoAccept] bit NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SchoolClasses] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SchoolClasses_Schools_SchoolId] FOREIGN KEY ([SchoolId]) REFERENCES [jh].[Schools] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE TABLE [jh].[Assignments] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClassId] uniqueidentifier NOT NULL,
+        [TeacherId] uniqueidentifier NOT NULL,
+        [Subject] nvarchar(30) NOT NULL,
+        [Title] nvarchar(150) NOT NULL,
+        [Instructions] nvarchar(4000) NULL,
+        [OpenUtc] datetime2 NOT NULL,
+        [DueUtc] datetime2 NOT NULL,
+        [MaxPoints] int NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Assignments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Assignments_SchoolClasses_ClassId] FOREIGN KEY ([ClassId]) REFERENCES [jh].[SchoolClasses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Assignments_Teachers_TeacherId] FOREIGN KEY ([TeacherId]) REFERENCES [jh].[Teachers] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE TABLE [jh].[ClassMemberships] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClassId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [RequestedUtc] datetime2 NOT NULL,
+        [DecidedUtc] datetime2 NULL,
+        CONSTRAINT [PK_ClassMemberships] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ClassMemberships_SchoolClasses_ClassId] FOREIGN KEY ([ClassId]) REFERENCES [jh].[SchoolClasses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ClassMemberships_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE TABLE [jh].[LessonPlanItems] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClassId] uniqueidentifier NOT NULL,
+        [TeacherId] uniqueidentifier NOT NULL,
+        [Subject] nvarchar(30) NOT NULL,
+        [WeekStart] date NOT NULL,
+        [Title] nvarchar(150) NOT NULL,
+        [Notes] nvarchar(500) NULL,
+        CONSTRAINT [PK_LessonPlanItems] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_LessonPlanItems_SchoolClasses_ClassId] FOREIGN KEY ([ClassId]) REFERENCES [jh].[SchoolClasses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_LessonPlanItems_Teachers_TeacherId] FOREIGN KEY ([TeacherId]) REFERENCES [jh].[Teachers] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE TABLE [jh].[StudentQuestions] (
+        [Id] uniqueidentifier NOT NULL,
+        [ClassId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Text] nvarchar(1000) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [AnsweredById] uniqueidentifier NULL,
+        [Answer] nvarchar(2000) NULL,
+        [AnsweredUtc] datetime2 NULL,
+        CONSTRAINT [PK_StudentQuestions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_StudentQuestions_SchoolClasses_ClassId] FOREIGN KEY ([ClassId]) REFERENCES [jh].[SchoolClasses] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_StudentQuestions_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_StudentQuestions_Teachers_AnsweredById] FOREIGN KEY ([AnsweredById]) REFERENCES [jh].[Teachers] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE TABLE [jh].[AssignmentSubmissions] (
+        [Id] uniqueidentifier NOT NULL,
+        [AssignmentId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Answer] nvarchar(4000) NOT NULL,
+        [SubmittedUtc] datetime2 NOT NULL,
+        [Score] decimal(7,2) NULL,
+        [Feedback] nvarchar(2000) NULL,
+        [GradedUtc] datetime2 NULL,
+        CONSTRAINT [PK_AssignmentSubmissions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_AssignmentSubmissions_Assignments_AssignmentId] FOREIGN KEY ([AssignmentId]) REFERENCES [jh].[Assignments] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_AssignmentSubmissions_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_Assignments_ClassId] ON [jh].[Assignments] ([ClassId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_Assignments_TeacherId] ON [jh].[Assignments] ([TeacherId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_AssignmentSubmissions_AssignmentId_StudentId] ON [jh].[AssignmentSubmissions] ([AssignmentId], [StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_AssignmentSubmissions_StudentId] ON [jh].[AssignmentSubmissions] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ClassMemberships_ClassId_StudentId] ON [jh].[ClassMemberships] ([ClassId], [StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_ClassMemberships_StudentId] ON [jh].[ClassMemberships] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_LessonPlanItems_ClassId_WeekStart] ON [jh].[LessonPlanItems] ([ClassId], [WeekStart]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_LessonPlanItems_TeacherId] ON [jh].[LessonPlanItems] ([TeacherId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SchoolClasses_JoinCode] ON [jh].[SchoolClasses] ([JoinCode]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SchoolClasses_SchoolId_Grade_Name] ON [jh].[SchoolClasses] ([SchoolId], [Grade], [Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_StudentQuestions_AnsweredById] ON [jh].[StudentQuestions] ([AnsweredById]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_StudentQuestions_ClassId] ON [jh].[StudentQuestions] ([ClassId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    CREATE INDEX [IX_StudentQuestions_StudentId] ON [jh].[StudentQuestions] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261023200955_AddTeaching'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261023200955_AddTeaching', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[Users] ADD [CustomRoleId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [Agenda] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [FollowUpPoints] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [IsNoShow] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [LearningGoals] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [MeetingLink] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [MentorNotes] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[MentorSessions] ADD [Topic] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[Mentors] ADD [BookingWindowWeeks] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[Mentors] ADD [MeetingLink] nvarchar(max) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    ALTER TABLE [jh].[Mentors] ADD [MentoringLevel] nvarchar(30) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[CurriculumLessons] (
+        [Id] uniqueidentifier NOT NULL,
+        [UnitId] uniqueidentifier NOT NULL,
+        [TitleAr] nvarchar(200) NOT NULL,
+        [TitleEn] nvarchar(200) NOT NULL,
+        [SummaryAr] nvarchar(1000) NULL,
+        [SummaryEn] nvarchar(1000) NULL,
+        [OrderIndex] int NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_CurriculumLessons] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[CurriculumProblems] (
+        [Id] uniqueidentifier NOT NULL,
+        [LessonId] uniqueidentifier NOT NULL,
+        [TitleAr] nvarchar(200) NOT NULL,
+        [TitleEn] nvarchar(200) NOT NULL,
+        [StatementAr] nvarchar(4000) NOT NULL,
+        [StatementEn] nvarchar(4000) NOT NULL,
+        [Difficulty] nvarchar(30) NOT NULL,
+        [Topic] nvarchar(100) NOT NULL,
+        [StepsJson] nvarchar(max) NOT NULL,
+        [Answer] nvarchar(500) NOT NULL,
+        [AcceptedFormatsJson] nvarchar(max) NOT NULL,
+        [HintsJson] nvarchar(max) NOT NULL,
+        [SimulationType] nvarchar(50) NULL,
+        [SimulationParamsJson] nvarchar(max) NULL,
+        [OrderIndex] int NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_CurriculumProblems] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[CurriculumUnits] (
+        [Id] uniqueidentifier NOT NULL,
+        [TeacherId] uniqueidentifier NULL,
+        [Subject] nvarchar(50) NOT NULL,
+        [Grade] int NOT NULL,
+        [TitleAr] nvarchar(200) NOT NULL,
+        [TitleEn] nvarchar(200) NOT NULL,
+        [DescriptionAr] nvarchar(1000) NULL,
+        [DescriptionEn] nvarchar(1000) NULL,
+        [OrderIndex] int NOT NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_CurriculumUnits] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[DirectMessages] (
+        [Id] uniqueidentifier NOT NULL,
+        [SenderId] uniqueidentifier NOT NULL,
+        [RecipientId] uniqueidentifier NOT NULL,
+        [SenderRole] nvarchar(20) NOT NULL,
+        [Text] nvarchar(2000) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [ReadUtc] datetime2 NULL,
+        CONSTRAINT [PK_DirectMessages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorSlots] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [DayOfWeek] nvarchar(30) NOT NULL,
+        [StartTime] nvarchar(10) NOT NULL,
+        CONSTRAINT [PK_MentorSlots] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[Notifications] (
+        [Id] uniqueidentifier NOT NULL,
+        [RecipientId] uniqueidentifier NOT NULL,
+        [Type] nvarchar(30) NOT NULL,
+        [Link] nvarchar(300) NULL,
+        [ExtraText] nvarchar(1000) NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [ReadUtc] datetime2 NULL,
+        CONSTRAINT [PK_Notifications] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[RolePermissions] (
+        [Id] uniqueidentifier NOT NULL,
+        [RoleId] uniqueidentifier NOT NULL,
+        [Area] nvarchar(60) NOT NULL,
+        [CanView] bit NOT NULL,
+        [CanEdit] bit NOT NULL,
+        [CanDelete] bit NOT NULL,
+        CONSTRAINT [PK_RolePermissions] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[Roles] (
+        [Id] uniqueidentifier NOT NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [Description] nvarchar(300) NOT NULL,
+        [IsSystemRole] bit NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Roles] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[SessionFeedbacks] (
+        [Id] uniqueidentifier NOT NULL,
+        [SessionId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [Rating] int NOT NULL,
+        [Comment] nvarchar(1000) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_SessionFeedbacks] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE TABLE [jh].[StudentProblemAttempts] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [ProblemId] uniqueidentifier NOT NULL,
+        [StepsJson] nvarchar(max) NOT NULL,
+        [ErrorStep] int NULL,
+        [Score] int NOT NULL,
+        [TimeSeconds] int NOT NULL,
+        [AttemptedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_StudentProblemAttempts] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_CurriculumLessons_UnitId_OrderIndex] ON [jh].[CurriculumLessons] ([UnitId], [OrderIndex]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_CurriculumProblems_LessonId_OrderIndex] ON [jh].[CurriculumProblems] ([LessonId], [OrderIndex]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_CurriculumUnits_Subject_Grade_OrderIndex] ON [jh].[CurriculumUnits] ([Subject], [Grade], [OrderIndex]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_DirectMessages_RecipientId_ReadUtc] ON [jh].[DirectMessages] ([RecipientId], [ReadUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_DirectMessages_SenderId_RecipientId_CreatedUtc] ON [jh].[DirectMessages] ([SenderId], [RecipientId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_MentorSlots_MentorId_DayOfWeek_StartTime] ON [jh].[MentorSlots] ([MentorId], [DayOfWeek], [StartTime]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_Notifications_RecipientId_CreatedUtc] ON [jh].[Notifications] ([RecipientId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_Notifications_RecipientId_ReadUtc] ON [jh].[Notifications] ([RecipientId], [ReadUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_RolePermissions_RoleId_Area] ON [jh].[RolePermissions] ([RoleId], [Area]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Roles_Name] ON [jh].[Roles] ([Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_SessionFeedbacks_MentorId] ON [jh].[SessionFeedbacks] ([MentorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_SessionFeedbacks_SessionId] ON [jh].[SessionFeedbacks] ([SessionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    CREATE INDEX [IX_StudentProblemAttempts_StudentId_ProblemId] ON [jh].[StudentProblemAttempts] ([StudentId], [ProblemId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024123245_AddGapsSupport'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261024123245_AddGapsSupport', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024142233_AddNotificationTexts'
+)
+BEGIN
+    ALTER TABLE [jh].[Notifications] ADD [TextAr] nvarchar(1000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024142233_AddNotificationTexts'
+)
+BEGIN
+    ALTER TABLE [jh].[Notifications] ADD [TextEn] nvarchar(1000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261024142233_AddNotificationTexts'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261024142233_AddNotificationTexts', N'9.0.10');
+END;
+
+COMMIT;
+GO
+

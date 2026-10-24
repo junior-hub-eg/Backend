@@ -33,14 +33,40 @@ internal static class SessionSlots
 }
 
 /// <summary>The mentor's times for the next two weeks: whether a 1:1 session is free and how many group places are left.</summary>
-public sealed class GetMentorSlotsHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship, IMentorSchedules schedules, TimeProvider clock)
+public sealed class GetMentorSlotsHandler(
+    ICurrentStudent currentStudent,
+    IMentorshipRepository mentorship,
+    IMentorSchedules schedules,
+    IMonitorDashboardRepository monitorRepo,
+    TimeProvider clock)
 {
     public async Task<Result<MentorSlotsDto>> HandleAsync(Guid mentorId, CancellationToken cancellationToken)
     {
         var mentor = await mentorship.GetMentorAsync(mentorId, cancellationToken);
         if (mentor is null) return MentorshipErrors.MentorNotFound;
 
-        var slots = SessionSlots.Upcoming(schedules, mentor.Id, clock);
+        var dbSlots = await monitorRepo.GetMentorSlotsAsync(mentorId, cancellationToken);
+        IReadOnlyList<DateTime> slots;
+        if (dbSlots.Count > 0)
+        {
+            var tracked = await monitorRepo.GetMentorTrackedAsync(mentorId, cancellationToken);
+            var daysAhead = (tracked?.BookingWindowWeeks ?? 2) * 7;
+            var tomorrow = SchoolCalendar.Today(clock).AddDays(1);
+            slots = Enumerable.Range(0, daysAhead).Select(tomorrow.AddDays)
+                .SelectMany(day => dbSlots.Where(s => s.DayOfWeek == day.DayOfWeek)
+                    .Select(s =>
+                    {
+                        var time = TimeOnly.Parse(s.StartTime);
+                        return SchoolCalendar.ToUtc(day, time);
+                    }))
+                .OrderBy(t => t)
+                .ToList();
+        }
+        else
+        {
+            slots = SessionSlots.Upcoming(schedules, mentor.Id, clock);
+        }
+
         if (slots.Count == 0) return new MentorSlotsDto(mentor.Id, MentorSession.DurationMinutes, MentorSession.GroupCapacity, []);
 
         var booked = (await mentorship.GetMentorSessionsAsync(mentor.Id, slots[0], slots[^1].AddMinutes(1), cancellationToken)).ToLookup(s => s.StartsUtc);
@@ -65,6 +91,7 @@ public sealed class BookSessionHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IMentorSchedules schedules,
+    IMonitorDashboardRepository monitorRepo,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -78,7 +105,9 @@ public sealed class BookSessionHandler(
         if (!(await MyTracks.IdsAsync(learning, student.Id, cancellationToken)).Contains(mentor.TrackId)) return MentorshipErrors.NotInYourTracks;
 
         var start = DateTime.SpecifyKind(requested.ToUniversalTime(), DateTimeKind.Utc);
-        if (!SessionSlots.Upcoming(schedules, mentor.Id, clock).Contains(start)) return MentorshipErrors.NotAMentorTime;
+        var dbSlots = await monitorRepo.GetMentorSlotsAsync(mentor.Id, cancellationToken);
+        if (dbSlots.Count == 0 && !SessionSlots.Upcoming(schedules, mentor.Id, clock).Contains(start))
+            return MentorshipErrors.NotAMentorTime;
 
         var at = await mentorship.GetMentorSessionsAsync(mentor.Id, start, start.AddMinutes(1), cancellationToken);
         var free = type == MentorSessionType.OneToOne
@@ -91,6 +120,7 @@ public sealed class BookSessionHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         var session = new MentorSession(mentor.Id, student.Id, type, start, now);
+        session.UpdateDetails(request.Topic, request.Agenda, null, null, null, null);
         mentorship.Add(session);
         mentorship.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.MentorSessionBooked,
             $"Booked a session with {mentor.FullName}", mentor.Id, now));
@@ -127,7 +157,7 @@ public sealed class CancelSessionHandler(ICurrentStudent currentStudent, IMentor
 }
 
 /// <param name="Type">OneToOne or Group.</param>
-public sealed record BookSessionRequest(Guid MentorId, DateTime? StartsUtc, MentorSessionType? Type);
+public sealed record BookSessionRequest(Guid MentorId, DateTime? StartsUtc, MentorSessionType? Type, string? Topic = null, string? Agenda = null);
 
 /// <param name="Slots">From tomorrow for two weeks.</param>
 public sealed record MentorSlotsDto(Guid MentorId, int DurationMinutes, int GroupCapacity, IReadOnlyList<SlotDto> Slots);

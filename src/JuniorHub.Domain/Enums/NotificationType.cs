@@ -1,0 +1,28 @@
+namespace JuniorHub.Domain.Enums;
+
+/// <summary>
+/// What triggered the notification: one stable code per event type so the frontend can show the right icon
+/// and the locale file can render the right message.
+/// </summary>
+public enum NotificationType
+{
+    // Session events
+    SessionBooked,
+    SessionCancelled,
+    SessionReminder,
+
+    // Mentor/monitor events
+    ProjectSubmitted,
+    ProjectReviewDue,
+
+    // Student events
+    MentorAssigned,
+    AssignmentGraded,
+    QuestionAnswered,
+
+    // Admin / platform
+    SignupPendingApproval,
+    SignupApproved,
+    SignupRejected,
+    SystemMessage,
+}

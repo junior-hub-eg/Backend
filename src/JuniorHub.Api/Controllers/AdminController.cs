@@ -144,4 +144,77 @@ public sealed class AdminController : ControllerBase
     [ProducesResponseType<AdminTracksPageDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Tracks([FromServices] GetAdminTracksHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Assignments &amp; Submissions overview and metrics for admin.</summary>
+    [HttpGet("submissions")]
+    [ProducesResponseType<JuniorHub.Application.Admin.AdminSubmissionsOverviewDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submissions(
+        [FromQuery] string? status,
+        [FromQuery] string? track,
+        [FromQuery] int page = 1,
+        [FromServices] JuniorHub.Application.Admin.GetAdminSubmissionsHandler handler = null!,
+        CancellationToken cancellationToken = default) =>
+        (await handler.HandleAsync(status, track, page, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Submission review detail for admin.</summary>
+    [HttpGet("submissions/{id:guid}")]
+    [ProducesResponseType<JuniorHub.Application.Admin.AdminSubmissionDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SubmissionDetail(
+        Guid id,
+        [FromServices] JuniorHub.Application.Admin.GetAdminSubmissionDetailHandler handler = null!,
+        CancellationToken cancellationToken = default) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>List user roles and permission matrix.</summary>
+    [HttpGet("roles")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Admin.AdminRoleDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Roles(
+        [FromServices] JuniorHub.Application.Admin.GetAdminRolesHandler handler = null!,
+        CancellationToken cancellationToken = default) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Create a new role with permissions.</summary>
+    [HttpPost("roles")]
+    [ProducesResponseType<JuniorHub.Application.Admin.AdminRoleDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateRole(
+        [FromBody] JuniorHub.Application.Admin.CreateRoleRequest request,
+        [FromServices] JuniorHub.Application.Admin.CreateAdminRoleHandler handler = null!,
+        CancellationToken cancellationToken = default) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Update an existing role's permissions and name.</summary>
+    [HttpPut("roles/{id:guid}")]
+    [ProducesResponseType<JuniorHub.Application.Admin.AdminRoleDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateRole(
+        Guid id,
+        [FromBody] JuniorHub.Application.Admin.UpdateRoleRequest request,
+        [FromServices] JuniorHub.Application.Admin.UpdateAdminRoleHandler handler = null!,
+        CancellationToken cancellationToken = default) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Delete a custom role.</summary>
+    [HttpDelete("roles/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteRole(
+        Guid id,
+        [FromServices] JuniorHub.Application.Admin.DeleteAdminRoleHandler handler = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await handler.HandleAsync(id, cancellationToken);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
+
+    /// <summary>Assign a role to a user account.</summary>
+    [HttpPut("users/{id:guid}/role")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> AssignUserRole(
+        Guid id,
+        [FromBody] JuniorHub.Application.Admin.AssignUserRoleRequest request,
+        [FromServices] JuniorHub.Application.Admin.AssignUserRoleHandler handler = null!,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await handler.HandleAsync(id, request, cancellationToken);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
 }
+

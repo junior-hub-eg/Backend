@@ -89,3 +89,23 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<D
         builder.Property(x => x.TimeZone).HasMaxLength(60);
     }
 }
+
+internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
+{
+    public void Configure(EntityTypeBuilder<Role> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(100);
+        builder.Property(x => x.Description).HasMaxLength(300);
+        builder.HasIndex(x => x.Name).IsUnique();
+    }
+}
+
+internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> builder)
+    {
+        builder.Property(x => x.Area).HasMaxLength(60);
+        builder.HasIndex(x => new { x.RoleId, x.Area }).IsUnique();
+    }
+}
+

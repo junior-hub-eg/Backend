@@ -78,3 +78,55 @@ internal sealed class StudentQuestionConfiguration : IEntityTypeConfiguration<St
         builder.HasOne<Teacher>().WithMany().HasForeignKey(x => x.AnsweredById);
     }
 }
+
+internal sealed class CurriculumUnitConfiguration : IEntityTypeConfiguration<CurriculumUnit>
+{
+    public void Configure(EntityTypeBuilder<CurriculumUnit> builder)
+    {
+        builder.Property(x => x.Subject).HasMaxLength(50);
+        builder.Property(x => x.TitleAr).HasMaxLength(200);
+        builder.Property(x => x.TitleEn).HasMaxLength(200);
+        builder.Property(x => x.DescriptionAr).HasMaxLength(1000);
+        builder.Property(x => x.DescriptionEn).HasMaxLength(1000);
+        builder.Property(x => x.Status).HasMaxLength(30);
+        builder.HasIndex(x => new { x.Subject, x.Grade, x.OrderIndex });
+    }
+}
+
+internal sealed class CurriculumLessonConfiguration : IEntityTypeConfiguration<CurriculumLesson>
+{
+    public void Configure(EntityTypeBuilder<CurriculumLesson> builder)
+    {
+        builder.Property(x => x.TitleAr).HasMaxLength(200);
+        builder.Property(x => x.TitleEn).HasMaxLength(200);
+        builder.Property(x => x.SummaryAr).HasMaxLength(1000);
+        builder.Property(x => x.SummaryEn).HasMaxLength(1000);
+        builder.Property(x => x.Status).HasMaxLength(30);
+        builder.HasIndex(x => new { x.UnitId, x.OrderIndex });
+    }
+}
+
+internal sealed class CurriculumProblemConfiguration : IEntityTypeConfiguration<CurriculumProblem>
+{
+    public void Configure(EntityTypeBuilder<CurriculumProblem> builder)
+    {
+        builder.Property(x => x.TitleAr).HasMaxLength(200);
+        builder.Property(x => x.TitleEn).HasMaxLength(200);
+        builder.Property(x => x.StatementAr).HasMaxLength(4000);
+        builder.Property(x => x.StatementEn).HasMaxLength(4000);
+        builder.Property(x => x.Difficulty).HasMaxLength(30);
+        builder.Property(x => x.Topic).HasMaxLength(100);
+        builder.Property(x => x.Answer).HasMaxLength(500);
+        builder.Property(x => x.SimulationType).HasMaxLength(50);
+        builder.HasIndex(x => new { x.LessonId, x.OrderIndex });
+    }
+}
+
+internal sealed class StudentProblemAttemptConfiguration : IEntityTypeConfiguration<StudentProblemAttempt>
+{
+    public void Configure(EntityTypeBuilder<StudentProblemAttempt> builder)
+    {
+        builder.HasIndex(x => new { x.StudentId, x.ProblemId });
+    }
+}
+

@@ -1,4 +1,5 @@
 using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Tracks;
 
 namespace JuniorHub.Domain.Mentorship;
@@ -24,4 +25,15 @@ public sealed class Mentor : Entity
     /// <summary>Comma separated.</summary>
     public required string Skills { get; set; }
     public bool IsActive { get; set; }
+
+    // Mentor-dashboard additions (24 Oct 2026)
+
+    /// <summary>The level of students the mentor prefers (Beginner / Intermediate / All). Null if not set yet.</summary>
+    public MentoringLevel? MentoringLevel { get; set; }
+
+    /// <summary>Default meeting link (e.g. Google Meet URL) pre-filled into every session.</summary>
+    public string? MeetingLink { get; set; }
+
+    /// <summary>How many weeks in advance students can book (1, 2, or 4 weeks). Default 2.</summary>
+    public int BookingWindowWeeks { get; set; } = 2;
 }

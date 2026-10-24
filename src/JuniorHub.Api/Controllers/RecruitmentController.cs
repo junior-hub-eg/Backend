@@ -10,11 +10,21 @@ namespace JuniorHub.Api.Controllers;
 [Route("api/v1")]
 public sealed class RecruitmentController : ControllerBase
 {
-    /// <summary>The practice jobs (always Simulation), those of the student's tracks first, with the student's application.</summary>
+    /// <summary>The practice jobs (always Simulation). Accessible without sign-in.</summary>
+    [AllowAnonymous]
     [HttpGet("recruitment/jobs")]
     [ProducesResponseType<JobListDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Jobs([FromServices] GetJobsHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Jobs(
+        [FromServices] GetJobsHandler handler,
+        [FromServices] GetPublicJobsHandler publicHandler,
+        CancellationToken cancellationToken)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+        }
+        return Ok(await publicHandler.HandleAsync(null, null, cancellationToken));
+    }
 
     /// <summary>A practice job, the student's application, and its 5 questions (no answers) once they applied.</summary>
     [HttpGet("recruitment/jobs/{id:guid}")]

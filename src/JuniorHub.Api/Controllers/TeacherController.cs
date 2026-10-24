@@ -124,6 +124,101 @@ public sealed class TeacherController : ControllerBase
     public async Task<IActionResult> Answer(Guid id, [FromBody] AnswerQuestionRequest request, [FromServices] AnswerQuestionHandler handler, CancellationToken ct) =>
         NoContentOr(await handler.HandleAsync(id, request, ct));
 
+    // ---------- Curriculum (T4-T5) ----------
+
+    /// <summary>Curriculum tree (Unit -> Lesson -> Problem) optionally filtered by subject and grade.</summary>
+    [HttpGet("curriculum")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Teachers.CurriculumUnitDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCurriculum(
+        [FromQuery] string? subject,
+        [FromQuery] int? grade,
+        [FromServices] JuniorHub.Application.Teachers.GetCurriculumHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(subject, grade, ct)).ToActionResult(this);
+
+    /// <summary>Create a new curriculum unit.</summary>
+    [HttpPost("curriculum/units")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.CurriculumUnitDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateUnit(
+        [FromBody] JuniorHub.Application.Teachers.CreateCurriculumUnitRequest request,
+        [FromServices] JuniorHub.Application.Teachers.CreateCurriculumUnitHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>Update an existing curriculum unit.</summary>
+    [HttpPut("curriculum/units/{id:guid}")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.CurriculumUnitDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateUnit(
+        Guid id,
+        [FromBody] JuniorHub.Application.Teachers.UpdateCurriculumUnitRequest request,
+        [FromServices] JuniorHub.Application.Teachers.UpdateCurriculumUnitHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>Create a lesson under a curriculum unit.</summary>
+    [HttpPost("curriculum/lessons")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.CurriculumLessonDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateLesson(
+        [FromBody] JuniorHub.Application.Teachers.CreateCurriculumLessonRequest request,
+        [FromServices] JuniorHub.Application.Teachers.CreateCurriculumLessonHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>Update an existing lesson.</summary>
+    [HttpPut("curriculum/lessons/{id:guid}")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.CurriculumLessonDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateLesson(
+        Guid id,
+        [FromBody] JuniorHub.Application.Teachers.UpdateCurriculumLessonRequest request,
+        [FromServices] JuniorHub.Application.Teachers.UpdateCurriculumLessonHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>Create a problem under a lesson.</summary>
+    [HttpPost("curriculum/problems")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.CurriculumProblemDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CreateProblem(
+        [FromBody] JuniorHub.Application.Teachers.CreateCurriculumProblemRequest request,
+        [FromServices] JuniorHub.Application.Teachers.CreateCurriculumProblemHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>Update problem details.</summary>
+    [HttpPut("curriculum/problems/{id:guid}")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.CurriculumProblemDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateProblem(
+        Guid id,
+        [FromBody] JuniorHub.Application.Teachers.UpdateCurriculumProblemRequest request,
+        [FromServices] JuniorHub.Application.Teachers.UpdateCurriculumProblemHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    // ---------- Gradebook (T7) ----------
+
+    /// <summary>Class gradebook heatmap with student x assignment/lesson scores and averages.</summary>
+    [HttpGet("classes/{id:guid}/gradebook")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.GradebookDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetGradebook(
+        Guid id,
+        [FromQuery] Guid? unitId,
+        [FromQuery] string? tab,
+        [FromServices] JuniorHub.Application.Teachers.GetClassGradebookHandler handler,
+        CancellationToken ct) =>
+        (await handler.HandleAsync(id, unitId, tab, ct)).ToActionResult(this);
+
+    /// <summary>Export class gradebook heatmap as CSV download.</summary>
+    [HttpGet("classes/{id:guid}/gradebook/export")]
+    public async Task<IActionResult> ExportGradebook(
+        Guid id,
+        [FromQuery] Guid? unitId,
+        [FromQuery] string? tab,
+        [FromServices] JuniorHub.Application.Teachers.ExportClassGradebookCsvHandler handler,
+        CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, unitId, tab, ct);
+        return File(result.Value!, "text/csv", $"gradebook-class-{id}.csv");
+    }
+
     private IActionResult NoContentOr(JuniorHub.Application.Common.Result<bool> result) =>
         result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
 }

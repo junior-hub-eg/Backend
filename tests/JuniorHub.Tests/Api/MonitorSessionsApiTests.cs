@@ -43,6 +43,29 @@ public sealed class MonitorSessionsApiTests(ApiFactory factory) : IClassFixture<
     }
 
     [Fact]
+    public async Task Sessions_conversations_and_home_show_the_student_names()
+    {
+        var mentor = await _client.LoginForTokenAsync(MentorEmail);
+        var session = (await OkAsync(await _client.GetAsync("/api/v1/monitor/sessions", mentor))).EnumerateArray().First();
+        var studentId = session.GetProperty("studentId").GetGuid();
+        var name = session.GetProperty("studentName").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(name));
+        Assert.NotEqual("Student", name);
+
+        await OkAsync(await TracksApiTests.SendAsync(_client, HttpMethod.Post, $"/api/v1/monitor/conversations/{studentId}/messages", mentor, new { text = "Hello" }));
+        var conversation = (await OkAsync(await _client.GetAsync("/api/v1/monitor/conversations", mentor)))
+            .EnumerateArray().Single(c => c.GetProperty("partnerId").GetGuid() == studentId);
+        Assert.Equal(name, conversation.GetProperty("partnerName").GetString());
+        Assert.NotEqual("ST", conversation.GetProperty("initials").GetString());
+
+        var home = await OkAsync(await _client.GetAsync("/api/v1/monitor/home", mentor));
+        foreach (var next in home.GetProperty("nextSessions").EnumerateArray())
+            Assert.NotEqual("Student", next.GetProperty("studentName").GetString());
+        foreach (var activity in home.GetProperty("recentActivity").EnumerateArray())
+            Assert.NotEqual(Guid.Empty, activity.GetProperty("studentId").GetGuid());
+    }
+
+    [Fact]
     public async Task The_mentor_saves_and_reads_back_the_meeting_link_and_level()
     {
         var mentor = await _client.LoginForTokenAsync("omar.fawzy@mentors.juniorhub.demo");

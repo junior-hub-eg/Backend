@@ -40,6 +40,9 @@ public interface IMonitorDashboardRepository
     void AddDirectMessage(DirectMessage message);
     Task MarkMessagesReadAsync(Guid recipientId, Guid senderId, DateTime nowUtc, CancellationToken cancellationToken);
 
+    /// <summary>The full names of these students, by student id (missing ids are left out).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetStudentNamesAsync(IReadOnlyCollection<Guid> studentIds, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<MentorSlot>> GetMentorSlotsAsync(Guid mentorId, CancellationToken cancellationToken);
     Task SetMentorSlotsAsync(Guid mentorId, IReadOnlyList<MentorSlot> slots, CancellationToken cancellationToken);
 }
@@ -58,6 +61,7 @@ public sealed record MonitorHomeDto(
 
 public sealed record MonitorSessionSummaryDto(
     Guid Id,
+    Guid StudentId,
     string StudentName,
     string Type,
     DateTime StartsUtc,
@@ -66,6 +70,7 @@ public sealed record MonitorSessionSummaryDto(
     string? MeetingLink);
 
 public sealed record MonitorActivityDto(
+    Guid StudentId,
     string StudentName,
     string EventType,
     DateTime OccurredUtc,
@@ -194,12 +199,15 @@ public sealed class GetMonitorHomeHandler(
         var activity = await monitorRepo.GetMentorStudentActivityAsync(mentorId, RecentActivityDays, cancellationToken);
         var unread = await monitorRepo.CountUnreadMessagesForMentorAsync(mentorId, cancellationToken);
 
-        var nextSessions = weekSessions
-            .OrderBy(s => s.StartsUtc)
-            .Take(NextSessionsLimit)
+        var next = weekSessions.OrderBy(s => s.StartsUtc).Take(NextSessionsLimit).ToList();
+        var recent = activity.Take(20).ToList();
+        var names = await monitorRepo.GetStudentNamesAsync(next.Select(s => s.StudentId).Concat(recent.Select(e => e.StudentId)).ToList(), cancellationToken);
+
+        var nextSessions = next
             .Select(s => new MonitorSessionSummaryDto(
                 s.Id,
-                "Student",
+                s.StudentId,
+                StudentNames.Of(names, s.StudentId),
                 s.Type.ToString(),
                 s.StartsUtc,
                 MentorSession.DurationMinutes,
@@ -207,10 +215,10 @@ public sealed class GetMonitorHomeHandler(
                 s.MeetingLink ?? mentor.MeetingLink))
             .ToList();
 
-        var recentActivity = activity
-            .Take(20)
+        var recentActivity = recent
             .Select(e => new MonitorActivityDto(
-                "Student",
+                e.StudentId,
+                StudentNames.Of(names, e.StudentId),
                 e.Type.ToString(),
                 e.CreatedUtc,
                 e.Text))
@@ -246,13 +254,20 @@ public sealed class GetMonitorSessionsHandler(
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var sessions = await monitorRepo.GetMonitorSessionsAsync(currentMentor.Id, filter, nowUtc, cancellationToken);
-        return sessions.Select(s => ToDto(s, nowUtc)).ToList();
+        var names = await monitorRepo.GetStudentNamesAsync(sessions.Select(s => s.StudentId).ToList(), cancellationToken);
+        return sessions.Select(s => ToDto(s, StudentNames.Of(names, s.StudentId), nowUtc)).ToList();
     }
 
-    internal static MonitorSessionDto ToDto(MentorSession s, DateTime nowUtc) => new(
+    internal static async Task<MonitorSessionDto> ToDtoAsync(MentorSession s, IMonitorDashboardRepository repo, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var names = await repo.GetStudentNamesAsync([s.StudentId], cancellationToken);
+        return ToDto(s, StudentNames.Of(names, s.StudentId), nowUtc);
+    }
+
+    internal static MonitorSessionDto ToDto(MentorSession s, string studentName, DateTime nowUtc) => new(
         s.Id,
         s.StudentId,
-        "Student",
+        studentName,
         s.Type.ToString(),
         s.GetStatus(nowUtc).ToString(),
         s.StartsUtc,
@@ -275,7 +290,7 @@ public sealed class GetMonitorSessionHandler(
     {
         var session = await monitorRepo.GetMonitorSessionAsync(sessionId, currentMentor.Id, cancellationToken);
         if (session is null) return MentorshipErrors.SessionNotFound;
-        return GetMonitorSessionsHandler.ToDto(session, clock.GetUtcNow().UtcDateTime);
+        return await GetMonitorSessionsHandler.ToDtoAsync(session, monitorRepo, clock.GetUtcNow().UtcDateTime, cancellationToken);
     }
 }
 
@@ -298,7 +313,7 @@ public sealed class UpdateMonitorSessionHandler(
         else if (noShow == false) session.ClearNoShow();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return GetMonitorSessionsHandler.ToDto(session, nowUtc);
+        return await GetMonitorSessionsHandler.ToDtoAsync(session, monitorRepo, nowUtc, cancellationToken);
     }
 }
 
@@ -381,11 +396,12 @@ public sealed class GetMonitorFeedbackHandler(
         if (mentor is null) return MentorshipErrors.MentorNotFound;
 
         var items = await monitorRepo.GetMentorFeedbackAsync(mentor.Id, cancellationToken);
+        var names = await monitorRepo.GetStudentNamesAsync(items.Select(f => f.StudentId).ToList(), cancellationToken);
         var dtos = items.Select(f => new FeedbackItemDto(
             f.Id,
             f.SessionId,
-            "Student",
-            "ST",
+            StudentNames.Of(names, f.StudentId),
+            StudentNames.Initials(StudentNames.Of(names, f.StudentId)),
             mentor.Track?.Name ?? "Mentorship",
             f.Rating,
             f.Comment,
@@ -438,18 +454,23 @@ public sealed class GetMonitorConversationsHandler(
     public async Task<Result<IReadOnlyList<ConversationSummaryDto>>> HandleAsync(CancellationToken cancellationToken)
     {
         var messages = await monitorRepo.GetConversationsForUserAsync(currentMentor.Id, cancellationToken);
+        var mentor = await monitorRepo.GetMentorTrackedAsync(currentMentor.Id, cancellationToken);
+        var names = await monitorRepo.GetStudentNamesAsync(
+            messages.Select(m => m.SenderId == currentMentor.Id ? m.RecipientId : m.SenderId).Distinct().ToList(), cancellationToken);
         var grouped = messages
             .GroupBy(m => m.SenderId == currentMentor.Id ? m.RecipientId : m.SenderId)
+            .OrderByDescending(g => g.Max(m => m.CreatedUtc))
             .Select(g =>
             {
                 var latest = g.OrderByDescending(m => m.CreatedUtc).First();
                 var unread = g.Count(m => m.RecipientId == currentMentor.Id && m.ReadUtc == null);
+                var name = StudentNames.Of(names, g.Key);
                 return new ConversationSummaryDto(
                     latest.Id,
                     g.Key,
-                    "Student",
-                    "ST",
-                    "General",
+                    name,
+                    StudentNames.Initials(name),
+                    mentor?.Track?.Name ?? "General",
                     latest.Text,
                     latest.CreatedUtc.ToString("HH:mm"),
                     unread);
@@ -655,4 +676,15 @@ public sealed class UpdateMonitorAvailabilityHandler(
 
         return new MentorAvailabilityDto(MentorSession.DurationMinutes, mentor.BookingWindowWeeks, days);
     }
+}
+
+/// <summary>Student names for the mentor's screens.</summary>
+internal static class StudentNames
+{
+    public static string Of(IReadOnlyDictionary<Guid, string> names, Guid studentId) =>
+        names.TryGetValue(studentId, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "Student";
+
+    /// <summary>Up to two letters: the first letter of the first two words ("Sara Hassan" → "SH").</summary>
+    public static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 }

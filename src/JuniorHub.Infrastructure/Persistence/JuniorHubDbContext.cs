@@ -38,8 +38,15 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Domain.Teaching.AssignmentSubmission> AssignmentSubmissions => Set<Domain.Teaching.AssignmentSubmission>();
     public DbSet<Domain.Teaching.LessonPlanItem> LessonPlanItems => Set<Domain.Teaching.LessonPlanItem>();
     public DbSet<Domain.Teaching.StudentQuestion> StudentQuestions => Set<Domain.Teaching.StudentQuestion>();
+    public DbSet<Domain.Teaching.CurriculumUnit> CurriculumUnits => Set<Domain.Teaching.CurriculumUnit>();
+    public DbSet<Domain.Teaching.CurriculumLesson> CurriculumLessons => Set<Domain.Teaching.CurriculumLesson>();
+    public DbSet<Domain.Teaching.CurriculumProblem> CurriculumProblems => Set<Domain.Teaching.CurriculumProblem>();
+    public DbSet<Domain.Teaching.StudentProblemAttempt> StudentProblemAttempts => Set<Domain.Teaching.StudentProblemAttempt>();
     public DbSet<Parent> Parents => Set<Parent>();
     public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<Domain.Platform.Notification> Notifications => Set<Domain.Platform.Notification>();
 
     // M2 Tracks and discovery
     public DbSet<Track> Tracks => Set<Track>();
@@ -67,6 +74,9 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M4 Mentorship
     public DbSet<Mentor> Mentors => Set<Mentor>();
     public DbSet<MentorAssignment> MentorAssignments => Set<MentorAssignment>();
+    public DbSet<MentorSlot> MentorSlots => Set<MentorSlot>();
+    public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
+    public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
 
     // M5 Interns
     public DbSet<Squad> Squads => Set<Squad>();

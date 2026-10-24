@@ -9,18 +9,44 @@ namespace JuniorHub.Api.Controllers;
 [Route("api/v1")]
 public sealed class MentorsController : ControllerBase
 {
-    /// <summary>Active mentors of the track in focus by default; ?track=CODE for another track, ?all=true for every mentor.</summary>
+    /// <summary>Active mentors of the track in focus by default; ?track=CODE for another track, ?all=true for every mentor. Also accessible without sign-in.</summary>
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpGet("mentors")]
     [ProducesResponseType<IReadOnlyList<MentorDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(
-        [FromQuery] string? track, [FromQuery] bool all, [FromServices] GetMentorsHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(track, all, cancellationToken)).ToActionResult(this);
+        [FromQuery] string? track,
+        [FromQuery] bool all,
+        [FromServices] GetMentorsHandler handler,
+        [FromServices] GetPublicMentorsHandler publicHandler,
+        CancellationToken cancellationToken)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return (await handler.HandleAsync(track, all, cancellationToken)).ToActionResult(this);
+        }
+        return (await publicHandler.HandleAsync(track, null, null, cancellationToken)).ToActionResult(this);
+    }
 
-    /// <summary>A mentor's profile with the number of students they mentor now.</summary>
+    /// <summary>A mentor's profile with the number of students they mentor now. Accessible without sign-in.</summary>
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [HttpGet("mentors/{id:guid}")]
     [ProducesResponseType<MentorProfileDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get(Guid id, [FromServices] GetMentorHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Get(
+        Guid id,
+        [FromServices] GetMentorHandler handler,
+        [FromServices] IMentorshipRepository mentorship,
+        CancellationToken cancellationToken)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+        }
+
+        var mentor = await mentorship.GetMentorAsync(id, cancellationToken);
+        if (mentor is null) return MentorshipErrors.MentorNotFound.ToProblem(HttpContext);
+        var studentCount = await mentorship.CountCurrentStudentsAsync(id, cancellationToken);
+        return Ok(new MentorProfileDto(MentorDto.From(mentor, isMine: false), studentCount));
+    }
 
     /// <summary>The current mentor and the history of assignments.</summary>
     [HttpGet("student/mentor")]

@@ -98,7 +98,11 @@ public static class DependencyInjection
         services.AddSingleton<IProjectCatalog, ProjectCatalog>();
         services.AddScoped<ILearningRepository, LearningRepository>();
         services.AddScoped<IMentorshipRepository, MentorshipRepository>();
+        services.AddScoped<JuniorHub.Application.Mentorship.IMonitorDashboardRepository, MonitorDashboardRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminSubmissionsAndRolesRepository, AdminSubmissionsAndRolesRepository>();
+        services.AddScoped<JuniorHub.Application.Teachers.ITeacherCurriculumRepository, TeacherCurriculumRepository>();
         services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
+        services.AddScoped<JuniorHub.Application.Platform.INotificationRepository, NotificationRepository>();
 
         // Track Discovery: the in-process mock until the AI service is ready, then DiscoveryAi__Mode=Http.
         services.Configure<DiscoveryOptions>(configuration.GetSection(DiscoveryOptions.SectionName));

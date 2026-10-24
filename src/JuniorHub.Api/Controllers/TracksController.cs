@@ -10,12 +10,25 @@ namespace JuniorHub.Api.Controllers;
 [Route("api/v1/tracks")]
 public sealed class TracksController : ControllerBase
 {
-    /// <summary>The 8 tracks with video count, recommendation rank and match %, and which ones the student is learning.</summary>
+    /// <summary>The 8 tracks with video count. Accessible without sign-in.</summary>
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [AllowWithoutTrack]
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<TrackSummaryDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromServices] GetTracksHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> List(
+        [FromServices] GetTracksHandler handler,
+        [FromServices] GetPublicTracksHandler publicHandler,
+        CancellationToken cancellationToken)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+        }
+        var publicTracks = await publicHandler.HandleAsync(cancellationToken);
+        return Ok(publicTracks.Select(t => new TrackSummaryDto(
+            t.Code, t.Name, t.ShortDescription, t.IconKey, t.HasLessons, t.VideoCount,
+            null, false, false)));
+    }
 
     /// <summary>A track's videos with the student's progress, and its quiz (no answers) with whether it is unlocked.</summary>
     [HttpGet("{code}")]

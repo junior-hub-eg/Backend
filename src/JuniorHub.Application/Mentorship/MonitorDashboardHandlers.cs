@@ -321,10 +321,30 @@ public sealed class UpdateMonitorProfileHandler(
         if (request.Languages is not null) mentor.Languages = request.Languages.Trim();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await OwnProfile.ForAsync(mentor, mentorship, cancellationToken);
+    }
+}
 
-        var info = new MentorInfo(mentor.Id, mentor.FullName, mentor.Title, mentor.TrackId, mentor.Track?.Code ?? "",
+/// <summary>GET /monitor/me: the mentor's own profile, with the fields only they see (meeting link, level, booking window).</summary>
+public sealed class GetMonitorProfileHandler(ICurrentMentor currentMentor, IMentorshipRepository mentorship, IMonitorDashboardRepository monitorRepo)
+{
+    public async Task<Result<MentorProfileDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var mentor = await monitorRepo.GetMentorTrackedAsync(currentMentor.Id, cancellationToken);
+        if (mentor is null) return MentorshipErrors.MentorNotFound;
+        return await OwnProfile.ForAsync(mentor, mentorship, cancellationToken);
+    }
+}
+
+internal static class OwnProfile
+{
+    public static async Task<MentorProfileDto> ForAsync(Domain.Mentorship.Mentor mentor, IMentorshipRepository mentorship, CancellationToken cancellationToken)
+    {
+        var trackCode = mentor.Track?.Code ?? (await mentorship.GetMentorAsync(mentor.Id, cancellationToken))?.TrackCode ?? "";
+        var info = new MentorInfo(mentor.Id, mentor.FullName, mentor.Title, mentor.TrackId, trackCode,
             mentor.PhotoUrl, mentor.YearsOfExperience, mentor.Rating, mentor.Languages, mentor.Availability, mentor.Bio, mentor.Skills);
-        return new MentorProfileDto(MentorDto.From(info, false), await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken));
+        return new MentorProfileDto(MentorDto.From(info, false), await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken),
+            mentor.MeetingLink, mentor.MentoringLevel, mentor.BookingWindowWeeks);
     }
 }
 

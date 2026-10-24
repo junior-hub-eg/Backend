@@ -20,8 +20,8 @@ public sealed class MonitorController : ControllerBase
     /// <summary>The signed-in mentor.</summary>
     [HttpGet("me")]
     [ProducesResponseType<MentorProfileDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Me([FromServices] ICurrentMentor mentor, [FromServices] GetMentorHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(mentor.Id, cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Me([FromServices] GetMonitorProfileHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
     /// <summary>Updates mentor's own profile.</summary>
     [HttpPut("me")]

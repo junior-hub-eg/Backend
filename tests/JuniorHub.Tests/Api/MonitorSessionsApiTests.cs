@@ -43,6 +43,21 @@ public sealed class MonitorSessionsApiTests(ApiFactory factory) : IClassFixture<
     }
 
     [Fact]
+    public async Task The_mentor_saves_and_reads_back_the_meeting_link_and_level()
+    {
+        var mentor = await _client.LoginForTokenAsync("omar.fawzy@mentors.juniorhub.demo");
+
+        await OkAsync(await TracksApiTests.SendAsync(_client, HttpMethod.Put, "/api/v1/monitor/me", mentor,
+            new { meetingLink = "https://meet.example.com/omar", mentoringLevel = "Intermediate" }));
+        var me = await OkAsync(await _client.GetAsync("/api/v1/monitor/me", mentor));
+
+        Assert.Equal("https://meet.example.com/omar", me.GetProperty("meetingLink").GetString());
+        Assert.Equal("Intermediate", me.GetProperty("mentoringLevel").GetString());
+        Assert.Equal("FRONTEND", me.GetProperty("mentor").GetProperty("trackCode").GetString());
+        Assert.True(me.GetProperty("bookingWindowWeeks").GetInt32() > 0);
+    }
+
+    [Fact]
     public async Task A_student_cannot_open_the_mentor_sessions()
     {
         var student = await _client.LoginWithTrackAsync();

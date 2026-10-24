@@ -31,11 +31,53 @@ public sealed class MentorSession : Entity
     public DateTime CreatedUtc { get; private set; }
     public DateTime? CancelledUtc { get; private set; }
 
+    // Mentor-authored session details (mentor-dashboard, 24 Oct 2026)
+    public string? Topic { get; private set; }
+    public string? Agenda { get; private set; }
+    public string? MeetingLink { get; private set; }
+    public string? MentorNotes { get; private set; }
+    public string? FollowUpPoints { get; private set; }
+    public string? LearningGoals { get; private set; }
+
+    /// <summary>Mentor explicitly marked the student as a no-show after the session time passed.</summary>
+    public bool IsNoShow { get; private set; }
+
     public bool IsBooked => CancelledUtc is null;
+
+    /// <summary>Computed status from timestamps and cancellation flag.</summary>
+    public MentorSessionStatus GetStatus(DateTime nowUtc)
+    {
+        if (CancelledUtc is not null) return MentorSessionStatus.Cancelled;
+        if (nowUtc < StartsUtc) return MentorSessionStatus.Upcoming;
+        if (IsNoShow) return MentorSessionStatus.NoShow;
+        return MentorSessionStatus.Completed;
+    }
 
     public void Cancel(DateTime nowUtc)
     {
         if (!IsBooked) throw new DomainException("SESSION_CANCELLED", "This session is already cancelled.");
         CancelledUtc = nowUtc;
     }
+
+    /// <summary>The mentor updates session details: agenda, notes and links.</summary>
+    public void UpdateDetails(string? topic, string? agenda, string? meetingLink, string? mentorNotes, string? followUpPoints, string? learningGoals)
+    {
+        Topic = topic?.Trim();
+        Agenda = agenda?.Trim();
+        MeetingLink = meetingLink?.Trim();
+        MentorNotes = mentorNotes?.Trim();
+        FollowUpPoints = followUpPoints?.Trim();
+        LearningGoals = learningGoals?.Trim();
+    }
+
+    /// <summary>Marks the student as a no-show. Only valid after the session has passed.</summary>
+    public void MarkNoShow(DateTime nowUtc)
+    {
+        if (!IsBooked) throw new DomainException("SESSION_CANCELLED", "This session is cancelled.");
+        if (nowUtc < StartsUtc) throw new DomainException("SESSION_NOT_STARTED", "The session has not started yet.");
+        IsNoShow = true;
+    }
+
+    /// <summary>Undoes a no-show: the past session counts as completed again (the mentor's "Mark Completed").</summary>
+    public void ClearNoShow() => IsNoShow = false;
 }

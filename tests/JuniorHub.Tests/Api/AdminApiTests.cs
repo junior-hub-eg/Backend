@@ -361,4 +361,25 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
             Assert.True(t.GetProperty("squads").GetInt32() >= 0);
         });
     }
+
+    [Fact]
+    public async Task Changing_a_roles_permissions_keeps_its_description()
+    {
+        var token = await AdminTokenAsync();
+        var roles = (await (await _client.GetAsync("/api/v1/admin/roles", token)).JsonAsync()).EnumerateArray().ToList();
+        var role = roles.First();
+        var id = role.GetProperty("id").GetGuid();
+        var meta = role.GetProperty("meta").GetString();
+
+        var permissions = role.GetProperty("permissions").EnumerateArray()
+            .Select(p => new { area = p.GetProperty("area").GetString(), canView = true, canEdit = true, canDelete = false }).ToList();
+        var saved = await SendAsync(HttpMethod.Put, $"/api/v1/admin/roles/{id}", token,
+            new { name = role.GetProperty("name").GetString(), permissions });
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
+
+        var after = (await (await _client.GetAsync("/api/v1/admin/roles", token)).JsonAsync()).EnumerateArray()
+            .Single(r => r.GetProperty("id").GetGuid() == id);
+        Assert.Equal(meta, after.GetProperty("meta").GetString());
+        Assert.All(after.GetProperty("permissions").EnumerateArray(), p => Assert.True(p.GetProperty("canEdit").GetBoolean()));
+    }
 }

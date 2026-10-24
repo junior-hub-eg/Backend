@@ -49,3 +49,34 @@ internal sealed class MentorSessionConfiguration : IEntityTypeConfiguration<Ment
         builder.HasIndex(x => new { x.StudentId, x.StartsUtc });
     }
 }
+
+internal sealed class MentorSlotConfiguration : IEntityTypeConfiguration<MentorSlot>
+{
+    public void Configure(EntityTypeBuilder<MentorSlot> builder)
+    {
+        builder.Property(x => x.StartTime).HasMaxLength(10);
+        builder.HasIndex(x => new { x.MentorId, x.DayOfWeek, x.StartTime });
+    }
+}
+
+internal sealed class SessionFeedbackConfiguration : IEntityTypeConfiguration<SessionFeedback>
+{
+    public void Configure(EntityTypeBuilder<SessionFeedback> builder)
+    {
+        builder.Property(x => x.Comment).HasMaxLength(1000);
+        builder.HasIndex(x => x.SessionId).IsUnique();
+        builder.HasIndex(x => x.MentorId);
+    }
+}
+
+internal sealed class DirectMessageConfiguration : IEntityTypeConfiguration<DirectMessage>
+{
+    public void Configure(EntityTypeBuilder<DirectMessage> builder)
+    {
+        builder.Property(x => x.SenderRole).HasMaxLength(20);
+        builder.Property(x => x.Text).HasMaxLength(2000);
+        builder.HasIndex(x => new { x.SenderId, x.RecipientId, x.CreatedUtc });
+        builder.HasIndex(x => new { x.RecipientId, x.ReadUtc });
+    }
+}
+

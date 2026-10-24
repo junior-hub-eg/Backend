@@ -69,6 +69,7 @@ public sealed class User : Entity
     /// <summary>Empty while a school-created account waits for activation.</summary>
     public string? PasswordHash { get; private set; }
     public UserRole Role { get; private set; }
+    public Guid? CustomRoleId { get; set; }
     public string FullName { get; private set; } = "";
 
     /// <summary>Given at self-registration. Not in JH-DCS §8; kept by product decision of 15 Oct 2026.</summary>
@@ -150,4 +151,6 @@ public sealed class User : Entity
         LockoutEndUtc = null;
         LastLoginUtc = nowUtc;
     }
+
+    public void ChangeRole(UserRole role) => Role = role;
 }

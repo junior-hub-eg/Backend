@@ -12,6 +12,13 @@ namespace JuniorHub.Api.Http;
 public sealed class AllowWithoutTrackAttribute : Attribute;
 
 /// <summary>
+/// A public endpoint ([AllowAnonymous]) that a signed-in student still reaches only once they have a track, for example the
+/// mentors (24 Oct 2026): visitors browse them on the site, a new student starts with Find your track.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class GateSignedInStudentsAttribute : Attribute;
+
+/// <summary>
 /// A new student starts with Find your track: every other student endpoint answers 403 TRACK_REQUIRED until they have
 /// a track in focus. Applies to all controllers, so a new endpoint is locked unless it says otherwise.
 /// </summary>
@@ -23,7 +30,8 @@ public sealed class RequireTrackFilter(ICurrentStudent currentStudent, IStudentR
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var metadata = context.ActionDescriptor.EndpointMetadata;
-        var open = metadata.OfType<IAllowAnonymous>().Any() || metadata.OfType<AllowWithoutTrackAttribute>().Any();
+        var open = (metadata.OfType<IAllowAnonymous>().Any() && !metadata.OfType<GateSignedInStudentsAttribute>().Any())
+            || metadata.OfType<AllowWithoutTrackAttribute>().Any();
         // Only students need a track; a mentor's account has none.
         if (!open && context.HttpContext.User.IsInRole(JwtClaims.StudentRole)
             && !await students.HasActiveTrackAsync(currentStudent.Id, context.HttpContext.RequestAborted))

@@ -68,6 +68,12 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] MoveStudentSquadRequest request, [FromServices] MoveStudentSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>The whole system in numbers: users, students, learning, mentorship, squads, teaching, recruitment and platform.</summary>
+    [HttpGet("reports/system")]
+    [ProducesResponseType<SystemReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SystemReport([FromServices] GetSystemReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>Squad submissions by track: the mentors review them, the admin follows how each track is doing.</summary>
     [HttpGet("submissions/by-track")]
     [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Interns.TrackSubmissionsDto>>(StatusCodes.Status200OK)]

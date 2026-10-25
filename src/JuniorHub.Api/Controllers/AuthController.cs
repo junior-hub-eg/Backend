@@ -15,7 +15,10 @@ namespace JuniorHub.Api.Controllers;
 [EnableRateLimiting(RateLimits.Auth)]
 public sealed class AuthController : ControllerBase
 {
-    /// <summary>Log in with email and password (US-01). With rememberMe, also sets the refresh cookie (US-02).</summary>
+    /// <summary>
+    /// Log in with email and password (US-01). With rememberMe, also sets the refresh cookie (US-02). The admin is not signed in
+    /// here; they use admin/login.
+    /// </summary>
     [HttpPost("login")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Login(LoginRequest request, [FromServices] LoginHandler handler, CancellationToken cancellationToken)

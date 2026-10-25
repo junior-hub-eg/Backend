@@ -75,7 +75,7 @@ Admin login (admin pages, 23 Oct 2026): the main admin (the owner) is `Seed:Admi
 `dotnet user-secrets set "Seed:Admin:Password" "<password>" --project src/JuniorHub.Api`. At start-up, in every environment,
 the API adds this admin if no account has that email. Nobody can sign up as an admin: only the owner adds admins, from the
 admin pages (`POST /api/v1/admin/admins`). Admins sign in on `POST /api/v1/auth/admin/login` and use `api/v1/admin/*`;
-students and mentors are refused there.
+students and mentors are refused there, and the main `POST /api/v1/auth/login` does not sign an admin in.
 
 Local secrets: `dotnet user-secrets set "Jwt:SigningKey" "<at least 32 characters>" --project src/JuniorHub.Api`.
 

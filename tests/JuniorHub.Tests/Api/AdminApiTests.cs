@@ -59,11 +59,10 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
-    public async Task The_admin_on_the_main_login_gets_the_admin_role_so_the_site_can_send_them_to_the_admin_pages()
+    public async Task The_main_login_does_not_sign_the_admin_in()
     {
-        var body = await OkAsync(await _client.LoginAsync(ApiFactory.AdminEmail, ApiFactory.AdminPassword));
-
-        Assert.Equal("Admin", body.GetProperty("role").GetString());
+        // The admin system is separate (26 Oct 2026): the admin signs in only on the admin login.
+        await AssertErrorAsync(await _client.LoginAsync(ApiFactory.AdminEmail, ApiFactory.AdminPassword), HttpStatusCode.Unauthorized, "INVALID_CREDENTIALS");
     }
 
     [Fact]

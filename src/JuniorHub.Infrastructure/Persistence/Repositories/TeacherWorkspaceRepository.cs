@@ -43,6 +43,12 @@ internal sealed class TeacherWorkspaceRepository(JuniorHubDbContext db) : ITeach
     public async Task<IReadOnlyList<GrammarProgress>> GetGrammarProgressAsync(IReadOnlyCollection<Guid> studentIds, CancellationToken cancellationToken) =>
         await db.GrammarProgress.AsNoTracking().Where(p => studentIds.Contains(p.StudentId)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> GetTeacherIdsAsync(Guid schoolId, int grade, CancellationToken cancellationToken) =>
+        (await db.Teachers.AsNoTracking().Where(t => t.SchoolId == schoolId).ToListAsync(cancellationToken))
+            .Where(t => t.GradeList().Contains(grade)).Select(t => t.Id).ToList();
+
+    public Task<bool> IsTeacherAsync(Guid userId, CancellationToken cancellationToken) => db.Teachers.AnyAsync(t => t.Id == userId, cancellationToken);
+
     public void Add(object entity) => db.Add(entity);
 
     public void Remove(object entity) => db.Remove(entity);

@@ -31,6 +31,10 @@ public interface ITeacherWorkspaceRepository
 
     Task<IReadOnlyList<GrammarProgress>> GetGrammarProgressAsync(IReadOnlyCollection<Guid> studentIds, CancellationToken cancellationToken);
 
+    /// <summary>The approved teachers of a school who teach this grade.</summary>
+    Task<IReadOnlyList<Guid>> GetTeacherIdsAsync(Guid schoolId, int grade, CancellationToken cancellationToken);
+    Task<bool> IsTeacherAsync(Guid userId, CancellationToken cancellationToken);
+
     void Add(object entity);
     void Remove(object entity);
 }

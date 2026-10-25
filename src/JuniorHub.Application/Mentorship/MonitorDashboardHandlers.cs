@@ -586,7 +586,8 @@ public sealed class SendStudentMessageHandler(
     ICurrentStudent currentStudent,
     IMonitorDashboardRepository monitorRepo,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    Teachers.TeacherNotifier teacherNotifier)
 {
     public async Task<Result<DirectMessageDto>> HandleAsync(Guid mentorId, SendMessageRequest request, CancellationToken cancellationToken)
     {
@@ -597,6 +598,9 @@ public sealed class SendStudentMessageHandler(
         var msg = new DirectMessage(currentStudent.Id, mentorId, "Student", request.Text, now);
         monitorRepo.AddDirectMessage(msg);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        // The same conversations reach a school teacher (teacher design, 26 Oct 2026).
+        var names = await monitorRepo.GetStudentNamesAsync([currentStudent.Id], cancellationToken);
+        await teacherNotifier.MessageAsync(mentorId, currentStudent.Id, names.GetValueOrDefault(currentStudent.Id) ?? "", cancellationToken);
 
         return new DirectMessageDto(msg.Id, msg.SenderId, msg.RecipientId, "student", msg.Text, msg.CreatedUtc, msg.CreatedUtc.ToString("HH:mm"));
     }

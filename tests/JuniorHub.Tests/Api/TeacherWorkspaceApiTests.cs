@@ -254,4 +254,34 @@ public sealed class TeacherWorkspaceApiTests
         Assert.False(string.IsNullOrWhiteSpace(answer.GetProperty("answer").GetString()));
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Post, "/api/v1/student/grammar/topics/nothing/ask", student, new { question = "x" })).StatusCode);
     }
+
+    [Fact]
+    public async Task The_teacher_is_told_about_submissions_questions_and_messages_unless_turned_off()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        var mona = await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail);
+        var student = await client.LoginForTokenAsync();
+        var monaId = (await OkAsync(await client.GetAsync("/api/v1/teacher/me", mona))).GetProperty("id").GetGuid();
+
+        var open = (await OkAsync(await client.GetAsync("/api/v1/student/assignments", student))).EnumerateArray()
+            .First(a => a.GetProperty("subject").GetString() == "Language" && a.GetProperty("status").GetString() is "NotStarted" or "Missing");
+        await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/student/assignments/{open.GetProperty("id").GetGuid()}/submit", student, new { answer = "إجابتي" }));
+        await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", student, new { trackCode = "FRONTEND" }); // messages need a track
+        await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/student/conversations/{monaId}/messages", student, new { text = "أستاذة، عندي سؤال" }));
+
+        // Questions turned off: none for the next one.
+        await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/teacher/settings", mona, new { notifyQuestions = false }));
+        var classId = (await OkAsync(await client.GetAsync("/api/v1/student/classes", student)))[0].GetProperty("id").GetGuid();
+        await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/student/questions", student, new { classId, text = "سؤال في الواجب" }));
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == monaId && n.Type == JuniorHub.Domain.Enums.NotificationType.SubmissionReceived));
+        Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == monaId && n.Type == JuniorHub.Domain.Enums.NotificationType.TeacherMessage));
+        Assert.False(await db.Notifications.AnyAsync(n => n.RecipientId == monaId && n.Type == JuniorHub.Domain.Enums.NotificationType.StudentQuestionAsked));
+        // Nour still wants questions, and the class is hers too.
+        var nourId = (await db.Users.SingleAsync(u => u.Email == TeacherWorkspaceSeed.TeacherEmail)).Id;
+        Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == nourId && n.Type == JuniorHub.Domain.Enums.NotificationType.StudentQuestionAsked));
+    }
 }

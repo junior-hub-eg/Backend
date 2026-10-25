@@ -44,4 +44,6 @@ public enum NotificationType
     ClassEventScheduled,
     CertificateIssued,
     AssignmentPublished,
+    SubmissionReceived,
+    StudentQuestionAsked,
 }

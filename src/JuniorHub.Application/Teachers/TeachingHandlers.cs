@@ -670,7 +670,8 @@ public sealed class GetStudentAssignmentsHandler(ICurrentStudent current, ITeach
 }
 
 /// <summary>Submits or changes the answer, until the teacher grades it. After the due date it is marked late.</summary>
-public sealed class SubmitAssignmentHandler(ICurrentStudent current, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class SubmitAssignmentHandler(
+    ICurrentStudent current, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock, TeacherNotifier notifier, ITeacherWorkspaceRepository workspace)
 {
     public async Task<Result<bool>> HandleAsync(Guid assignmentId, SubmitAssignmentRequest request, CancellationToken cancellationToken)
     {
@@ -687,6 +688,11 @@ public sealed class SubmitAssignmentHandler(ICurrentStudent current, ITeachingRe
         if (submission is null) teaching.Add(new AssignmentSubmission(assignmentId, current.Id, request.Answer, now));
         else submission.Resubmit(request.Answer, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (submission is null)
+        {
+            var name = (await workspace.GetUserNamesAsync([current.Id], cancellationToken)).GetValueOrDefault(current.Id) ?? "";
+            await notifier.SubmissionAsync(assignment, name, now > assignment.DueUtc, cancellationToken);
+        }
         return true;
     }
 }
@@ -701,7 +707,8 @@ public sealed class GetStudentQuestionsHandler(ICurrentStudent current, ITeachin
     }
 }
 
-public sealed class AskQuestionHandler(ICurrentStudent current, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class AskQuestionHandler(
+    ICurrentStudent current, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock, TeacherNotifier notifier, ITeacherWorkspaceRepository workspace)
 {
     public async Task<Result<ClassQuestionDto>> HandleAsync(AskQuestionRequest request, CancellationToken cancellationToken)
     {
@@ -714,6 +721,8 @@ public sealed class AskQuestionHandler(ICurrentStudent current, ITeachingReposit
         var question = new StudentQuestion(mine.Class.Id, current.Id, request.Text, clock.GetUtcNow().UtcDateTime);
         teaching.Add(question);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        var name = (await workspace.GetUserNamesAsync([current.Id], cancellationToken)).GetValueOrDefault(current.Id) ?? "";
+        await notifier.QuestionAsync(mine.Class, name, question.Text, cancellationToken);
         return new ClassQuestionDto(question.Id, mine.Class.Id, mine.Class.Name, current.Id, "", question.Text, question.CreatedUtc, null, null);
     }
 }

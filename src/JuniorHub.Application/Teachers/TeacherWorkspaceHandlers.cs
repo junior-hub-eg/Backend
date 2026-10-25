@@ -645,6 +645,44 @@ public sealed class UpdateTeacherSettingsHandler(
     }
 }
 
+// ---------- Telling the teacher ----------
+
+/// <summary>
+/// Notifications to teachers about their students' work (a submission, a question, a direct message), unless the teacher
+/// turned that kind off in Settings.
+/// </summary>
+public sealed class TeacherNotifier(ITeacherWorkspaceRepository workspace, NotificationService notifications)
+{
+    public async Task SubmissionAsync(Assignment assignment, string studentName, bool late, CancellationToken ct)
+    {
+        if (!await WantsAsync(assignment.TeacherId, s => s.NotifySubmissions, ct)) return;
+        await notifications.SendAsync(assignment.TeacherId, NotificationType.SubmissionReceived,
+            $"/teacher/assignments?assignment={assignment.Id}", studentName,
+            late ? $"{studentName} سلّم \"{assignment.Title}\" متأخرًا" : $"{studentName} سلّم \"{assignment.Title}\"",
+            late ? $"{studentName} submitted \"{assignment.Title}\" late" : $"{studentName} submitted \"{assignment.Title}\"", ct);
+    }
+
+    public async Task QuestionAsync(SchoolClass schoolClass, string studentName, string text, CancellationToken ct)
+    {
+        var preview = text.Length > 100 ? text[..100] + "…" : text;
+        foreach (var teacherId in await workspace.GetTeacherIdsAsync(schoolClass.SchoolId, schoolClass.Grade, ct))
+            if (await WantsAsync(teacherId, s => s.NotifyQuestions, ct))
+                await notifications.SendAsync(teacherId, NotificationType.StudentQuestionAsked, "/teacher/dashboard", preview,
+                    $"سؤال من {studentName} (فصل {schoolClass.Name}): {preview}", $"Question from {studentName} (class {schoolClass.Name}): {preview}", ct);
+    }
+
+    /// <summary>A student's direct message, when the recipient is a teacher.</summary>
+    public async Task MessageAsync(Guid recipientId, Guid studentId, string studentName, CancellationToken ct)
+    {
+        if (!await workspace.IsTeacherAsync(recipientId, ct) || !await WantsAsync(recipientId, s => s.NotifyMessages, ct)) return;
+        await notifications.SendAsync(recipientId, NotificationType.TeacherMessage, $"/teacher/messages?student={studentId}", studentName,
+            $"رسالة جديدة من {studentName}", $"New message from {studentName}", ct);
+    }
+
+    private async Task<bool> WantsAsync(Guid teacherId, Func<TeacherSettings, bool> kind, CancellationToken ct) =>
+        await workspace.FindSettingsAsync(teacherId, ct) is not { } settings || kind(settings);
+}
+
 // ---------- Student side ----------
 
 /// <summary>GET student/classes/{id}/messages: the class channel, for a student of the class.</summary>

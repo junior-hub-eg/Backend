@@ -61,6 +61,20 @@ public sealed class ShowcaseDataTests
         Assert.Equal(before, await CountsAsync(db));
     }
 
+    private sealed class MigratingFactory : ApiFactory
+    {
+        protected override IEnumerable<KeyValuePair<string, string>> ExtraSettings => [new("Database:MigrateOnStartup", "true")];
+    }
+
+    [Fact]
+    public async Task Migrate_on_startup_leaves_a_database_without_migrations_alone_and_the_site_starts()
+    {
+        // The in-memory test database has no migrations: the site must start and answer anyway.
+        await using var factory = new MigratingFactory();
+        var response = await factory.CreateApiClient().GetAsync("/health");
+        Assert.True(response.IsSuccessStatusCode);
+    }
+
     [Fact]
     public async Task The_demo_school_is_added_to_a_database_that_only_has_the_catalog_and_only_once()
     {

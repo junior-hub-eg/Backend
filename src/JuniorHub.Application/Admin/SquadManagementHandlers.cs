@@ -41,6 +41,11 @@ public sealed record AdminSquadMemberDto(
     int TotalXp,
     DateOnly? LastActiveDate);
 
+/// <summary>A task of the active sprint (the latest sprint when none is active), for the admin's board.</summary>
+public sealed record AdminSquadTaskDto(
+    Guid Id, string Title, string? Description, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId, string? AssigneeName,
+    DateTime UpdatedUtc, DateTime? CompletedUtc);
+
 public sealed record AdminSprintDto(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, SprintStatus Status, int TasksDone, int TasksTotal, decimal Progress);
 
 public sealed record UseCaseDto(
@@ -74,7 +79,8 @@ public sealed record AdminSquadFullDto(
     IReadOnlyList<AdminSprintDto> Sprints,
     IReadOnlyList<UseCaseDto> UseCases,
     DateTime? ProjectRevealedUtc,
-    DateTime? CompletedUtc);
+    DateTime? CompletedUtc,
+    IReadOnlyList<AdminSquadTaskDto>? Tasks = null);
 
 /// <param name="Name">The squad's name; null keeps it.</param>
 public sealed record UpdateSquadProjectRequest(string? Name, string? ProjectTitle, string? ProjectDescription);

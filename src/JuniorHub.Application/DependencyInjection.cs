@@ -178,6 +178,14 @@ public static class DependencyInjection
         services.AddScoped<UpdateMonitorSessionHandler>();
         services.AddScoped<UpdateMonitorProfileHandler>();
         services.AddScoped<GetMonitorProfileHandler>();
+
+        // Review notes of 25 Oct 2026
+        services.AddScoped<Admin.GetMentorChangeRequestsHandler>();
+        services.AddScoped<Admin.ApproveMentorChangeHandler>();
+        services.AddScoped<Admin.RejectMentorChangeHandler>();
+        services.AddScoped<GetStudentsWithoutMentorHandler>();
+        services.AddScoped<GetUnassignedForMentorHandler>();
+        services.AddScoped<ClaimStudentHandler>();
         services.AddScoped<GetMonitorStudentsHandler>();
         services.AddScoped<GetMonitorStudentHandler>();
         services.AddScoped<GetMonitorFeedbackHandler>();

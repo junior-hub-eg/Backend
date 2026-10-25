@@ -1,5 +1,6 @@
 using JuniorHub.Application.Mentorship;
 using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Mentorship;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,16 @@ internal sealed class MentorshipRepository(JuniorHubDbContext db) : IMentorshipR
     public Task<MentorSession?> GetStudentSessionAsync(Guid sessionId, Guid studentId, CancellationToken cancellationToken) =>
         db.MentorSessions.Include(s => s.Mentor).ThenInclude(m => m.Track).SingleOrDefaultAsync(s => s.Id == sessionId && s.StudentId == studentId, cancellationToken);
 
+    public async Task<IReadOnlyList<MentorChangeRequest>> GetPendingChangeRequestsAsync(Guid? studentId, CancellationToken cancellationToken) =>
+        await db.MentorChangeRequests.AsNoTracking()
+            .Where(r => r.Status == RequestStatus.Pending && (studentId == null || r.StudentId == studentId))
+            .OrderBy(r => r.CreatedUtc)
+            .ToListAsync(cancellationToken);
+
+    public Task<MentorChangeRequest?> FindChangeRequestAsync(Guid requestId, CancellationToken cancellationToken) =>
+        db.MentorChangeRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+
+    public void Add(MentorChangeRequest request) => db.MentorChangeRequests.Add(request);
     public void Add(MentorAssignment assignment) => db.MentorAssignments.Add(assignment);
     public void Add(MentorSession session) => db.MentorSessions.Add(session);
     public void Add(ActivityEvent activity) => db.ActivityEvents.Add(activity);

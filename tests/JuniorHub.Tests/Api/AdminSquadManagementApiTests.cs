@@ -37,6 +37,12 @@ public sealed class AdminSquadManagementApiTests
         });
         Assert.NotEmpty(detail.GetProperty("sprints").EnumerateArray());
 
+        // Each student's details: the squad, progress in every track and the last events.
+        var student = await OkAsync(await client.GetAsync($"/api/v1/admin/students/{members[0].GetProperty("studentId").GetGuid()}", admin));
+        Assert.Equal(active.GetProperty("id").GetGuid(), student.GetProperty("squadId").GetGuid());
+        Assert.Equal(JsonValueKind.Array, student.GetProperty("recentActivity").ValueKind);
+        Assert.All(student.GetProperty("tracks").EnumerateArray(), t => Assert.InRange(t.GetProperty("progress").GetDecimal(), 0, 100));
+
         var missing = await client.GetAsync($"/api/v1/admin/squads/{Guid.NewGuid()}", admin);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }

@@ -1,6 +1,7 @@
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Admin;
 using JuniorHub.Application.Mentorship;
+using JuniorHub.Application.Platform;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -66,6 +67,30 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> MoveStudentSquad(
         Guid id, [FromBody] MoveStudentSquadRequest request, [FromServices] MoveStudentSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every announcement, pinned first, newest first.</summary>
+    [HttpGet("announcements")]
+    [ProducesResponseType<IReadOnlyList<AnnouncementDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Announcements([FromServices] GetAnnouncementsForAdminHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Publishes an announcement for everyone, students (optionally of one track), mentors or teachers.</summary>
+    [HttpPost("announcements")]
+    [ProducesResponseType<AnnouncementDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddAnnouncement(
+        [FromBody] AnnouncementRequest request, [FromServices] SaveAnnouncementHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(null, request, cancellationToken)).ToActionResult(this);
+
+    [HttpPut("announcements/{id:guid}")]
+    [ProducesResponseType<AnnouncementDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateAnnouncement(
+        Guid id, [FromBody] AnnouncementRequest request, [FromServices] SaveAnnouncementHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    [HttpDelete("announcements/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteAnnouncement(Guid id, [FromServices] DeleteAnnouncementHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
 
     /// <summary>Students' requests to change their mentor, waiting for a decision.</summary>
     [HttpGet("mentor-requests")]

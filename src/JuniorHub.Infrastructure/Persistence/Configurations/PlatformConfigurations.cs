@@ -4,6 +4,17 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace JuniorHub.Infrastructure.Persistence.Configurations;
 
+internal sealed class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
+{
+    public void Configure(EntityTypeBuilder<Announcement> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(150);
+        builder.Property(x => x.Body).HasMaxLength(4000);
+        builder.HasOne<JuniorHub.Domain.Tracks.Track>().WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(x => new { x.Audience, x.CreatedUtc });
+    }
+}
+
 internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 {
     public void Configure(EntityTypeBuilder<Notification> builder)

@@ -194,6 +194,10 @@ public static class DependencyInjection
         services.AddScoped<Admin.AddSquadTaskHandler>();
         services.AddScoped<Admin.MoveStudentSquadHandler>();
         services.AddScoped<Admin.GetMyUseCasesHandler>();
+        services.AddScoped<Platform.GetAnnouncementsForAdminHandler>();
+        services.AddScoped<Platform.GetMyAnnouncementsHandler>();
+        services.AddScoped<Platform.SaveAnnouncementHandler>();
+        services.AddScoped<Platform.DeleteAnnouncementHandler>();
         services.AddScoped<GetMonitorStudentsHandler>();
         services.AddScoped<GetMonitorStudentHandler>();
         services.AddScoped<GetMonitorFeedbackHandler>();

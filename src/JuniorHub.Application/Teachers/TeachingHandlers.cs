@@ -81,12 +81,14 @@ internal sealed class ClassFacts
     public required IReadOnlyList<AssignmentSubmission> Submissions { get; init; }
     public required IReadOnlyList<LessonPlanItem> Plan { get; init; }
 
-    public static async Task<ClassFacts> LoadAsync(ITeachingRepository teaching, IReadOnlyList<SchoolClass> classes, DateTime now, CancellationToken ct)
+    /// <param name="subjects">The teacher's subjects: a class's assignments and plan of other subjects belong to its other teachers.</param>
+    public static async Task<ClassFacts> LoadAsync(
+        ITeachingRepository teaching, IReadOnlyList<SchoolClass> classes, DateTime now, CancellationToken ct, IReadOnlyCollection<SchoolSubject>? subjects = null)
     {
         var roster = await teaching.GetRosterAsync(classes.Select(ClassKey.Of).ToList(), ct);
         var studentIds = roster.Select(r => r.StudentId).Distinct().ToList();
         var classIds = classes.Select(c => c.Id).ToList();
-        var assignments = await teaching.GetAssignmentsAsync(classIds, ct);
+        var assignments = (await teaching.GetAssignmentsAsync(classIds, ct)).Where(a => subjects is null || subjects.Contains(a.Subject)).ToList();
         return new ClassFacts
         {
             Now = now,
@@ -96,7 +98,7 @@ internal sealed class ClassFacts
             LastActivity = await teaching.GetLastActivityAsync(studentIds, ct),
             Assignments = assignments,
             Submissions = await teaching.GetSubmissionsAsync(assignments.Select(a => a.Id).ToList(), ct),
-            Plan = await teaching.GetPlanAsync(classIds, ct),
+            Plan = (await teaching.GetPlanAsync(classIds, ct)).Where(p => subjects is null || subjects.Contains(p.Subject)).ToList(),
         };
     }
 
@@ -175,7 +177,7 @@ public sealed class GetTeacherClassesHandler(TeacherScopeLoader scopes, ITeachin
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
         var classes = scope.Value!.Classes;
-        var facts = await ClassFacts.LoadAsync(teaching, classes, clock.GetUtcNow().UtcDateTime, cancellationToken);
+        var facts = await ClassFacts.LoadAsync(teaching, classes, clock.GetUtcNow().UtcDateTime, cancellationToken, scope.Value.Teacher.SubjectList());
         var requests = await teaching.GetJoinRequestsAsync(classes.Select(c => c.Id).ToList(), cancellationToken);
 
         return classes.Select(c =>
@@ -205,7 +207,7 @@ public sealed class GetTeacherClassHandler(TeacherScopeLoader scopes, ITeachingR
     internal static async Task<TeacherClassDetailDto> Detail(
         ITeachingRepository teaching, Teacher teacher, SchoolClass c, DateTime now, CancellationToken cancellationToken)
     {
-        var facts = await ClassFacts.LoadAsync(teaching, [c], now, cancellationToken);
+        var facts = await ClassFacts.LoadAsync(teaching, [c], now, cancellationToken, teacher.SubjectList());
         var requests = await teaching.GetJoinRequestsAsync([c.Id], cancellationToken);
 
         var students = facts.StudentsOf(c.Id).OrderBy(s => s.FullName).Select(s => new ClassStudentDto(
@@ -328,7 +330,7 @@ public sealed class DeletePlanItemHandler(TeacherScopeLoader scopes, ITeachingRe
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
         var item = await teaching.FindPlanItemAsync(itemId, cancellationToken);
-        if (item is null || scope.Value!.Class(item.ClassId) is null) return TeachingErrors.PlanItemNotFound;
+        if (item is null || scope.Value!.Class(item.ClassId) is null || !scope.Value.Teacher.SubjectList().Contains(item.Subject)) return TeachingErrors.PlanItemNotFound;
         teaching.Remove(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return true;
@@ -345,13 +347,14 @@ public sealed class GetTeacherAssignmentsHandler(TeacherScopeLoader scopes, ITea
         if (!scope.IsSuccess) return scope.Error!;
         var classes = scope.Value!.Classes.Where(c => classId == null || c.Id == classId).ToList();
         if (classId is not null && classes.Count == 0) return TeachingErrors.ClassNotFound;
-        var facts = await ClassFacts.LoadAsync(teaching, classes, clock.GetUtcNow().UtcDateTime, cancellationToken);
+        var facts = await ClassFacts.LoadAsync(teaching, classes, clock.GetUtcNow().UtcDateTime, cancellationToken, scope.Value.Teacher.SubjectList());
         return facts.Assignments.OrderByDescending(a => a.DueUtc).Select(facts.Assignment).ToList();
     }
 }
 
 public sealed class CreateAssignmentHandler(
-    IValidator<CreateAssignmentRequest> validator, TeacherScopeLoader scopes, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+    IValidator<CreateAssignmentRequest> validator, TeacherScopeLoader scopes, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock,
+    Platform.NotificationService notifications)
 {
     public async Task<Result<AssignmentDto>> HandleAsync(CreateAssignmentRequest request, CancellationToken cancellationToken)
     {
@@ -370,6 +373,17 @@ public sealed class CreateAssignmentHandler(
         teaching.Add(assignment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var facts = await ClassFacts.LoadAsync(teaching, [c], now, cancellationToken);
+
+        // An assignment open now (the dashboard's Quick Assignment) reaches the class at once.
+        if (open <= now)
+        {
+            var teacher = scope.Value.Teacher.User.FullName;
+            var dueText = due.ToString("ddd d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var id in facts.Roster.Select(r => r.StudentId).Distinct())
+                await notifications.SendAsync(id, NotificationType.AssignmentPublished, "/learner/dashboard", assignment.Title,
+                    $"واجب جديد من {teacher}: {assignment.Title} (التسليم {dueText} UTC)", $"New assignment from {teacher}: {assignment.Title} (due {dueText} UTC)",
+                    cancellationToken);
+        }
         return facts.Assignment(facts.Assignments.Single(a => a.Id == assignment.Id));
     }
 }
@@ -394,7 +408,8 @@ public sealed class GetTeacherAssignmentHandler(TeacherScopeLoader scopes, ITeac
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
         var assignment = await teaching.FindAssignmentAsync(assignmentId, cancellationToken);
-        if (assignment is null || scope.Value!.Class(assignment.ClassId) is not { } c) return TeachingErrors.AssignmentNotFound;
+        if (assignment is null || scope.Value!.Class(assignment.ClassId) is not { } c || !scope.Value.Teacher.SubjectList().Contains(assignment.Subject))
+            return TeachingErrors.AssignmentNotFound;
         return await Detail(teaching, c, assignmentId, clock.GetUtcNow().UtcDateTime, cancellationToken);
     }
 
@@ -423,7 +438,8 @@ public sealed class UpdateAssignmentHandler(TeacherScopeLoader scopes, ITeaching
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
         var assignment = await teaching.FindAssignmentAsync(assignmentId, cancellationToken);
-        if (assignment is null || scope.Value!.Class(assignment.ClassId) is not { } c) return TeachingErrors.AssignmentNotFound;
+        if (assignment is null || scope.Value!.Class(assignment.ClassId) is not { } c || !scope.Value.Teacher.SubjectList().Contains(assignment.Subject))
+            return TeachingErrors.AssignmentNotFound;
 
         assignment.ChangeDue(request.DueUtc.Value.ToUniversalTime());
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -438,7 +454,8 @@ public sealed class GradeSubmissionHandler(TeacherScopeLoader scopes, ITeachingR
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
         var assignment = await teaching.FindAssignmentAsync(assignmentId, cancellationToken);
-        if (assignment is null || scope.Value!.Class(assignment.ClassId) is not { } c) return TeachingErrors.AssignmentNotFound;
+        if (assignment is null || scope.Value!.Class(assignment.ClassId) is not { } c || !scope.Value.Teacher.SubjectList().Contains(assignment.Subject))
+            return TeachingErrors.AssignmentNotFound;
         if (request.Score is not { } score || score < 0 || score > assignment.MaxPoints) return TeachingErrors.ScoreTooHigh(assignment.MaxPoints);
         if (request.Feedback?.Length > 2000)
             return Error.Validation(new Dictionary<string, string[]> { ["feedback"] = ["The feedback is too long."] });
@@ -506,8 +523,9 @@ public sealed class GetTeacherDashboardHandler(TeacherScopeLoader scopes, ITeach
         if (classId is not null && classes.Count == 0) return TeachingErrors.ClassNotFound;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var facts = await ClassFacts.LoadAsync(teaching, classes, now, cancellationToken);
-        var allFacts = classId is null ? facts : await ClassFacts.LoadAsync(teaching, allClasses, now, cancellationToken);
+        var subjects = teacher.SubjectList();
+        var facts = await ClassFacts.LoadAsync(teaching, classes, now, cancellationToken, subjects);
+        var allFacts = classId is null ? facts : await ClassFacts.LoadAsync(teaching, allClasses, now, cancellationToken, subjects);
         var requests = await teaching.GetJoinRequestsAsync(classes.Select(c => c.Id).ToList(), cancellationToken);
         var questions = await teaching.GetQuestionsAsync(classes.Select(c => c.Id).ToList(), openOnly: true, cancellationToken);
         string ClassName(Guid id) => classes.First(c => c.Id == id).Name;

@@ -2022,6 +2022,40 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("AssignmentSubmissions", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.ClassChannelMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsBroadcast")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SenderRole")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassId", "CreatedUtc");
+
+                    b.ToTable("ClassChannelMessages", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.ClassMembership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2225,6 +2259,53 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("CurriculumUnits", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AiRole")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Sentence")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TeacherRole")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedUtc");
+
+                    b.HasIndex("PassageId");
+
+                    b.ToTable("GrammarCorrections", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarExercise", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2359,6 +2440,61 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("GrammarProgress", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarTopicEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DescriptionAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NotesJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Roles")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("TitleAr")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("TitleEn")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("GrammarTopics", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.LessonPlanItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2434,6 +2570,42 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("SchoolClasses", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.StudentNudge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TeacherId", "CreatedUtc");
+
+                    b.ToTable("StudentNudges", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.StudentProblemAttempt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2506,6 +2678,93 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId");
 
                     b.ToTable("StudentQuestions", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.TeacherEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassId", "StartUtc");
+
+                    b.HasIndex("TeacherId", "StartUtc");
+
+                    b.ToTable("TeacherEvents", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.TeacherSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BookingSlug")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("NotifyMessages")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("NotifyQuestions")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("NotifySubmissions")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("OfficeLocation")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("WeeklyDigest")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingSlug")
+                        .IsUnique();
+
+                    b.ToTable("TeacherSettings", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Teaching.VideoLinkCheck", b =>
@@ -3466,6 +3725,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.ClassChannelMessage", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Teaching.SchoolClass", null)
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.ClassMembership", b =>
                 {
                     b.HasOne("JuniorHub.Domain.Teaching.SchoolClass", null)
@@ -3477,6 +3745,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasOne("JuniorHub.Domain.People.Student", null)
                         .WithMany()
                         .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarCorrection", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Teaching.GrammarPassage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -3523,6 +3800,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.StudentNudge", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.StudentQuestion", b =>
                 {
                     b.HasOne("JuniorHub.Domain.People.Teacher", null)
@@ -3539,6 +3825,24 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasOne("JuniorHub.Domain.People.Student", null)
                         .WithMany()
                         .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.TeacherEvent", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.TeacherSettings", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Teacher", null)
+                        .WithOne()
+                        .HasForeignKey("JuniorHub.Domain.Teaching.TeacherSettings", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

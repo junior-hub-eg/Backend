@@ -47,4 +47,21 @@ public sealed class StudentClassesController : ControllerBase
     [ProducesResponseType<ClassQuestionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Ask([FromBody] AskQuestionRequest request, [FromServices] AskQuestionHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>The class channel: the teacher's messages and broadcasts and the students' replies.</summary>
+    [HttpGet("classes/{id:guid}/messages")]
+    [ProducesResponseType<ChannelThreadDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ClassMessages(Guid id, [FromServices] GetStudentChannelHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, ct)).ToActionResult(this);
+
+    [HttpPost("classes/{id:guid}/messages")]
+    [ProducesResponseType<ThreadMessageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> PostClassMessage(Guid id, [FromBody] PostMessageRequest request, [FromServices] PostStudentChannelMessageHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>Lessons, office hours and 1-on-1s the student's teachers scheduled, this week by default.</summary>
+    [HttpGet("calendar")]
+    [ProducesResponseType<IReadOnlyList<StudentCalendarItemDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Calendar([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromServices] GetStudentCalendarHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(from, to, ct)).ToActionResult(this);
 }

@@ -10,7 +10,7 @@ namespace JuniorHub.Infrastructure.Persistence.Repositories;
 internal sealed class TeachingRepository(JuniorHubDbContext db) : ITeachingRepository
 {
     public Task<Teacher?> GetTeacherAsync(Guid teacherId, CancellationToken cancellationToken) =>
-        db.Teachers.AsNoTracking().Include(t => t.User).SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken);
+        db.Teachers.AsNoTracking().Include(t => t.User).Include(t => t.School).SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken);
 
     public async Task EnsureClassesAsync(Guid schoolId, IReadOnlyCollection<int> grades, DateTime nowUtc, CancellationToken cancellationToken)
     {

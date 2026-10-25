@@ -14,7 +14,12 @@ public interface ITeachingAiClient
     Task<AiCallResult<IReadOnlyList<ParsedSentence>>> ParseAsync(string text, CancellationToken cancellationToken);
     Task<AiCallResult<GrammarLesson>> LessonAsync(string topicTitle, IReadOnlyList<string> roles, int difficulty, CancellationToken cancellationToken);
     Task<AiCallResult<GrammarFeedback>> FeedbackAsync(string topicTitle, string sentence, IReadOnlyList<GrammarMistake> mistakes, CancellationToken cancellationToken);
+    /// <summary>A short answer to a student's question about a grammar topic ("اسأل المساعد الذكي").</summary>
+    Task<AiCallResult<string>> AskAsync(string topicTitle, string question, string context, IReadOnlyList<AskTurn> history, CancellationToken cancellationToken);
 }
+
+/// <param name="Role">"student" or "coach".</param>
+public sealed record AskTurn(string Role, string Text);
 
 public sealed record LinkIdea(string Title, string Text);
 

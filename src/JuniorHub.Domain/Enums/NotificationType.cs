@@ -35,4 +35,13 @@ public enum NotificationType
     MentorTrackRejected,
     StudentAssigned,
     AnnouncementPublished,
+
+    // School teachers (teacher design, 26 Oct 2026)
+    TeacherReminder,
+    TeacherHint,
+    TeacherMessage,
+    ClassBroadcast,
+    ClassEventScheduled,
+    CertificateIssued,
+    AssignmentPublished,
 }

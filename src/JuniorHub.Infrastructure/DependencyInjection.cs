@@ -97,6 +97,16 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Teachers.ITeachingRepository, TeachingRepository>();
         services.AddSingleton<JuniorHub.Application.Platform.IPlatformSettings, PlatformSettingsStore>();
         services.AddScoped<IStudentRepository, StudentRepository>();
+        /*
+         * mh
+         * The following are the repositories that are used by the application layer. They are registered as scoped services,
+         * which means that a new instance is created for each request. This is important because the DbContext is also
+         * registered as a scoped service, and we want to ensure that each repository has its own instance of the DbContext.
+         */
+        services.AddScoped(
+            typeof(IBaseRepository<>),
+            typeof(BaseRepository<>));
+        /**/
         services.AddScoped<IActivationInviteRepository, ActivationInviteRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IStudentProjectsReader, StudentProjectsReader>();

@@ -264,6 +264,8 @@ public static class MentorshipErrors
     public static readonly Error YouAreBusy = new("YOU_HAVE_A_SESSION", "You already have a session at this time.", ErrorType.Conflict);
     public static readonly Error SessionNotFound = new("SESSION_NOT_FOUND", "We could not find this session.", ErrorType.NotFound);
     public static readonly Error SessionStarted = new("SESSION_STARTED", "This session has already started.", ErrorType.Conflict);
+    public static readonly Error NotYourMentor = new("NOT_YOUR_MENTOR", "You can message only your own mentor.", ErrorType.Forbidden);
+    public static readonly Error StudentNotFound = new("STUDENT_NOT_FOUND", "We could not find this student.", ErrorType.NotFound);
     public static readonly Error NotInYourTracks = new(
         "MENTOR_NOT_IN_YOUR_TRACKS", "This mentor teaches a track you are not learning. Start that track first.", ErrorType.Conflict);
 }

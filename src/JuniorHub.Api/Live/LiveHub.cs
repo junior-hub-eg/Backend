@@ -1,5 +1,6 @@
 using JuniorHub.Application.Interns;
 using JuniorHub.Infrastructure.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace JuniorHub.Api.Live;
@@ -12,6 +13,8 @@ namespace JuniorHub.Api.Live;
 /// listen; there is nothing to call. Browsers send the access token as ?access_token=. A mentor also joins the squads
 /// they monitor.
 /// </summary>
+// Every signed-in role hears its own notifications; mentors also their squads (26 Oct 2026). The default policy is students only.
+[Authorize(Roles = "Student,Mentor,Teacher,Admin")]
 public sealed class LiveHub(IInternsRepository interns) : Hub
 {
     public const string Path = "/hubs/live";

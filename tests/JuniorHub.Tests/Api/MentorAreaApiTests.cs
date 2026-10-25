@@ -214,6 +214,16 @@ public sealed class MentorAreaApiTests
     }
 
     [Fact]
+    public async Task A_mentor_can_open_the_live_channel()
+    {
+        await using var factory = new Factory();
+        var client = factory.CreateApiClient();
+        var (_, token) = await MonitorOfAsync(factory, client, DataWizards);
+        var negotiate = await client.PostAsync($"/hubs/live/negotiate?negotiateVersion=1&access_token={token}", null);
+        Assert.Equal(HttpStatusCode.OK, negotiate.StatusCode);
+    }
+
+    [Fact]
     public async Task Mark_late_date_change_and_report_reach_the_admin_who_decides_and_replies()
     {
         await using var factory = new Factory();

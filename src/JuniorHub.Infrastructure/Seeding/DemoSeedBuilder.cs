@@ -332,6 +332,8 @@ internal sealed class DemoSeedBuilder
                 ProjectDescription = s.ProjectDescription,
                 MonitorId = monitors.Count > 0 ? monitors[monitorPicker.Next(monitors.Count)].Id : null,
                 ProjectRevealedUtc = sprintStartUtc,
+                Level = s.Level ?? TrackLevel.Beginner,
+                ProjectStatus = s.Submitted ? ProjectStatus.InReview : ProjectStatus.InProgress,
             };
             _seed.Squads.Add(squad);
             if (s.Key == content.DemoSquadKey) _seed.DemoSquadId = squad.Id;
@@ -343,6 +345,7 @@ internal sealed class DemoSeedBuilder
                 StudentId = Student(m.FullName).Id,
                 Role = m.Role,
                 JoinedUtc = sprintStartUtc.AddDays(-21),
+                SubmittedUtc = s.Submitted ? _now.AddHours(-30 - 5 * s.Members.IndexOf(m)) : null,
             }));
 
             var sprint = new Sprint
@@ -748,7 +751,9 @@ internal sealed class DemoSeedBuilder
             var linkedAt = completed ? squad.CompletedUtc!.Value.AddDays(-2) : _now.AddDays(-1).AddHours(-index);
             foreach (var (member, m) in team.Select((x, i) => (x, i)))
             {
-                if (!completed && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
+                // A squad waiting for review has every link (26 Oct 2026).
+                if (!completed && squad.ProjectStatus != ProjectStatus.InReview
+                    && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
                 foreach (var kind in SquadWorkLink.For(member.Role))
                 {
                     _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, WorkLink(squad, member.Role, kind), linkedAt)
@@ -786,14 +791,16 @@ internal sealed class DemoSeedBuilder
     }
 
     /// <summary>
-    /// Students with a mentor had a 1:1 session at one of the mentor's times after choosing them, and every second one has a
-    /// group session booked in the coming days, so My Mentor and the dashboard show sessions.
+    /// Students with a mentor had up to three 1:1 sessions at the mentor's times after choosing them (one each before
+    /// 26 Oct 2026), and every second one has a group session booked in the coming days, so My Mentor and the mentor's
+    /// dashboard, feedback and sessions show a history.
     /// </summary>
     private void AddMentorSessions()
     {
         var schedules = _content.Mentors.Mentors.ToDictionary(m => SeedIds.For("mentor", m.Key),
             m => (m.Schedule ?? []).SelectMany(d => d.Value.Select(t => (Day: d.Key, Time: TimeOnly.Parse(t)))).ToList());
         var today = DateOnly.FromDateTime(_now);
+        var takenAlone = new HashSet<(Guid MentorId, DateTime StartsUtc)>();
         foreach (var (assignment, index) in _seed.MentorAssignments.Select((a, i) => (a, i)))
         {
             if (!schedules.TryGetValue(assignment.MentorId, out var times) || times.Count == 0) continue;
@@ -802,13 +809,15 @@ internal sealed class DemoSeedBuilder
                 .Order().ToList();
 
             var past = slots.Where(s => s > assignment.StartedUtc && s.AddMinutes(MentorSession.DurationMinutes) < _now).ToList();
-            if (past.Count > 0)
+            for (var n = 0; n < Math.Min(3, past.Count); n++)
             {
-                var start = past[index % past.Count];
+                // The first one keeps its id from before, so a database loaded earlier is not given a second copy.
+                var start = past[(index + n * 2) % past.Count];
+                if (!takenAlone.Add((assignment.MentorId, start))) continue;
                 _seed.MentorSessions.Add(new MentorSession(assignment.MentorId, assignment.StudentId, MentorSessionType.OneToOne, start,
                     Min(assignment.StartedUtc.AddMinutes(30), start.AddDays(-1)))
                 {
-                    Id = SeedIds.For("mentor-session", $"{assignment.StudentId}/past"),
+                    Id = SeedIds.For("mentor-session", n == 0 ? $"{assignment.StudentId}/past" : $"{assignment.StudentId}/past-{n + 1}"),
                 });
             }
 

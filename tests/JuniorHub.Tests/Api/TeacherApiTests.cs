@@ -77,7 +77,7 @@ public sealed class TeacherApiTests
 
         var classes = await OkAsync(await client.GetAsync("/api/v1/teacher/classes", teacher));
 
-        Assert.Equal(["9A", "9B"], classes.EnumerateArray().Select(c => c.GetProperty("name").GetString()));
+        Assert.Equal(["9A", "9B", "9C", "9D"], classes.EnumerateArray().Select(c => c.GetProperty("name").GetString()));
         Assert.All(classes.EnumerateArray(), c =>
         {
             Assert.Equal(9, c.GetProperty("grade").GetInt32());
@@ -275,7 +275,7 @@ public sealed class TeacherApiTests
         var alerts = dashboard.GetProperty("alerts").EnumerateArray().ToList();
         Assert.Contains(alerts, a => a.GetProperty("kind").GetString() == "MissedDeadline" && a.GetProperty("detail").GetString() == "Late quiz");
         Assert.Contains(dashboard.GetProperty("schedule").EnumerateArray(), s => s.GetProperty("title").GetString() == "This week's sheet");
-        Assert.Equal(2, dashboard.GetProperty("classProgress").GetArrayLength());
+        Assert.Equal(4, dashboard.GetProperty("classProgress").GetArrayLength());
 
         // Only one class.
         var only = await OkAsync(await client.GetAsync($"/api/v1/teacher/dashboard?classId={classId}", teacher));

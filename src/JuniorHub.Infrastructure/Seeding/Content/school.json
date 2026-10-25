@@ -258,6 +258,294 @@
         "fullName": "Tamer Said",
         "relation": "Father"
       }
+    },
+    {
+      "fullName": "Amr Fathy",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Amal Fathy",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Sara Ali",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Amal Ali",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Tarek Salem",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Salem Tawfik",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Layla Mostafa",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Mostafa Tawfik",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Hassan Nabil",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Nabil Kamal",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Mariam Osama",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Osama Kamal",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Mahmoud Reda",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Ghada Reda",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Hana Mostafa",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Ghada Mostafa",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Ibrahim Gamal",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Gamal Saad",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Mona Sayed",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Sayed Saad",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Yehia Sami",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Sami Medhat",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Dina Mahmoud",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Mahmoud Medhat",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Marwan Tawfik",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Amal Tawfik",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Reem Khalil",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Amal Khalil",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Bassel Kamal",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Kamal Zaki",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Aya Fouad",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Fouad Zaki",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Nour El-Din Ali",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "El-Din Ali Ragab",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Nadine Hamdy",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Hamdy Ragab",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Abdelrahman Saad",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Ghada Saad",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Rawan Ezzat",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Ghada Ezzat",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Fares Medhat",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Medhat Shawky",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Shahd Mounir",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Mounir Shawky",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Sherif Lotfy",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Lotfy Fathy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Menna Ashour",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Ashour Fathy",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Ayman Zaki",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Amal Zaki",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Judy Sabry",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Amal Sabry",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Hazem Ragab",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Ragab Nabil",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Rahma Tolba",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Tolba Nabil",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Mazen Galal",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Galal Reda",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Maya Hegazy",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Hegazy Reda",
+        "relation": "Father"
+      }
+    },
+    {
+      "fullName": "Moataz Shawky",
+      "gender": "Male",
+      "className": "9C",
+      "parent": {
+        "fullName": "Ghada Shawky",
+        "relation": "Mother"
+      }
+    },
+    {
+      "fullName": "Noor Abdelaziz",
+      "gender": "Female",
+      "className": "9D",
+      "parent": {
+        "fullName": "Ghada Abdelaziz",
+        "relation": "Mother"
+      }
     }
   ],
   "activationDaysValid": 30,

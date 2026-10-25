@@ -10,8 +10,11 @@ namespace JuniorHub.Infrastructure.Seeding;
 /// Demo data for the mentor workspace (review notes of 25 Oct 2026): a fixed meeting link and a level, the weekly times
 /// as editable availability, notes and student feedback on past sessions, and a short conversation with some students.
 /// It only fills what is empty, so it runs on a new database and on one loaded before without touching live data.
+/// With <paramref name="onlyMentors"/> it fills those mentors only, and without <paramref name="fillProfile"/> it leaves
+/// their meeting link, level and weekly times as they are (a real mentor on the live server, 26 Oct 2026).
 /// </summary>
-internal sealed class MentorWorkspaceSeed(JuniorHubDbContext db, TimeProvider clock)
+internal sealed class MentorWorkspaceSeed(
+    JuniorHubDbContext db, TimeProvider clock, IReadOnlyCollection<Guid>? onlyMentors = null, bool fillProfile = true)
 {
     private static readonly string[] Comments =
     [
@@ -43,10 +46,11 @@ internal sealed class MentorWorkspaceSeed(JuniorHubDbContext db, TimeProvider cl
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var schedules = new MentorSchedules();
-        var mentors = await db.Mentors.OrderBy(m => m.FullName).ToListAsync(cancellationToken);
+        var mentors = await db.Mentors.Where(m => onlyMentors == null || onlyMentors.Contains(m.Id))
+            .OrderBy(m => m.FullName).ToListAsync(cancellationToken);
         var withSlots = (await db.MentorSlots.Select(s => s.MentorId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
 
-        for (var i = 0; i < mentors.Count; i++)
+        for (var i = 0; i < mentors.Count && fillProfile; i++)
         {
             var mentor = mentors[i];
             if (string.IsNullOrWhiteSpace(mentor.MeetingLink))
@@ -58,7 +62,8 @@ internal sealed class MentorWorkspaceSeed(JuniorHubDbContext db, TimeProvider cl
 
         // Notes on past sessions without any, and feedback on two of every three completed ones.
         var past = await db.MentorSessions
-            .Where(s => s.CancelledUtc == null && s.StartsUtc < now && s.MentorNotes == null)
+            .Where(s => s.CancelledUtc == null && s.StartsUtc < now && s.MentorNotes == null
+                && (onlyMentors == null || onlyMentors.Contains(s.MentorId)))
             .OrderBy(s => s.StartsUtc).ToListAsync(cancellationToken);
         var rated = (await db.SessionFeedbacks.Select(f => f.SessionId).ToListAsync(cancellationToken)).ToHashSet();
         for (var i = 0; i < past.Count; i++)
@@ -72,7 +77,8 @@ internal sealed class MentorWorkspaceSeed(JuniorHubDbContext db, TimeProvider cl
         }
 
         // A short conversation with the first two students of each mentor who never wrote to each other.
-        var assignments = await db.MentorAssignments.Where(a => a.EndedUtc == null)
+        var assignments = await db.MentorAssignments
+            .Where(a => a.EndedUtc == null && (onlyMentors == null || onlyMentors.Contains(a.MentorId)))
             .OrderBy(a => a.StartedUtc).Select(a => new { a.MentorId, a.StudentId }).ToListAsync(cancellationToken);
         var talked = (await db.DirectMessages.Select(m => new { m.SenderId, m.RecipientId }).Distinct().ToListAsync(cancellationToken))
             .SelectMany(m => new[] { (m.SenderId, m.RecipientId), (m.RecipientId, m.SenderId) }).ToHashSet();

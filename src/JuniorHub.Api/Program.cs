@@ -181,6 +181,24 @@ if (!app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
     app.Logger.LogInformation(loaded ? "Catalog data loaded." : "Catalog data already exists; nothing was changed.");
 }
 
+// Showcase data (26 Oct 2026): with Showcase:Enabled the live server gets the demo school, its history and full workspaces
+// for the mentors in Showcase:MentorEmails, only where missing. It runs after start-up so the site does not wait for it.
+if (app.Configuration.GetValue<bool>($"{ShowcaseOptions.SectionName}:{nameof(ShowcaseOptions.Enabled)}"))
+{
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+    {
+        try
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ShowcaseDataService>().FillAsync(app.Lifetime.ApplicationStopping);
+        }
+        catch (Exception exception)
+        {
+            app.Logger.LogError(exception, "Could not add the showcase data.");
+        }
+    }));
+}
+
 app.UseExceptionHandler();
 app.UseSwaggerOutsideProduction();
 app.UseCors();

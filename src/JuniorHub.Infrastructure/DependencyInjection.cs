@@ -58,6 +58,8 @@ public static class DependencyInjection
         services.Configure<XpOptions>(configuration.GetSection(XpOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<IDemoDataService, DemoDataService>();
+        services.Configure<ShowcaseOptions>(configuration.GetSection(ShowcaseOptions.SectionName));
+        services.AddScoped<ShowcaseDataService>();
         services.AddSingleton<IAdminOwner, AdminOwner>();
         services.AddScoped<CatalogDataService>();
 

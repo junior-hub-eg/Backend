@@ -164,16 +164,16 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
     [Fact]
     public async Task The_leaderboard_ranks_the_top_5_squads_by_progress_then_name()
     {
-        // FR-INT-06: 87.5, 75, 62.5, then two at 50 ordered by name; Array Avengers (37.5) is left out.
+        // FR-INT-06: the two squads waiting for review (100%), then 87.5, 75 and 62.5; the rest are left out.
         var board = await GetOkAsync("/api/v1/interns/leaderboard");
 
         var top = board.GetProperty("top").EnumerateArray().ToList();
-        Assert.Equal(["Pixel Pirates", "Debug Divas", "Code Hunters", "Loop Legends", "Syntax Sorcerers"],
+        Assert.Equal(["Fitness Trackers", "Wedding Planners", "Pixel Pirates", "Debug Divas", "Code Hunters"],
             top.Select(s => s.GetProperty("name").GetString()));
         Assert.Equal([1, 2, 3, 4, 5], top.Select(s => s.GetProperty("rank").GetInt32()));
-        Assert.Equal(87.5m, top[0].GetProperty("progressPercent").GetDecimal());
-        Assert.Equal(140, top[0].GetProperty("xp").GetInt32());
-        Assert.True(top[2].GetProperty("isMine").GetBoolean());
+        Assert.Equal(87.5m, top[2].GetProperty("progressPercent").GetDecimal());
+        Assert.Equal(140, top[2].GetProperty("xp").GetInt32());
+        Assert.True(top[4].GetProperty("isMine").GetBoolean());
 
         // Already in the top 5, so not repeated.
         Assert.Equal(JsonValueKind.Null, board.GetProperty("mine").ValueKind);
@@ -187,7 +187,7 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         Assert.Equal(5, board.GetProperty("top").GetArrayLength());
         var mine = board.GetProperty("mine");
         Assert.Equal("Array Avengers", mine.GetProperty("name").GetString());
-        Assert.Equal(6, mine.GetProperty("rank").GetInt32());
+        Assert.Equal(8, mine.GetProperty("rank").GetInt32());
         Assert.True(mine.GetProperty("isMine").GetBoolean());
     }
 

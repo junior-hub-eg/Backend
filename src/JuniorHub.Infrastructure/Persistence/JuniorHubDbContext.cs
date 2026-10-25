@@ -82,6 +82,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M5 Interns
     public DbSet<Squad> Squads => Set<Squad>();
     public DbSet<SquadMember> SquadMembers => Set<SquadMember>();
+    public DbSet<ProjectUseCase> ProjectUseCases => Set<ProjectUseCase>();
     public DbSet<SquadWorkLink> SquadWorkLinks => Set<SquadWorkLink>();
     public DbSet<MentorSession> MentorSessions => Set<MentorSession>();
     public DbSet<SquadReview> SquadReviews => Set<SquadReview>();

@@ -22,6 +22,51 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> StudentsWithoutMentor([FromServices] GetStudentsWithoutMentorHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>One squad in full: project, seats, members with their progress, sprints and use cases.</summary>
+    [HttpGet("squads/{id:guid}")]
+    [ProducesResponseType<AdminSquadDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Squad(Guid id, [FromServices] GetAdminSquadDetailHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Edits the squad's name, project title and description (null keeps a field).</summary>
+    [HttpPut("squads/{id:guid}/project")]
+    [ProducesResponseType<AdminSquadDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateProject(
+        Guid id, [FromBody] UpdateSquadProjectRequest request, [FromServices] UpdateSquadProjectHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Adds a use case to the squad's project.</summary>
+    [HttpPost("squads/{id:guid}/use-cases")]
+    [ProducesResponseType<UseCaseDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddUseCase(
+        Guid id, [FromBody] UseCaseRequest request, [FromServices] AddUseCaseHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    [HttpPut("use-cases/{id:guid}")]
+    [ProducesResponseType<UseCaseDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateUseCase(
+        Guid id, [FromBody] UseCaseRequest request, [FromServices] UpdateUseCaseHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    [HttpDelete("use-cases/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteUseCase(Guid id, [FromServices] DeleteUseCaseHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    /// <summary>Adds a task to the squad's active sprint, optionally for one member.</summary>
+    [HttpPost("squads/{id:guid}/tasks")]
+    [ProducesResponseType<AdminSquadDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddTask(
+        Guid id, [FromBody] AddSquadTaskRequest request, [FromServices] AddSquadTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Moves the student to another squad (squadId), or out of their squad (squadId null).</summary>
+    [HttpPut("students/{id:guid}/squad")]
+    [ProducesResponseType<MoveStudentSquadResult>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MoveStudentSquad(
+        Guid id, [FromBody] MoveStudentSquadRequest request, [FromServices] MoveStudentSquadHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
     /// <summary>Students' requests to change their mentor, waiting for a decision.</summary>
     [HttpGet("mentor-requests")]
     [ProducesResponseType<IReadOnlyList<AdminMentorRequestDto>>(StatusCodes.Status200OK)]

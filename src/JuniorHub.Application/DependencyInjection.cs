@@ -186,6 +186,14 @@ public static class DependencyInjection
         services.AddScoped<GetStudentsWithoutMentorHandler>();
         services.AddScoped<GetUnassignedForMentorHandler>();
         services.AddScoped<ClaimStudentHandler>();
+        services.AddScoped<Admin.GetAdminSquadDetailHandler>();
+        services.AddScoped<Admin.UpdateSquadProjectHandler>();
+        services.AddScoped<Admin.AddUseCaseHandler>();
+        services.AddScoped<Admin.UpdateUseCaseHandler>();
+        services.AddScoped<Admin.DeleteUseCaseHandler>();
+        services.AddScoped<Admin.AddSquadTaskHandler>();
+        services.AddScoped<Admin.MoveStudentSquadHandler>();
+        services.AddScoped<Admin.GetMyUseCasesHandler>();
         services.AddScoped<GetMonitorStudentsHandler>();
         services.AddScoped<GetMonitorStudentHandler>();
         services.AddScoped<GetMonitorFeedbackHandler>();

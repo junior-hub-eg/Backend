@@ -11,6 +11,7 @@ internal sealed class SignalRLiveUpdates(IHubContext<LiveHub> hub, ILogger<Signa
     public const string SquadUpdated = "SquadUpdated";
     public const string ChatMessage = "ChatMessage";
     public const string NotificationReceived = "NotificationReceived";
+    public const string DirectMessage = "DirectMessage";
 
     public Task TaskUpdatedAsync(Guid squadId, TaskUpdatedEvent update, CancellationToken cancellationToken) =>
         SendAsync(LiveHub.SquadGroup(squadId), TaskUpdated, update, cancellationToken);
@@ -26,6 +27,9 @@ internal sealed class SignalRLiveUpdates(IHubContext<LiveHub> hub, ILogger<Signa
         message.RecipientId is { } recipient
             ? SendAsync([LiveHub.PersonGroup(message.SenderId), LiveHub.PersonGroup(recipient)], ChatMessage, message, cancellationToken)
             : SendAsync(LiveHub.SquadGroup(squadId), ChatMessage, message, cancellationToken);
+
+    public Task DirectMessageAsync(DirectMessageEvent message, CancellationToken cancellationToken) =>
+        SendAsync([LiveHub.PersonGroup(message.SenderId), LiveHub.PersonGroup(message.RecipientId)], DirectMessage, message, cancellationToken);
 
     public Task NotificationReceivedAsync(Guid recipientId, NotificationEvent notification, CancellationToken cancellationToken) =>
         SendAsync(LiveHub.PersonGroup(recipientId), NotificationReceived, notification, cancellationToken);

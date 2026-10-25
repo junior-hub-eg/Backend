@@ -501,24 +501,52 @@ public sealed class GetMonitorMessagesHandler(
     }
 }
 
-/// <summary>Mentor sends a message to a student.</summary>
+/// <summary>Mentor sends a message to a student: any student, in their squads or not (26 Oct 2026).</summary>
 public sealed class SendMonitorMessageHandler(
     ICurrentMentor currentMentor,
     IMonitorDashboardRepository monitorRepo,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    DirectMessageDelivery delivery)
 {
     public async Task<Result<DirectMessageDto>> HandleAsync(Guid studentId, SendMessageRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Text))
             return new Error("EMPTY_MESSAGE", "Message text cannot be empty.", ErrorType.Validation);
+        if (!(await monitorRepo.GetStudentNamesAsync([studentId], cancellationToken)).ContainsKey(studentId))
+            return MentorshipErrors.StudentNotFound;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var msg = new DirectMessage(currentMentor.Id, studentId, "Mentor", request.Text, now);
+        var msg = new DirectMessage(currentMentor.Id, studentId, "Mentor", request.Text.Trim(), now);
         monitorRepo.AddDirectMessage(msg);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        var mentor = await monitorRepo.GetMentorTrackedAsync(currentMentor.Id, cancellationToken);
+        await delivery.DeliverAsync(msg, "mentor", mentor?.FullName, "/learner/mentorship?chat=1", cancellationToken);
         return new DirectMessageDto(msg.Id, msg.SenderId, msg.RecipientId, "mentor", msg.Text, msg.CreatedUtc, msg.CreatedUtc.ToString("HH:mm"));
+    }
+}
+
+/// <summary>
+/// Pushes a new private message live to both people and tells the recipient with a notification, at most once every
+/// 30 minutes per sender so a busy conversation does not flood them.
+/// </summary>
+public sealed class DirectMessageDelivery(
+    Platform.NotificationService notifications,
+    Platform.INotificationRepository notificationRows,
+    Interns.ILiveUpdates? live = null)
+{
+    public async Task DeliverAsync(DirectMessage message, string senderRole, string? senderName, string link, CancellationToken cancellationToken)
+    {
+        if (live is not null)
+            await live.DirectMessageAsync(
+                new Interns.DirectMessageEvent(message.Id, message.SenderId, message.RecipientId, senderRole, message.Text, message.CreatedUtc), cancellationToken);
+
+        var name = string.IsNullOrWhiteSpace(senderName) ? (senderRole == "mentor" ? "Your mentor" : "A student") : senderName;
+        var last = await notificationRows.GetLatestAsync(message.RecipientId, NotificationType.DirectMessage, cancellationToken);
+        if (last is not null && last.Link == link && message.CreatedUtc - last.CreatedUtc < TimeSpan.FromMinutes(30)) return;
+        await notifications.SendAsync(message.RecipientId, NotificationType.DirectMessage, link, name,
+            $"رسالة جديدة من {name}.", $"New message from {name}.", cancellationToken);
     }
 }
 
@@ -581,23 +609,29 @@ public sealed class GetStudentMessagesHandler(
     }
 }
 
-/// <summary>Student sends message to mentor.</summary>
+/// <summary>Student sends a message to their mentor: only a current mentor they chose (26 Oct 2026).</summary>
 public sealed class SendStudentMessageHandler(
     ICurrentStudent currentStudent,
     IMonitorDashboardRepository monitorRepo,
+    IMentorshipRepository mentorship,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    DirectMessageDelivery delivery)
 {
     public async Task<Result<DirectMessageDto>> HandleAsync(Guid mentorId, SendMessageRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Text))
             return new Error("EMPTY_MESSAGE", "Message text cannot be empty.", ErrorType.Validation);
+        if (!(await MyMentor.CurrentIdsAsync(mentorship, currentStudent.Id, cancellationToken)).Contains(mentorId))
+            return MentorshipErrors.NotYourMentor;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var msg = new DirectMessage(currentStudent.Id, mentorId, "Student", request.Text, now);
+        var msg = new DirectMessage(currentStudent.Id, mentorId, "Student", request.Text.Trim(), now);
         monitorRepo.AddDirectMessage(msg);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        var name = (await monitorRepo.GetStudentNamesAsync([currentStudent.Id], cancellationToken)).GetValueOrDefault(currentStudent.Id);
+        await delivery.DeliverAsync(msg, "student", name, $"/mentor/students/{currentStudent.Id}?chat=1", cancellationToken);
         return new DirectMessageDto(msg.Id, msg.SenderId, msg.RecipientId, "student", msg.Text, msg.CreatedUtc, msg.CreatedUtc.ToString("HH:mm"));
     }
 }

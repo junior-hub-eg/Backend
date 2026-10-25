@@ -18,6 +18,9 @@ public interface ILiveUpdates
     /// <summary>"ChatMessage" to the squad for the group chat, or to the two people of a private chat.</summary>
     Task ChatMessageAsync(Guid squadId, ChatMessageEvent message, CancellationToken cancellationToken);
 
+    /// <summary>"DirectMessage" to both people of a mentor-student conversation, on every open page.</summary>
+    Task DirectMessageAsync(DirectMessageEvent message, CancellationToken cancellationToken);
+
     /// <summary>"NotificationReceived" to a specific user (student, mentor, admin).</summary>
     Task NotificationReceivedAsync(Guid recipientId, NotificationEvent notification, CancellationToken cancellationToken);
 }
@@ -30,6 +33,9 @@ public sealed record NotificationEvent(
     string? Link,
     string? ExtraText,
     DateTime CreatedUtc);
+
+/// <param name="SenderRole">"mentor" or "student".</param>
+public sealed record DirectMessageEvent(Guid Id, Guid SenderId, Guid RecipientId, string SenderRole, string Text, DateTime SentUtc);
 
 public sealed record TaskUpdatedEvent(Guid TaskId, string Status, Guid? AssigneeStudentId, SprintProgressDto Sprint);
 

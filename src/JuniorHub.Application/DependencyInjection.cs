@@ -235,6 +235,7 @@ public static class DependencyInjection
         services.AddScoped<GetMonitorConversationsHandler>();
         services.AddScoped<GetMonitorMessagesHandler>();
         services.AddScoped<SendMonitorMessageHandler>();
+        services.AddScoped<DirectMessageDelivery>();
         services.AddScoped<MarkMonitorMessagesReadHandler>();
         services.AddScoped<GetStudentConversationsHandler>();
         services.AddScoped<GetStudentMessagesHandler>();

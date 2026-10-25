@@ -45,4 +45,7 @@ public enum NotificationType
     MentorReportSent,
     MentorReportAnswered,
     SquadChatMessage,
+
+    // A mentor-student private message (26 Oct 2026)
+    DirectMessage,
 }

@@ -106,6 +106,12 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<SprintDateChangeRequest> SprintDateChangeRequests => Set<SprintDateChangeRequest>();
     public DbSet<MentorReport> MentorReports => Set<MentorReport>();
     public DbSet<ProjectDeliverable> ProjectDeliverables => Set<ProjectDeliverable>();
+    public DbSet<MentorTimeOff> MentorTimeOffs => Set<MentorTimeOff>();
+    public DbSet<MentorStudentNote> MentorStudentNotes => Set<MentorStudentNote>();
+    public DbSet<MentorAnnouncement> MentorAnnouncements => Set<MentorAnnouncement>();
+    public DbSet<MentorAnnouncementRecipient> MentorAnnouncementRecipients => Set<MentorAnnouncementRecipient>();
+    public DbSet<MentorNotificationSettings> MentorNotificationSettings => Set<MentorNotificationSettings>();
+    public DbSet<ReportExport> ReportExports => Set<ReportExport>();
 
     // M6 Recruitment (Simulation)
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();

@@ -43,7 +43,9 @@ public sealed class GetProjectStatusHandler(ICurrentStudent currentStudent, IInt
 /// "I submitted my work": the student shared at least one link and every task they own in the sprint is Done. When the
 /// last member submits, the project goes to the monitor (InReview).
 /// </summary>
-public sealed class SubmitWorkHandler(ICurrentStudent currentStudent, IInternsRepository interns, IStudentRepository students, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class SubmitWorkHandler(
+    ICurrentStudent currentStudent, IInternsRepository interns, IStudentRepository students, IUnitOfWork unitOfWork, TimeProvider clock,
+    MentorArea.SquadSubmittedNotifier? monitorNotifier = null)
 {
     public async Task<Result<ProjectStatusDto>> HandleAsync(CancellationToken cancellationToken)
     {
@@ -68,6 +70,8 @@ public sealed class SubmitWorkHandler(ICurrentStudent currentStudent, IInternsRe
         interns.AddActivity(new ActivityEvent(currentStudent.Id, student?.SchoolId, ActivityType.ProjectSubmitted,
             $"Submitted their work on {squad.ProjectTitle}", squad.Id, now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (squad.ProjectStatus == ProjectStatus.InReview && squad.MonitorId is { } monitor && monitorNotifier is not null)
+            await monitorNotifier.NotifyAsync(monitor, squad.Id, squad.Name, cancellationToken);
 
         return await ProjectViews.StatusAsync(interns, (await interns.GetSquadByIdAsync(squad.Id, cancellationToken))!, currentStudent.Id, cancellationToken);
     }

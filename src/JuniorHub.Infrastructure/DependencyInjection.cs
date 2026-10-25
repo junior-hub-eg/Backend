@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.Configure<ShowcaseOptions>(configuration.GetSection(ShowcaseOptions.SectionName));
         services.AddScoped<ShowcaseDataService>();
         services.AddScoped<JuniorHub.Application.MentorArea.IMentorAreaRepository, MentorAreaRepository>();
+        services.AddScoped<JuniorHub.Application.MentorArea.IMentorAreaRepository2, MentorAreaRepository2>();
         // Redirects are not followed, so a link cannot lead the check to the private network (a 3xx counts as reachable).
         services.AddHttpClient<JuniorHub.Application.MentorArea.ILinkChecker, JuniorHub.Infrastructure.MentorArea.HttpLinkChecker>()
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });

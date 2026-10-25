@@ -92,7 +92,9 @@ public sealed class GetChatMessagesHandler(ICurrentStudent currentStudent, IInte
 }
 
 /// <summary>Sends a message to the squad (no <c>with</c>) or privately; open pages hear it at once.</summary>
-public sealed class SendChatMessageHandler(ICurrentStudent currentStudent, IInternsRepository interns, IUnitOfWork unitOfWork, ILiveUpdates live, TimeProvider clock)
+public sealed class SendChatMessageHandler(
+    ICurrentStudent currentStudent, IInternsRepository interns, IUnitOfWork unitOfWork, ILiveUpdates live, TimeProvider clock,
+    Platform.NotificationService? notifications = null, Platform.INotificationRepository? notificationRows = null)
 {
     public async Task<Result<ChatMessageDto>> HandleAsync(SendChatMessageRequest request, CancellationToken cancellationToken)
     {
@@ -120,7 +122,21 @@ public sealed class SendChatMessageHandler(ICurrentStudent currentStudent, IInte
         await live.ChatMessageAsync(squad.Id,
             new ChatMessageEvent(dto.Id, squad.Id, dto.SenderId, dto.SenderName, dto.SenderPhotoUrl, message.RecipientId, dto.Body, dto.SentUtc),
             cancellationToken);
+        await TellMonitorAsync(squad, message, cancellationToken);
         return dto;
+    }
+
+    /// <summary>
+    /// A group message tells the monitor (the "Chat message" email setting of the mentor area), at most once every 30 minutes
+    /// per squad so a busy chat does not flood them.
+    /// </summary>
+    private async Task TellMonitorAsync(SquadInfo squad, SquadChatMessage message, CancellationToken cancellationToken)
+    {
+        if (message.RecipientId is not null || squad.Monitor is not { } monitor || notifications is null || notificationRows is null) return;
+        var last = await notificationRows.GetLatestAsync(monitor.Id, Domain.Enums.NotificationType.SquadChatMessage, cancellationToken);
+        if (last is not null && last.ExtraText == squad.Name && message.SentUtc - last.CreatedUtc < TimeSpan.FromMinutes(30)) return;
+        await notifications.SendAsync(monitor.Id, Domain.Enums.NotificationType.SquadChatMessage, $"/mentor/squads/{squad.Id}?tab=chat", squad.Name,
+            $"رسالة جديدة في شات فريق {squad.Name}.", $"New message in the {squad.Name} chat.", cancellationToken);
     }
 }
 

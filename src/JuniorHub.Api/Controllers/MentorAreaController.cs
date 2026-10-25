@@ -1,7 +1,10 @@
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Interns;
 using JuniorHub.Application.MentorArea;
+using JuniorHub.Application.Students;
 using JuniorHub.Domain.Enums;
+using JuniorHub.Infrastructure.Auth;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -127,6 +130,109 @@ public sealed class MentorAreaController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReadChat(Guid id, [FromServices] MarkMonitorSquadChatReadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    // ---------- Phase 2: students, calendar, announcements, reports, settings (M5–M9) ----------
+
+    /// <summary>My students: the students of the mentor's current squads, and their mentees (M5).</summary>
+    [HttpGet("my-students")]
+    [ProducesResponseType<MyStudentsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MyStudents([FromServices] GetMyStudentsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>One student's page; 403 NOT_YOUR_STUDENT for a student in none of the mentor's squads or mentees.</summary>
+    [HttpGet("my-students/{id:guid}")]
+    [ProducesResponseType<StudentPageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MyStudent(Guid id, [FromServices] GetMyStudentHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>A note on the student ("Write review" outside a sprint review); shared ones reach the student.</summary>
+    [HttpPost("my-students/{id:guid}/notes")]
+    [ProducesResponseType<StudentNoteDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddNote(Guid id, [FromBody] AddStudentNoteRequest request, [FromServices] AddStudentNoteHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Sprint starts and ends, review due dates, sessions and time off between two times (M6).</summary>
+    [HttpGet("calendar")]
+    [ProducesResponseType<CalendarDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Calendar([FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromServices] GetMentorCalendarHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(from?.ToUniversalTime(), to?.ToUniversalTime(), cancellationToken)).ToActionResult(this);
+
+    /// <summary>"Move session" to another of the mentor's weekly times.</summary>
+    [HttpPost("sessions/{id:guid}/move")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MoveSession(Guid id, [FromBody] MoveSessionRequest request, [FromServices] MoveMentorSessionHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToNoContent(this);
+
+    [HttpPost("sessions/{id:guid}/cancel")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CancelSession(Guid id, [FromServices] CancelMentorSessionHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    [HttpPost("time-off")]
+    [ProducesResponseType<TimeOffDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddTimeOff([FromBody] AddTimeOffRequest request, [FromServices] AddTimeOffHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    [HttpPost("time-off/{id:guid}/remove")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveTimeOff(Guid id, [FromServices] RemoveTimeOffHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    /// <summary>The audience to choose from, and the mentor's drafts, scheduled and sent announcements with their read share (M7).</summary>
+    [HttpGet("announcements")]
+    [ProducesResponseType<MentorAnnouncementsPageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Announcements([FromServices] GetMentorAnnouncementsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Saves an announcement: mode Draft, Schedule (with sendAtUtc) or Now.</summary>
+    [HttpPost("announcements")]
+    [ProducesResponseType<MentorAnnouncementDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveAnnouncement(
+        [FromBody] SaveMentorAnnouncementRequest request, [FromServices] SaveMentorAnnouncementHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad report (M8); from and to (yyyy-MM-dd) limit the sprints.</summary>
+    [HttpGet("reports/squads/{id:guid}")]
+    [ProducesResponseType<SquadReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadReport(
+        Guid id, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromServices] GetSquadReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, from, to, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("reports/students/{id:guid}")]
+    [ProducesResponseType<StudentReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> StudentReport(Guid id, [FromServices] GetStudentReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Counts a PDF export ("Reports exported").</summary>
+    [HttpPost("reports/exports")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RecordExport([FromBody] RecordExportRequest request, [FromServices] RecordReportExportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToNoContent(this);
+
+    /// <summary>Profile and settings: stats, capacity, email notifications, password date and track requests (M9).</summary>
+    [HttpGet("settings")]
+    [ProducesResponseType<MentorSettingsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Settings([FromServices] GetMentorSettingsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    [HttpPut("settings/notifications")]
+    [ProducesResponseType<NotificationSettingsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveNotifications(
+        [FromBody] NotificationSettingsDto request, [FromServices] SaveNotificationSettingsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Changes the mentor's password with the current one (same rules as the students').</summary>
+    [EnableRateLimiting(RateLimits.Auth)]
+    [HttpPut("me/password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request, [FromServices] ChangePasswordHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request, RefreshCookie.Read(Request) is not null, cancellationToken);
+        if (!result.IsSuccess) return result.Error!.ToProblem(HttpContext);
+        if (result.Value!.RefreshToken is { } refreshToken) RefreshCookie.Write(Response, refreshToken);
+        return NoContent();
+    }
 }
 
 /// <summary>The admin's side of the mentor area: sprint date changes the monitors propose, and the mentors' reports.</summary>
@@ -159,6 +265,12 @@ public sealed class AdminMentorAreaController : ControllerBase
     [ProducesResponseType<IReadOnlyList<MentorReportDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> MentorReports([FromQuery] bool? answered, [FromServices] GetMentorReportsForAdminHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(answered, cancellationToken)).ToActionResult(this);
+
+    /// <summary>How many students and squads a mentor may take ("Capacity, set by the Admin").</summary>
+    [HttpPut("mentors/{id:guid}/capacity")]
+    [ProducesResponseType<MentorCapacityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetCapacity(Guid id, [FromBody] SetCapacityRequest request, [FromServices] SetMentorCapacityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
     [HttpPost("mentor-reports/{id:guid}/reply")]
     [ProducesResponseType<MentorReportDto>(StatusCodes.Status200OK)]

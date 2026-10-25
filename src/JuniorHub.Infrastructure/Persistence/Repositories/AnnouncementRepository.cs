@@ -27,6 +27,15 @@ internal sealed class AnnouncementRepository(JuniorHubDbContext db) : IAnnouncem
             var myTracks = db.StudentTracks.Where(t => t.StudentId == userId && t.Status == StudentTrackStatus.Active).Select(t => t.TrackId);
             query = query.Where(a => a.Audience == AnnouncementAudience.Everyone
                 || (a.Audience == AnnouncementAudience.Students && (a.TrackId == null || myTracks.Contains(a.TrackId.Value))));
+
+            // And what the student's monitors and mentor sent them (26 Oct 2026).
+            var fromMentors = await db.MentorAnnouncementRecipients.AsNoTracking().Where(r => r.StudentId == userId)
+                .Join(db.MentorAnnouncements, r => r.AnnouncementId, m => m.Id, (r, m) => m)
+                .Select(m => new AnnouncementDto(m.Id, m.Title, m.Link == null ? m.Body : m.Body + "\n" + m.Link, AnnouncementAudience.Students, null, null, false, null,
+                    m.SentUtc ?? m.CreatedUtc, m.UpdatedUtc))
+                .ToListAsync(cancellationToken);
+            return (await Rows(query).ToListAsync(cancellationToken)).Concat(fromMentors)
+                .OrderByDescending(a => a.IsPinned).ThenByDescending(a => a.CreatedUtc).ToList();
         }
         else if (audience != AnnouncementAudience.Everyone)
         {

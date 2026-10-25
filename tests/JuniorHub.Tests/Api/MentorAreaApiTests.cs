@@ -203,6 +203,11 @@ public sealed class MentorAreaApiTests
         Assert.Contains(overview.GetProperty("needsAction").EnumerateArray(),
             a => a.GetProperty("kind").GetString() == "Unanswered" && a.GetProperty("squadId").GetGuid() == DataWizards);
 
+        // Two pages marking the chat read at the same time must not break the next reads.
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{DataWizards}/chat/read", token)));
+        await OkAsync(await client.GetAsync("/api/v1/monitor/badges", token));
+        await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{DataWizards}/chat/read", token);
+
         var chat = await OkAsync(await client.GetAsync($"/api/v1/monitor/squads/{DataWizards}/chat", token));
         Assert.Equal(5, chat.GetProperty("messages").GetArrayLength());
         var sent = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{DataWizards}/chat", token, new { body = "Thanks, post the new link when ready." }));

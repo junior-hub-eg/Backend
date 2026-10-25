@@ -50,9 +50,11 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
             .ToListAsync(cancellationToken);
 
         // The group chat: what students wrote after the monitor last read or wrote, and each student's last message.
-        var reads = await db.SquadChatReads.AsNoTracking()
-            .Where(r => ids.Contains(r.SquadId) && r.ReaderId == mentorId && r.PartnerId == Guid.Empty)
-            .ToDictionaryAsync(r => r.SquadId, r => r.LastReadUtc, cancellationToken);
+        // Two pages marking the chat read at once can leave two rows: the latest counts.
+        var reads = (await db.SquadChatReads.AsNoTracking()
+                .Where(r => ids.Contains(r.SquadId) && r.ReaderId == mentorId && r.PartnerId == Guid.Empty)
+                .Select(r => new { r.SquadId, r.LastReadUtc }).ToListAsync(cancellationToken))
+            .GroupBy(r => r.SquadId).ToDictionary(g => g.Key, g => g.Max(r => r.LastReadUtc));
         var chat = await db.SquadChatMessages.AsNoTracking().Where(m => ids.Contains(m.SquadId) && m.RecipientId == null)
             .GroupBy(m => new { m.SquadId, m.SenderId })
             .Select(g => new { g.Key.SquadId, g.Key.SenderId, Last = g.Max(m => m.SentUtc) })

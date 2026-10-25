@@ -53,7 +53,7 @@ public static class MentorEmailCategories
         NotificationType.StudentAssigned or NotificationType.MentorAssigned => s => s.NewSquad,
         NotificationType.ProjectSubmitted or NotificationType.ProjectReviewDue => s => s.Submission,
         NotificationType.SquadMarkedLate => s => s.Warning,
-        NotificationType.SquadChatMessage => s => s.ChatMessage,
+        NotificationType.SquadChatMessage or NotificationType.DirectMessage => s => s.ChatMessage,
         NotificationType.MentorReportAnswered or NotificationType.SprintDateChangeApproved or NotificationType.SprintDateChangeRejected => s => s.AdminReply,
         _ => null,
     };

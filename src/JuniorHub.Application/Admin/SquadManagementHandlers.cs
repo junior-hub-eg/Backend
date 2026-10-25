@@ -10,7 +10,7 @@ namespace JuniorHub.Application.Admin;
 /// <summary>Squad and project management for the admin (review notes of 25 Oct 2026).</summary>
 public interface IAdminSquadsRepository
 {
-    Task<AdminSquadDetailDto?> GetSquadDetailAsync(Guid squadId, CancellationToken cancellationToken);
+    Task<AdminSquadFullDto?> GetSquadDetailAsync(Guid squadId, CancellationToken cancellationToken);
     /// <summary>Tracked, with its current members.</summary>
     Task<Squad?> FindSquadAsync(Guid squadId, CancellationToken cancellationToken);
     /// <summary>The student's current squad membership, tracked.</summary>
@@ -60,7 +60,7 @@ public sealed record UseCaseDto(
 }
 
 /// <param name="Progress">Done tasks of the active sprint, 0 to 100 (100 once completed).</param>
-public sealed record AdminSquadDetailDto(
+public sealed record AdminSquadFullDto(
     Guid Id,
     string Name,
     string ProjectTitle,
@@ -89,7 +89,7 @@ public sealed record AddSquadTaskRequest(string? Title, string? Description, Gui
 public sealed record MoveStudentSquadRequest(Guid? SquadId, SquadRole? Role);
 
 /// <param name="Squad">The squad the student is in now; null when they left their squad.</param>
-public sealed record MoveStudentSquadResult(AdminSquadDetailDto? Squad);
+public sealed record MoveStudentSquadResult(AdminSquadFullDto? Squad);
 
 public static class SquadAdminErrors
 {
@@ -103,14 +103,14 @@ public static class SquadAdminErrors
 
 public sealed class GetAdminSquadDetailHandler(IAdminSquadsRepository squads)
 {
-    public async Task<Result<AdminSquadDetailDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken) =>
+    public async Task<Result<AdminSquadFullDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken) =>
         await squads.GetSquadDetailAsync(squadId, cancellationToken) is { } squad ? squad : AdminErrors.SquadNotFound;
 }
 
 /// <summary>The admin edits the squad's name and project.</summary>
 public sealed class UpdateSquadProjectHandler(IValidator<UpdateSquadProjectRequest> validator, IAdminSquadsRepository squads, IUnitOfWork unitOfWork)
 {
-    public async Task<Result<AdminSquadDetailDto>> HandleAsync(Guid squadId, UpdateSquadProjectRequest request, CancellationToken cancellationToken)
+    public async Task<Result<AdminSquadFullDto>> HandleAsync(Guid squadId, UpdateSquadProjectRequest request, CancellationToken cancellationToken)
     {
         if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
         var squad = await squads.FindSquadAsync(squadId, cancellationToken);
@@ -215,7 +215,7 @@ internal static class UseCaseFields
 /// <summary>The admin adds a task to the squad's active sprint, optionally for one member.</summary>
 public sealed class AddSquadTaskHandler(IValidator<AddSquadTaskRequest> validator, IAdminSquadsRepository squads, IUnitOfWork unitOfWork, TimeProvider clock)
 {
-    public async Task<Result<AdminSquadDetailDto>> HandleAsync(Guid squadId, AddSquadTaskRequest request, CancellationToken cancellationToken)
+    public async Task<Result<AdminSquadFullDto>> HandleAsync(Guid squadId, AddSquadTaskRequest request, CancellationToken cancellationToken)
     {
         if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
         var squad = await squads.FindSquadAsync(squadId, cancellationToken);

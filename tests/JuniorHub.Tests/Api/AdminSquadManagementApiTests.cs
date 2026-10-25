@@ -24,7 +24,7 @@ public sealed class AdminSquadManagementApiTests
         var admin = await client.AdminTokenAsync();
         var active = (await SquadsAsync(client, admin)).First(s => s.GetProperty("status").GetString() == "Active");
 
-        var detail = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{active.GetProperty("id").GetGuid()}", admin));
+        var detail = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{active.GetProperty("id").GetGuid()}/full", admin));
 
         Assert.Equal(active.GetProperty("name").GetString(), detail.GetProperty("name").GetString());
         Assert.False(string.IsNullOrWhiteSpace(detail.GetProperty("projectDescription").GetString()));
@@ -43,7 +43,7 @@ public sealed class AdminSquadManagementApiTests
         Assert.Equal(JsonValueKind.Array, student.GetProperty("recentActivity").ValueKind);
         Assert.All(student.GetProperty("tracks").EnumerateArray(), t => Assert.InRange(t.GetProperty("progress").GetDecimal(), 0, 100));
 
-        var missing = await client.GetAsync($"/api/v1/admin/squads/{Guid.NewGuid()}", admin);
+        var missing = await client.GetAsync($"/api/v1/admin/squads/{Guid.NewGuid()}/full", admin);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
@@ -84,7 +84,7 @@ public sealed class AdminSquadManagementApiTests
         var deleted = await SendAsync(client, HttpMethod.Delete, $"/api/v1/admin/use-cases/{second.GetProperty("id").GetGuid()}", admin);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
-        var detail = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{squadId}", admin));
+        var detail = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{squadId}/full", admin));
         Assert.Equal("Borrow a book", Assert.Single(detail.GetProperty("useCases").EnumerateArray()).GetProperty("title").GetString());
 
         // A member of the squad reads them.
@@ -104,7 +104,7 @@ public sealed class AdminSquadManagementApiTests
         var squads = await SquadsAsync(client, admin);
         var from = squads.First(s => s.GetProperty("status").GetString() == "Active");
         var fromId = from.GetProperty("id").GetGuid();
-        var before = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{fromId}", admin));
+        var before = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{fromId}/full", admin));
         var member = before.GetProperty("members")[0];
         var studentId = member.GetProperty("studentId").GetGuid();
 
@@ -118,17 +118,17 @@ public sealed class AdminSquadManagementApiTests
 
         var to = squads.First(s => s.GetProperty("id").GetGuid() != fromId && s.GetProperty("status").GetString() != "Completed");
         var toId = to.GetProperty("id").GetGuid();
-        var moved = await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/squad", admin, new { squadId = toId }));
+        var moved = await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/move-squad", admin, new { squadId = toId }));
         Assert.Contains(moved.GetProperty("squad").GetProperty("members").EnumerateArray(), m => m.GetProperty("studentId").GetGuid() == studentId);
-        var old = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{fromId}", admin));
+        var old = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{fromId}/full", admin));
         Assert.DoesNotContain(old.GetProperty("members").EnumerateArray(), m => m.GetProperty("studentId").GetGuid() == studentId);
 
-        var again = await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/squad", admin, new { squadId = toId });
+        var again = await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/move-squad", admin, new { squadId = toId });
         Assert.Equal("ALREADY_IN_THIS_SQUAD", (await again.JsonAsync()).GetProperty("code").GetString());
 
-        var removed = await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/squad", admin, new { squadId = (Guid?)null }));
+        var removed = await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/move-squad", admin, new { squadId = (Guid?)null }));
         Assert.Equal(JsonValueKind.Null, removed.GetProperty("squad").ValueKind);
-        var notIn = await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/squad", admin, new { squadId = (Guid?)null });
+        var notIn = await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{studentId}/move-squad", admin, new { squadId = (Guid?)null });
         Assert.Equal("NOT_IN_A_SQUAD", (await notIn.JsonAsync()).GetProperty("code").GetString());
     }
 }

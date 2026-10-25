@@ -1,4 +1,5 @@
 using FluentValidation;
+using JuniorHub.Application.Admin;
 using JuniorHub.Application.Assistant;
 using JuniorHub.Application.Auth;
 using JuniorHub.Application.Auth.Activation;
@@ -192,7 +193,22 @@ public static class DependencyInjection
         services.AddScoped<MarkStudentMessagesReadHandler>();
         services.AddScoped<GetMonitorAvailabilityHandler>();
         services.AddScoped<UpdateMonitorAvailabilityHandler>();
+        /**/
+        services.AddScoped<ChangeStudentSquadHandler>();
+        services.AddScoped<GetAdminSquadHandler>();
+        services.AddScoped<CreateAdminSquadHandler>();
+        services.AddScoped<UpdateAdminSquadHandler>();
+        services.AddScoped<DeleteAdminSquadHandler>();
 
+        services.AddScoped<GetAdminSquadAvailableStudentsHandler>();
+        services.AddScoped<AddAdminSquadStudentHandler>();
+        services.AddScoped<RemoveAdminSquadStudentHandler>();
+        services.AddScoped<GetAdminMentorStudentsHandler>();
+        services.AddScoped<GetAdminAvailableMentorStudentsHandler>();
+        services.AddScoped<AssignStudentToMentorHandler>();
+        services.AddScoped<CreateAdminTrackHandler>();
+        services.AddScoped<UpdateAdminTrackHandler>();
+        services.AddScoped<DeleteAdminTrackHandler>();
         return services;
     }
 }

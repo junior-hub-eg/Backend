@@ -64,6 +64,7 @@ public sealed record AdminStudentDetailDto(
 /// <summary>A track the student is learning now, with their mentor in it.</summary>
 public sealed record AdminStudentTrackDto(Guid TrackId, string TrackCode, string TrackName, TrackLevel Level, AdminPersonDto? Mentor);
 
+public sealed record ChangeStudentSquadRequest(string? SquadName);
 public sealed record ChangeStudentMentorRequest(Guid? MentorId);
 
 // ---------- Squads ----------
@@ -81,6 +82,71 @@ public enum AdminSquadStatus
 /// <param name="Capacity">Seats of the project; the current members for squads formed before seats.</param>
 public sealed record AdminSquadDto(
     Guid Id, string Name, string ProjectTitle, TrackLevel Level, AdminSquadStatus Status, AdminPersonDto? Monitor, decimal Progress, int Students, int Capacity);
+public sealed record AdminSquadDetailDto(
+    AdminSquadDto Squad,
+    AdminSquadSprintDto? Sprint,
+    IReadOnlyList<AdminSquadStudentDto> Students);
+
+public sealed record AdminSquadSprintDto(
+    Guid Id,
+    string Name,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    SprintStatus Status,
+    int TasksDone,
+    int TasksTotal,
+    decimal Progress);
+
+public sealed record AdminSquadStudentDto(
+    Guid Id,
+    string FullName,
+    string Email,
+    string? PhotoUrl,
+    Gender? Gender,
+    int? Grade,
+    string? ClassName,
+    int TotalXp,
+    int StreakDays,
+    DateOnly? LastActiveDate,
+    DateTime? LastLoginUtc,
+    string Role,
+    DateTime JoinedUtc,
+    DateTime? LeftUtc,
+    int TasksDone,
+    int TasksTotal,
+    decimal Progress,
+    IReadOnlyList<AdminStudentTrackDto> Tracks);
+public sealed record CreateAdminSquadRequest(
+    string? Name,
+    string? ProjectTitle,
+    string? ProjectDescription,
+    TrackLevel Level,
+    string? Seats,
+    Guid? MonitorId);
+
+public sealed record UpdateAdminSquadRequest(
+    string? Name,
+    string? ProjectTitle,
+    string? ProjectDescription,
+    TrackLevel Level,
+    string? Seats,
+    Guid? MonitorId);
+
+public sealed record AddStudentToSquadRequest(
+    Guid StudentId,
+    SquadRole Role);
+
+public sealed record AdminAvailableSquadStudentDto(
+    Guid Id,
+    string FullName,
+    string Email,
+    string? PhotoUrl,
+    Gender? Gender,
+    int? Grade,
+    string? ClassName,
+    int TotalXp,
+    string? TrackCode,
+    string? TrackName);
 
 public sealed record SetSquadMonitorRequest(Guid? MentorId);
 
@@ -110,6 +176,34 @@ public sealed record AdminMentorDto(
 
 /// <param name="PhotoUrl">One of the site's mentor pictures (/images/avatars/mentors/...); a default one when empty.</param>
 public sealed record CreateMentorRequest(string? FullName, string? Email, string? Password, string? Title, string? TrackCode, string? PhotoUrl = null);
+public sealed record AdminMentorStudentDto(
+    Guid Id,
+    string FullName,
+    string Email,
+    string? PhotoUrl,
+    Gender? Gender,
+    int? Grade,
+    string? ClassName,
+    int TotalXp,
+    int StreakDays,
+    DateOnly? LastActiveDate,
+    DateTime? LastLoginUtc,
+    DateTime AssignedUtc);
+
+public sealed record AdminAvailableMentorStudentDto(
+    Guid Id,
+    string FullName,
+    string Email,
+    string? PhotoUrl,
+    Gender? Gender,
+    int? Grade,
+    string? ClassName,
+    int TotalXp,
+    int StreakDays,
+    DateOnly? LastActiveDate,
+    DateTime? LastLoginUtc);
+
+public sealed record AssignStudentToMentorRequest(Guid StudentId);
 
 public sealed record UpdateMentorRequest(bool? IsActive);
 
@@ -119,6 +213,22 @@ public sealed record AdminTracksPageDto(AdminTrackStatsDto Stats, IReadOnlyList<
 
 /// <param name="AverageCompletion">Average of the track progress of the tracks that have students.</param>
 /// <param name="TopTrack">The track with the most students; null when no one learns a track.</param>
+public sealed record CreateAdminTrackRequest(
+    string? Code,
+    string? Name,
+    string? ShortDescription,
+    string? DiscoveryProfile,
+    string? IconKey,
+    int SortOrder,
+    bool HasLessons);
+
+public sealed record UpdateAdminTrackRequest(
+    string? Name,
+    string? ShortDescription,
+    string? DiscoveryProfile,
+    string? IconKey,
+    int SortOrder,
+    bool HasLessons);
 public sealed record AdminTrackStatsDto(int TotalTracks, int ActiveSprints, decimal AverageCompletion, string? TopTrack);
 
 /// <param name="Students">Students learning the track now.</param>

@@ -269,7 +269,408 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
                 progress, s.Members, Math.Max(seats, s.Members));
         }).ToList();
     }
+    public async Task<IReadOnlyList<AdminMentorStudentDto>>
+    GetMentorStudentsAsync(
+        Guid mentorId,
+        CancellationToken cancellationToken)
+    {
+        return await (
+            from assignment in db.MentorAssignments.AsNoTracking()
+            join student in db.Students.AsNoTracking()
+                on assignment.StudentId equals student.Id
+            where assignment.MentorId == mentorId
+                  && assignment.EndedUtc == null
+            orderby student.User.FullName
+            select new AdminMentorStudentDto(
+                student.Id,
+                student.User.FullName,
+                student.User.Email,
+                student.PhotoUrl,
+                student.Gender,
+                student.Grade,
+                student.ClassName,
+                student.TotalXp,
+                student.StreakDays,
+                student.LastActiveDate,
+                student.User.LastLoginUtc,
+                assignment.StartedUtc
+            )
+        ).ToListAsync(cancellationToken);
+    }
+    public async Task<IReadOnlyList<AdminAvailableMentorStudentDto>>
+    GetAvailableMentorStudentsAsync(
+        Guid trackId,
+        CancellationToken cancellationToken)
+    {
+        return await db.Students
+            .AsNoTracking()
+            .Where(s =>
+                s.User.Status == UserStatus.Active &&
 
+                db.StudentTracks.Any(t =>
+                    t.StudentId == s.Id &&
+                    t.TrackId == trackId &&
+                    t.Status == StudentTrackStatus.Active) &&
+
+                !db.MentorAssignments.Any(a =>
+                    a.StudentId == s.Id &&
+                    a.TrackId == trackId &&
+                    a.EndedUtc == null))
+            .OrderBy(s => s.User.FullName)
+            .Select(s => new AdminAvailableMentorStudentDto(
+                s.Id,
+                s.User.FullName,
+                s.User.Email,
+                s.PhotoUrl,
+                s.Gender,
+                s.Grade,
+                s.ClassName,
+                s.TotalXp,
+                s.StreakDays,
+                s.LastActiveDate,
+                s.User.LastLoginUtc))
+            .ToListAsync(cancellationToken);
+    }
+    public async Task<IReadOnlyList<AdminAvailableSquadStudentDto>>
+    GetAvailableSquadStudentsAsync(
+        Guid squadId,
+        CancellationToken cancellationToken)
+    {
+        var schoolId = await db.Squads
+            .AsNoTracking()
+            .Where(s => s.Id == squadId)
+            .Select(s => (Guid?)s.SchoolId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (schoolId is null)
+            return [];
+
+        var students = await db.Students
+            .AsNoTracking()
+            .Where(s =>
+                s.SchoolId == schoolId.Value &&
+                s.User.Status == UserStatus.Active &&
+                !db.SquadMembers.Any(m =>
+                    m.StudentId == s.Id &&
+                    m.LeftUtc == null))
+            .OrderBy(s => s.User.FullName)
+            .Select(s => new
+            {
+                s.Id,
+                s.User.FullName,
+                s.User.Email,
+                s.PhotoUrl,
+                s.Gender,
+                s.Grade,
+                s.ClassName,
+                s.TotalXp,
+                s.ActiveTrackId
+            })
+            .ToListAsync(cancellationToken);
+
+        var trackIds = students
+            .Where(s => s.ActiveTrackId.HasValue)
+            .Select(s => s.ActiveTrackId!.Value)
+            .Distinct()
+            .ToList();
+
+        var tracks = await db.Tracks
+            .AsNoTracking()
+            .Where(t => trackIds.Contains(t.Id))
+            .ToDictionaryAsync(
+                t => t.Id,
+                t => new { t.Code, t.Name },
+                cancellationToken);
+
+        return students.Select(s =>
+        {
+            var track = s.ActiveTrackId is { } trackId
+                ? tracks.GetValueOrDefault(trackId)
+                : null;
+
+            return new AdminAvailableSquadStudentDto(
+                s.Id,
+                s.FullName,
+                s.Email,
+                s.PhotoUrl,
+                s.Gender,
+                s.Grade,
+                s.ClassName,
+                s.TotalXp,
+                track?.Code,
+                track?.Name);
+        }).ToList();
+    }
+    public async Task<bool> HasSquadHistoryAsync(
+    Guid squadId,
+    CancellationToken cancellationToken)
+    {
+        if (await db.SquadMembers.AnyAsync(
+                m => m.SquadId == squadId,
+                cancellationToken))
+            return true;
+
+        if (await db.Sprints.AnyAsync(
+                s => s.SquadId == squadId,
+                cancellationToken))
+            return true;
+
+        if (await db.SquadWorkLinks.AnyAsync(
+                l => l.SquadId == squadId,
+                cancellationToken))
+            return true;
+
+        if (await db.SquadReviews.AnyAsync(
+                r => r.SquadId == squadId,
+                cancellationToken))
+            return true;
+
+        if (await db.SquadChatMessages.AnyAsync(
+                m => m.SquadId == squadId,
+                cancellationToken))
+            return true;
+
+        if (await db.SquadChatReads.AnyAsync(
+                r => r.SquadId == squadId,
+                cancellationToken))
+            return true;
+
+        return false;
+    }
+    public void Remove(object entity) => db.Remove(entity);
+    public async Task<AdminSquadDetailDto?> GetSquadDetailAsync(
+    Guid squadId,
+    CancellationToken cancellationToken)
+    {
+        // Get the existing summary, including the monitor and squad progress.
+        var squad = (await GetSquadsAsync(squadId, cancellationToken))
+            .SingleOrDefault();
+
+        if (squad is null)
+            return null;
+
+        // Use the active sprint; if there is none, show the most recent sprint.
+        var sprint = await db.Sprints
+            .AsNoTracking()
+            .Where(s => s.SquadId == squadId && s.Status == SprintStatus.Active)
+            .Select(s => new SquadSprintRow(
+                s.Id, s.Name, s.StartDate, s.EndDate, s.Status))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        sprint ??= await db.Sprints
+            .AsNoTracking()
+            .Where(s => s.SquadId == squadId)
+            .OrderByDescending(s => s.EndDate)
+            .Select(s => new SquadSprintRow(
+                s.Id, s.Name, s.StartDate, s.EndDate, s.Status))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Active squads show current members.
+        // When no current members remain, show the previous members as history.
+        var hasCurrentMembers = await db.SquadMembers
+            .AnyAsync(
+                m => m.SquadId == squadId && m.LeftUtc == null,
+                cancellationToken);
+
+        var membershipQuery = db.SquadMembers
+            .AsNoTracking()
+            .Where(m => m.SquadId == squadId);
+
+        membershipQuery = hasCurrentMembers
+            ? membershipQuery.Where(m => m.LeftUtc == null)
+            : membershipQuery.Where(m => m.LeftUtc != null);
+
+        var memberships = await membershipQuery
+            .OrderBy(m => m.JoinedUtc)
+            .Select(m => new SquadMembershipRow(
+                m.StudentId, m.Role, m.JoinedUtc, m.LeftUtc))
+            .ToListAsync(cancellationToken);
+
+        var studentIds = memberships
+            .Select(m => m.StudentId)
+            .Distinct()
+            .ToList();
+
+        // Load student profiles.
+        var students = await db.Students
+            .AsNoTracking()
+            .Where(s => studentIds.Contains(s.Id))
+            .Select(s => new SquadStudentRow(
+                s.Id,
+                s.User.FullName,
+                s.User.Email,
+                s.PhotoUrl,
+                s.Gender,
+                s.Grade,
+                s.ClassName,
+                s.TotalXp,
+                s.StreakDays,
+                s.LastActiveDate,
+                s.User.LastLoginUtc))
+            .ToDictionaryAsync(s => s.Id, cancellationToken);
+
+        // Load tasks from the selected sprint.
+        var sprintTasks = sprint is null
+            ? new List<SquadSprintTaskRow>()
+            : await db.SquadTasks
+                .AsNoTracking()
+                .Where(t => t.SprintId == sprint.Id)
+                .Select(t => new SquadSprintTaskRow(
+                    t.AssigneeStudentId, t.Status))
+                .ToListAsync(cancellationToken);
+
+        // Load the students' active learning tracks.
+        var tracks = await db.StudentTracks
+            .AsNoTracking()
+            .Where(t =>
+                studentIds.Contains(t.StudentId) &&
+                t.Status == StudentTrackStatus.Active)
+            .OrderBy(t => t.Track.SortOrder)
+            .Select(t => new SquadStudentTrackRow(
+                t.StudentId,
+                t.TrackId,
+                t.Track.Code,
+                t.Track.Name,
+                t.Level))
+            .ToListAsync(cancellationToken);
+
+        // Load their current mentors.
+        var mentors = await db.MentorAssignments
+            .AsNoTracking()
+            .Where(a =>
+                studentIds.Contains(a.StudentId) &&
+                a.EndedUtc == null)
+            .Select(a => new SquadStudentMentorRow(
+                a.StudentId,
+                a.TrackId,
+                a.Mentor.Id,
+                a.Mentor.FullName,
+                a.Mentor.PhotoUrl))
+            .ToListAsync(cancellationToken);
+
+        var members = new List<AdminSquadStudentDto>();
+
+        foreach (var membership in memberships)
+        {
+            if (!students.TryGetValue(membership.StudentId, out var student))
+                continue;
+
+            var assignedTasks = sprintTasks
+                .Where(t => t.AssigneeStudentId == membership.StudentId)
+                .ToList();
+
+            var tasksDone = assignedTasks.Count(
+                t => t.Status == SquadTaskStatus.Done);
+
+            var studentTracks = tracks
+                .Where(t => t.StudentId == membership.StudentId)
+                .Select(t =>
+                {
+                    var mentor = mentors.FirstOrDefault(
+                        m => m.StudentId == student.Id &&
+                             m.TrackId == t.TrackId);
+
+                    return new AdminStudentTrackDto(
+                        t.TrackId,
+                        t.Code,
+                        t.Name,
+                        t.Level,
+                        mentor is null
+                            ? null
+                            : new AdminPersonDto(
+                                mentor.Id,
+                                mentor.FullName,
+                                mentor.PhotoUrl));
+                })
+                .ToList();
+
+            members.Add(new AdminSquadStudentDto(
+                student.Id,
+                student.FullName,
+                student.Email,
+                student.PhotoUrl,
+                student.Gender,
+                student.Grade,
+                student.ClassName,
+                student.TotalXp,
+                student.StreakDays,
+                student.LastActiveDate,
+                student.LastLoginUtc,
+                membership.Role.ToString(),
+                membership.JoinedUtc,
+                membership.LeftUtc,
+                tasksDone,
+                assignedTasks.Count,
+                Sprint.CalculateProgressPercent(
+                    tasksDone, assignedTasks.Count),
+                studentTracks));
+        }
+
+        AdminSquadSprintDto? sprintDto = null;
+
+        if (sprint is not null)
+        {
+            var tasksDone = sprintTasks.Count(
+                t => t.Status == SquadTaskStatus.Done);
+
+            sprintDto = new AdminSquadSprintDto(
+                sprint.Id,
+                sprint.Name,
+                sprint.StartDate,
+                sprint.EndDate,
+                sprint.Status,
+                tasksDone,
+                sprintTasks.Count,
+                Sprint.CalculateProgressPercent(
+                    tasksDone, sprintTasks.Count));
+        }
+
+        return new AdminSquadDetailDto(squad, sprintDto, members);
+    }
+
+    private sealed record SquadSprintRow(
+        Guid Id,
+        string Name,
+        DateOnly StartDate,
+        DateOnly EndDate,
+        SprintStatus Status);
+
+    private sealed record SquadMembershipRow(
+        Guid StudentId,
+        SquadRole Role,
+        DateTime JoinedUtc,
+        DateTime? LeftUtc);
+
+    private sealed record SquadStudentRow(
+        Guid Id,
+        string FullName,
+        string Email,
+        string? PhotoUrl,
+        Gender? Gender,
+        int? Grade,
+        string? ClassName,
+        int TotalXp,
+        int StreakDays,
+        DateOnly? LastActiveDate,
+        DateTime? LastLoginUtc);
+
+    private sealed record SquadSprintTaskRow(
+        Guid? AssigneeStudentId,
+        SquadTaskStatus Status);
+
+    private sealed record SquadStudentTrackRow(
+        Guid StudentId,
+        Guid TrackId,
+        string Code,
+        string Name,
+        TrackLevel Level);
+
+    private sealed record SquadStudentMentorRow(
+        Guid StudentId,
+        Guid TrackId,
+        Guid Id,
+        string FullName,
+        string? PhotoUrl);
     // ---------- Mentors ----------
 
     public async Task<AdminMentorsPageDto> GetMentorsAsync(Guid? mentorId, DateTime nowUtc, CancellationToken cancellationToken)
@@ -426,4 +827,71 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
         db.MentorAssignments.SingleOrDefaultAsync(a => a.StudentId == studentId && a.TrackId == trackId && a.EndedUtc == null, cancellationToken);
 
     public void Add(object entity) => db.Add(entity);
+    /**/
+    public Task<Track?> FindTrackByIdAsync(
+    Guid trackId,
+    CancellationToken cancellationToken) =>
+    db.Tracks.SingleOrDefaultAsync(
+        t => t.Id == trackId,
+        cancellationToken);
+
+    public Task<bool> TrackHasLessonsAsync(
+        Guid trackId,
+        CancellationToken cancellationToken) =>
+        db.Lessons.AnyAsync(
+            l => l.Module.TrackId == trackId,
+            cancellationToken);
+
+    public async Task<bool> HasTrackReferencesAsync(
+        Guid trackId,
+        CancellationToken cancellationToken)
+    {
+        if (await db.Students.AnyAsync(
+                s => s.ActiveTrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.StudentTracks.AnyAsync(
+                s => s.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.Mentors.AnyAsync(
+                m => m.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.TrackVideos.AnyAsync(
+                v => v.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.TrackQuizQuestions.AnyAsync(
+                q => q.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.TrackQuizAttempts.AnyAsync(
+                a => a.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.Modules.AnyAsync(
+                m => m.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.JobPostings.AnyAsync(
+                j => j.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        if (await db.DiscoveryRecommendations.AnyAsync(
+                r => r.TrackId == trackId,
+                cancellationToken))
+            return true;
+
+        return false;
+    }
+
 }

@@ -55,4 +55,42 @@ public sealed class AnnouncementsApiTests
         Assert.Equal(5 - 1, (await OkAsync(await client.GetAsync("/api/v1/admin/announcements", admin))).GetArrayLength());
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/announcements", student)).StatusCode);
     }
+
+    [Fact]
+    public async Task Drafts_and_scheduled_announcements_wait_and_the_admin_sees_their_reach()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var admin = await client.AdminTokenAsync();
+
+        async Task<JsonElement> Add(object body) =>
+            await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/admin/announcements", admin, body));
+        var draft = await Add(new { title = "Draft notes", body = "Not yet", audience = "Students", isDraft = true });
+        var later = await Add(new { title = "Next week", body = "Soon", audience = "Everyone", publishAtUtc = DateTime.UtcNow.AddDays(3) });
+        await Add(new { title = "Right now", body = "Hi", audience = "Students", publishAtUtc = DateTime.UtcNow.AddMinutes(-5) });
+        await Add(new { title = "Frontend only", body = "Hi", audience = "Students", trackCode = "FRONTEND" });
+        Assert.True(draft.GetProperty("isDraft").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, later.GetProperty("publishAtUtc").ValueKind);
+
+        var bad = await SendAsync(client, HttpMethod.Post, "/api/v1/admin/announcements", admin,
+            new { title = "x", body = "y", audience = "Everyone", publishAtUtc = DateTime.UtcNow.AddDays(3), expiresUtc = DateTime.UtcNow.AddDays(1) });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var student = await client.LoginWithTrackAsync("omar.khaled@juniorhub.demo", "FRONTEND");
+        var seen = Titles(await OkAsync(await client.GetAsync("/api/v1/announcements", student)));
+        Assert.Contains("Right now", seen);
+        Assert.DoesNotContain("Draft notes", seen);
+        Assert.DoesNotContain("Next week", seen);
+
+        var all = (await OkAsync(await client.GetAsync("/api/v1/admin/announcements", admin))).EnumerateArray().ToList();
+        int Reach(string title) => all.Single(a => a.GetProperty("title").GetString() == title).GetProperty("reach").GetInt32();
+        Assert.True(Reach("Right now") > 0);
+        Assert.True(Reach("Next week") > Reach("Right now")); // everyone is more than the students
+        Assert.InRange(Reach("Frontend only"), 1, Reach("Right now"));
+
+        // Publishing the draft shows it.
+        await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/announcements/{draft.GetProperty("id").GetGuid()}", admin,
+            new { title = "Draft notes", body = "Now", audience = "Students", isDraft = false }));
+        Assert.Contains("Draft notes", Titles(await OkAsync(await client.GetAsync("/api/v1/announcements", student))));
+    }
 }

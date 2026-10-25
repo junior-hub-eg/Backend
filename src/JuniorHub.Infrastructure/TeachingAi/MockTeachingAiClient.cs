@@ -40,6 +40,9 @@ internal sealed class MockTeachingAiClient : ITeachingAiClient
             mistakes.Select(m => new FeedbackItem(m.Word, $"{m.Word} مش {m.Given}", $"لأنه {m.Expected}",
                 [new GuidingQuestion("إيه نوع الكلمة الأولى؟", "حرف"), new GuidingQuestion("إيه الحرف ده؟", "إنّ، من الحروف الناسخة")])).ToList(),
             Inna("الجوَّ", "جميلٌ"))));
+
+    public Task<AiCallResult<string>> AskAsync(string topicTitle, string question, string context, IReadOnlyList<AskTurn> history, CancellationToken cancellationToken) =>
+        Task.FromResult(AiCallResult<string>.Ok($"في {topicTitle}: الاسم بعد الفعل الناسخ يكون اسمه ومرفوعًا، والخبر منصوب. ({question})"));
 }
 
 /// <summary>Production without TeachingAi settings: every call fails, so the pages say the AI is not available.</summary>
@@ -53,4 +56,5 @@ internal sealed class UnavailableTeachingAiClient : ITeachingAiClient
     public Task<AiCallResult<IReadOnlyList<ParsedSentence>>> ParseAsync(string a, CancellationToken b) => No<IReadOnlyList<ParsedSentence>>();
     public Task<AiCallResult<GrammarLesson>> LessonAsync(string a, IReadOnlyList<string> b, int c, CancellationToken d) => No<GrammarLesson>();
     public Task<AiCallResult<GrammarFeedback>> FeedbackAsync(string a, string b, IReadOnlyList<GrammarMistake> c, CancellationToken d) => No<GrammarFeedback>();
+    public Task<AiCallResult<string>> AskAsync(string a, string b, string c, IReadOnlyList<AskTurn> d, CancellationToken e) => No<string>();
 }

@@ -48,4 +48,15 @@ public enum NotificationType
 
     // A mentor-student private message (26 Oct 2026)
     DirectMessage,
+
+    // School teachers (teacher design, 26 Oct 2026)
+    TeacherReminder,
+    TeacherHint,
+    TeacherMessage,
+    ClassBroadcast,
+    ClassEventScheduled,
+    CertificateIssued,
+    AssignmentPublished,
+    SubmissionReceived,
+    StudentQuestionAsked,
 }

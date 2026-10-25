@@ -170,6 +170,15 @@ public sealed record GradebookDto(
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
 
+/// <summary>A teacher edits only the units they made (shared platform units have no owner and stay read-only).</summary>
+internal static class CurriculumOwnership
+{
+    public static readonly Error NotYours = new("CURRICULUM_NOT_YOURS", "You can only change units, lessons and problems you created.", ErrorType.Forbidden);
+
+    public static async Task<Error?> CheckUnitAsync(ITeacherCurriculumRepository repo, Guid unitId, Guid teacherId, CancellationToken ct) =>
+        await repo.GetUnitTrackedAsync(unitId, ct) is { } unit && unit.TeacherId != teacherId ? NotYours : null;
+}
+
 public sealed class GetCurriculumHandler(ITeacherCurriculumRepository repo)
 {
     public async Task<Result<IReadOnlyList<CurriculumUnitDto>>> HandleAsync(string? subject, int? grade, CancellationToken cancellationToken) =>
@@ -211,12 +220,14 @@ public sealed class CreateCurriculumUnitHandler(
 
 public sealed class UpdateCurriculumUnitHandler(
     ITeacherCurriculumRepository repo,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    ICurrentTeacher currentTeacher)
 {
     public async Task<Result<CurriculumUnitDto>> HandleAsync(Guid id, UpdateCurriculumUnitRequest request, CancellationToken cancellationToken)
     {
         var unit = await repo.GetUnitTrackedAsync(id, cancellationToken);
         if (unit is null) return new Error("UNIT_NOT_FOUND", "Unit not found.", ErrorType.NotFound);
+        if (unit.TeacherId != currentTeacher.Id) return CurriculumOwnership.NotYours;
 
         unit.Update(request.TitleAr, request.TitleEn, request.DescriptionAr, request.DescriptionEn, request.OrderIndex, request.Status);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -228,12 +239,14 @@ public sealed class UpdateCurriculumUnitHandler(
 public sealed class CreateCurriculumLessonHandler(
     ITeacherCurriculumRepository repo,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    ICurrentTeacher currentTeacher)
 {
     public async Task<Result<CurriculumLessonDto>> HandleAsync(CreateCurriculumLessonRequest request, CancellationToken cancellationToken)
     {
         var unit = await repo.GetUnitTrackedAsync(request.UnitId, cancellationToken);
         if (unit is null) return new Error("UNIT_NOT_FOUND", "Unit not found.", ErrorType.NotFound);
+        if (unit.TeacherId != currentTeacher.Id) return CurriculumOwnership.NotYours;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var lesson = new CurriculumLesson(
@@ -255,12 +268,14 @@ public sealed class CreateCurriculumLessonHandler(
 
 public sealed class UpdateCurriculumLessonHandler(
     ITeacherCurriculumRepository repo,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    ICurrentTeacher currentTeacher)
 {
     public async Task<Result<CurriculumLessonDto>> HandleAsync(Guid id, UpdateCurriculumLessonRequest request, CancellationToken cancellationToken)
     {
         var lesson = await repo.GetLessonTrackedAsync(id, cancellationToken);
         if (lesson is null) return new Error("LESSON_NOT_FOUND", "Lesson not found.", ErrorType.NotFound);
+        if (await CurriculumOwnership.CheckUnitAsync(repo, lesson.UnitId, currentTeacher.Id, cancellationToken) is { } notYours) return notYours;
 
         lesson.Update(request.TitleAr, request.TitleEn, request.SummaryAr, request.SummaryEn, request.OrderIndex, request.Status);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -272,12 +287,14 @@ public sealed class UpdateCurriculumLessonHandler(
 public sealed class CreateCurriculumProblemHandler(
     ITeacherCurriculumRepository repo,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    ICurrentTeacher currentTeacher)
 {
     public async Task<Result<CurriculumProblemDto>> HandleAsync(CreateCurriculumProblemRequest request, CancellationToken cancellationToken)
     {
         var lesson = await repo.GetLessonTrackedAsync(request.LessonId, cancellationToken);
         if (lesson is null) return new Error("LESSON_NOT_FOUND", "Lesson not found.", ErrorType.NotFound);
+        if (await CurriculumOwnership.CheckUnitAsync(repo, lesson.UnitId, currentTeacher.Id, cancellationToken) is { } notYours) return notYours;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var prob = new CurriculumProblem(
@@ -308,12 +325,15 @@ public sealed class CreateCurriculumProblemHandler(
 
 public sealed class UpdateCurriculumProblemHandler(
     ITeacherCurriculumRepository repo,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    ICurrentTeacher currentTeacher)
 {
     public async Task<Result<CurriculumProblemDto>> HandleAsync(Guid id, UpdateCurriculumProblemRequest request, CancellationToken cancellationToken)
     {
         var prob = await repo.GetProblemTrackedAsync(id, cancellationToken);
         if (prob is null) return new Error("PROBLEM_NOT_FOUND", "Problem not found.", ErrorType.NotFound);
+        if (await repo.GetLessonTrackedAsync(prob.LessonId, cancellationToken) is { } lesson
+            && await CurriculumOwnership.CheckUnitAsync(repo, lesson.UnitId, currentTeacher.Id, cancellationToken) is { } notYours) return notYours;
 
         prob.Update(
             request.TitleAr,

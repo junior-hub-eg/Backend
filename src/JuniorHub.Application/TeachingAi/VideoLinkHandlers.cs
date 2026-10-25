@@ -23,7 +23,7 @@ public static class TeachingAiErrors
     public static readonly Error NoSchool = new("NOT_IN_A_SCHOOL", "This is for students of a school.", ErrorType.Conflict);
 }
 
-internal static class TeachingJson
+public static class TeachingJson
 {
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
     public static string Write<T>(T value) => JsonSerializer.Serialize(value, Options);

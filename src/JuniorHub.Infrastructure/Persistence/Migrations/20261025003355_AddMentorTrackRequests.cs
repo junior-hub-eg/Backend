@@ -11,6 +11,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // The archive SQL of 25 Oct 2026 may have made a different [MentorTrackRequests] table on the live database: keep it as
+            // [MentorTrackRequests_Archive] so this one can be created.
+            migrationBuilder.Sql(@"
+IF OBJECT_ID(N'[jh].[MentorTrackRequests]', N'U') IS NOT NULL AND COL_LENGTH(N'jh.MentorTrackRequests', N'Note') IS NULL
+BEGIN
+    EXEC sp_rename N'jh.MentorTrackRequests', N'MentorTrackRequests_Archive';
+    IF OBJECT_ID(N'[jh].[PK_MentorTrackRequests]', N'PK') IS NOT NULL EXEC sp_rename N'jh.PK_MentorTrackRequests', N'PK_MentorTrackRequests_Archive', N'OBJECT';
+END");
+
             migrationBuilder.CreateTable(
                 name: "MentorTrackRequests",
                 schema: "jh",

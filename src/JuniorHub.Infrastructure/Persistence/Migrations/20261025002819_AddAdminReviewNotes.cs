@@ -11,6 +11,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // The archive SQL of 25 Oct 2026 may have made a different [Announcements] table on the live database: keep it as
+            // [Announcements_Archive] so this one can be created.
+            migrationBuilder.Sql(@"
+IF OBJECT_ID(N'[jh].[Announcements]', N'U') IS NOT NULL AND COL_LENGTH(N'jh.Announcements', N'Audience') IS NULL
+BEGIN
+    EXEC sp_rename N'jh.Announcements', N'Announcements_Archive';
+    IF OBJECT_ID(N'[jh].[PK_Announcements]', N'PK') IS NOT NULL EXEC sp_rename N'jh.PK_Announcements', N'PK_Announcements_Archive', N'OBJECT';
+END");
+
             migrationBuilder.CreateTable(
                 name: "Announcements",
                 schema: "jh",

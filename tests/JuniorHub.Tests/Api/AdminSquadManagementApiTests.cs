@@ -112,6 +112,10 @@ public sealed class AdminSquadManagementApiTests
             new { title = "Write the README", assigneeStudentId = studentId, storyPoints = 2 }));
         var after = withTask.GetProperty("members").EnumerateArray().Single(m => m.GetProperty("studentId").GetGuid() == studentId);
         Assert.Equal(member.GetProperty("tasksTotal").GetInt32() + 1, after.GetProperty("tasksTotal").GetInt32());
+        var task = withTask.GetProperty("tasks").EnumerateArray().Single(t => t.GetProperty("title").GetString() == "Write the README");
+        Assert.Equal("ToDo", task.GetProperty("status").GetString());
+        Assert.Equal(2, task.GetProperty("storyPoints").GetInt32());
+        Assert.Equal(member.GetProperty("fullName").GetString(), task.GetProperty("assigneeName").GetString());
         var stranger = await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{fromId}/tasks", admin,
             new { title = "x", assigneeStudentId = Guid.NewGuid() });
         Assert.Equal("NOT_A_SQUAD_MEMBER", (await stranger.JsonAsync()).GetProperty("code").GetString());

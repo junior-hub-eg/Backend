@@ -16,9 +16,14 @@ public sealed class Announcement : Entity
     public Guid? TrackId { get; set; }
     public bool IsPinned { get; set; }
     public DateTime? ExpiresUtc { get; set; }
+    /// <summary>Saved but not published: only the admin sees it.</summary>
+    public bool IsDraft { get; set; }
+    /// <summary>Scheduled: people see it from this time on; null shows it right away.</summary>
+    public DateTime? PublishAtUtc { get; set; }
     public Guid CreatedById { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
 
-    public bool IsVisible(DateTime nowUtc) => ExpiresUtc is null || ExpiresUtc > nowUtc;
+    public bool IsVisible(DateTime nowUtc) =>
+        !IsDraft && (PublishAtUtc is null || PublishAtUtc <= nowUtc) && (ExpiresUtc is null || ExpiresUtc > nowUtc);
 }

@@ -32,7 +32,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
             .ToListAsync(cancellationToken);
         var sprintIds = sprints.Select(p => p.Id).ToList();
         var tasks = await db.SquadTasks.AsNoTracking().Where(t => sprintIds.Contains(t.SprintId))
-            .Select(t => new { t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints })
+            .Select(t => new { t.Id, t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints, t.Title, t.Description, t.SortOrder, t.UpdatedUtc, t.CompletedUtc })
             .ToListAsync(cancellationToken);
 
         AdminPersonDto? monitor = null;
@@ -44,6 +44,12 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
 
         var activeSprint = sprints.FirstOrDefault(p => p.Status == SprintStatus.Active);
         var activeTasks = tasks.Where(t => t.SprintId == activeSprint?.Id).ToList();
+        var boardSprint = activeSprint ?? sprints.LastOrDefault();
+        var names = members.ToDictionary(m => m.StudentId, m => m.FullName);
+        var board = tasks.Where(t => t.SprintId == boardSprint?.Id).OrderBy(t => t.SortOrder)
+            .Select(t => new AdminSquadTaskDto(t.Id, t.Title, t.Description, t.Status, t.StoryPoints, t.AssigneeStudentId,
+                t.AssigneeStudentId is { } a && names.TryGetValue(a, out var n) ? n : null, t.UpdatedUtc, t.CompletedUtc))
+            .ToList();
         var progress = squad.ProjectStatus == ProjectStatus.Completed
             ? 100m
             : Sprint.CalculateProgressPercent(activeTasks.Count(t => t.Status == SquadTaskStatus.Done), activeTasks.Count);
@@ -71,7 +77,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
                     Sprint.CalculateProgressPercent(done, sprintTasks.Count));
             }).ToList(),
             useCases.Select(UseCaseDto.From).ToList(),
-            squad.ProjectRevealedUtc, squad.CompletedUtc);
+            squad.ProjectRevealedUtc, squad.CompletedUtc, board);
     }
 
     public Task<Squad?> FindSquadAsync(Guid squadId, CancellationToken cancellationToken) =>

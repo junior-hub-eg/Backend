@@ -74,6 +74,13 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> SystemReport([FromServices] GetSystemReportHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>The newest things students did on the platform (the dashboard's live feed).</summary>
+    [HttpGet("activity")]
+    [ProducesResponseType<IReadOnlyList<PlatformActivityDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Activity(
+        [FromQuery] int? limit, [FromServices] GetPlatformActivityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(limit, cancellationToken)).ToActionResult(this);
+
     /// <summary>Squad submissions by track: the mentors review them, the admin follows how each track is doing.</summary>
     [HttpGet("submissions/by-track")]
     [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Interns.TrackSubmissionsDto>>(StatusCodes.Status200OK)]

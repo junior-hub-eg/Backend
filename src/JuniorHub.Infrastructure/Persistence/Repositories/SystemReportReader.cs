@@ -121,4 +121,26 @@ internal sealed class SystemReportReader(JuniorHubDbContext db) : ISystemReportR
 
         return new SystemReportDto(nowUtc, users, students, learning, mentorship, squads, teaching, recruitment, platform);
     }
+
+    public async Task<IReadOnlyList<PlatformActivityDto>> GetRecentActivityAsync(int limit, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from e in db.ActivityEvents.AsNoTracking()
+            join st in db.Students on e.StudentId equals st.Id
+            join u in db.Users on st.Id equals u.Id
+            orderby e.CreatedUtc descending
+            select new { e.StudentId, u.FullName, st.PhotoUrl, e.Type, e.Text, e.CreatedUtc })
+            .Take(limit).ToListAsync(cancellationToken);
+
+        // The track each student learns now, for the line under the event.
+        var ids = rows.Select(r => r.StudentId).Distinct().ToList();
+        var tracks = await db.StudentTracks.AsNoTracking()
+            .Where(t => ids.Contains(t.StudentId) && t.Status == StudentTrackStatus.Active)
+            .Select(t => new { t.StudentId, t.Track.Name })
+            .ToListAsync(cancellationToken);
+        var trackOf = tracks.GroupBy(t => t.StudentId).ToDictionary(g => g.Key, g => g.First().Name);
+
+        return rows.Select(r => new PlatformActivityDto(r.StudentId, r.FullName, r.PhotoUrl, r.Type, r.Text,
+            trackOf.GetValueOrDefault(r.StudentId), r.CreatedUtc)).ToList();
+    }
 }

@@ -42,6 +42,11 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Domain.Teaching.CurriculumLesson> CurriculumLessons => Set<Domain.Teaching.CurriculumLesson>();
     public DbSet<Domain.Teaching.CurriculumProblem> CurriculumProblems => Set<Domain.Teaching.CurriculumProblem>();
     public DbSet<Domain.Teaching.StudentProblemAttempt> StudentProblemAttempts => Set<Domain.Teaching.StudentProblemAttempt>();
+    public DbSet<Domain.Teaching.VideoSubjectLink> VideoSubjectLinks => Set<Domain.Teaching.VideoSubjectLink>();
+    public DbSet<Domain.Teaching.VideoLinkCheck> VideoLinkChecks => Set<Domain.Teaching.VideoLinkCheck>();
+    public DbSet<Domain.Teaching.GrammarPassage> GrammarPassages => Set<Domain.Teaching.GrammarPassage>();
+    public DbSet<Domain.Teaching.GrammarProgress> GrammarProgress => Set<Domain.Teaching.GrammarProgress>();
+    public DbSet<Domain.Teaching.GrammarExercise> GrammarExercises => Set<Domain.Teaching.GrammarExercise>();
     public DbSet<Parent> Parents => Set<Parent>();
     public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
     public DbSet<Role> Roles => Set<Role>();

@@ -1,0 +1,41 @@
+using JuniorHub.Application.Discovery;
+
+namespace JuniorHub.Application.TeachingAi;
+
+/// <summary>
+/// The teaching AI (AI repo docs/teaching/API.md, review notes of 25 Oct 2026): ideas to link a track video to a school
+/// subject, quick checks, and the Arabic grammar coach. It only writes content; the backend keeps the right answers.
+/// </summary>
+public interface ITeachingAiClient
+{
+    Task<AiCallResult<VideoLinkIdeas>> VideoLinksAsync(string trackName, string videoTitle, string subject, int? grade, CancellationToken cancellationToken);
+    Task<AiCallResult<IReadOnlyList<QuizQuestion>>> QuickCheckAsync(string title, string context, int count, CancellationToken cancellationToken);
+    Task<AiCallResult<string>> OcrAsync(string imageBase64, string mimeType, CancellationToken cancellationToken);
+    Task<AiCallResult<IReadOnlyList<ParsedSentence>>> ParseAsync(string text, CancellationToken cancellationToken);
+    Task<AiCallResult<GrammarLesson>> LessonAsync(string topicTitle, IReadOnlyList<string> roles, int difficulty, CancellationToken cancellationToken);
+    Task<AiCallResult<GrammarFeedback>> FeedbackAsync(string topicTitle, string sentence, IReadOnlyList<GrammarMistake> mistakes, CancellationToken cancellationToken);
+}
+
+public sealed record LinkIdea(string Title, string Text);
+
+/// <param name="Summary">What it is, how it works, where it is used.</param>
+public sealed record VideoLinkIdeas(IReadOnlyList<string> Summary, IReadOnlyList<LinkIdea> Ideas);
+
+public sealed record QuizQuestion(string Question, IReadOnlyList<string> Options, int AnswerIndex, string Explanation);
+
+/// <param name="Color">blue مرفوع, green منصوب, orange مجرور, purple مجزوم, gray مبني/حروف.</param>
+public sealed record ParsedWord(string Word, string Role, string Case, string Sign, string Explanation, string Color);
+
+public sealed record ParsedSentence(string Text, IReadOnlyList<ParsedWord> Words);
+
+public sealed record LessonPoint(string Title, string Text, string Color);
+
+public sealed record GrammarLesson(IReadOnlyList<LessonPoint> Points, IReadOnlyList<ParsedSentence> Examples, ParsedSentence Practice);
+
+public sealed record GrammarMistake(string Word, string Expected, string Given);
+
+public sealed record GuidingQuestion(string Question, string Answer);
+
+public sealed record FeedbackItem(string Word, string What, string Why, IReadOnlyList<GuidingQuestion> GuidingQuestions);
+
+public sealed record GrammarFeedback(IReadOnlyList<FeedbackItem> Items, ParsedSentence SimilarSentence);

@@ -61,7 +61,26 @@ internal sealed class TeachingAiRepository(JuniorHubDbContext db) : ITeachingAiR
     public Task<bool> HasXpAsync(Guid studentId, XpReason reason, Guid sourceId, CancellationToken cancellationToken) =>
         db.XpTransactions.AnyAsync(x => x.StudentId == studentId && x.Reason == reason && x.SourceId == sourceId, cancellationToken);
 
+    public async Task<IReadOnlyList<GrammarTopicEntry>> GetTopicsAsync(CancellationToken cancellationToken) =>
+        await db.GrammarTopics.AsNoTracking().ToListAsync(cancellationToken);
+
+    public Task<GrammarTopicEntry?> FindTopicAsync(Guid topicId, CancellationToken cancellationToken) =>
+        db.GrammarTopics.SingleOrDefaultAsync(t => t.Id == topicId, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<(string Key, string Status), int>> CountProgressByTopicAsync(CancellationToken cancellationToken) =>
+        (await db.GrammarProgress.AsNoTracking().GroupBy(p => new { p.TopicKey, p.Status })
+            .Select(g => new { g.Key.TopicKey, g.Key.Status, Count = g.Count() }).ToListAsync(cancellationToken))
+            .ToDictionary(x => (x.TopicKey, x.Status), x => x.Count);
+
+    public async Task<IReadOnlyList<GrammarCorrection>> GetCorrectionsAsync(CancellationToken cancellationToken) =>
+        await db.GrammarCorrections.AsNoTracking().ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetPassageTitlesAsync(IReadOnlyCollection<Guid> passageIds, CancellationToken cancellationToken) =>
+        await db.GrammarPassages.AsNoTracking().Where(p => passageIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Title, cancellationToken);
+
     public void Add(object entity) => db.Add(entity);
 
     public void Remove(object entity) => db.Remove(entity);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

@@ -27,8 +27,19 @@ public interface ITeachingAiRepository
     Task<Student?> FindStudentAsync(Guid studentId, CancellationToken cancellationToken);
     Task<bool> HasXpAsync(Guid studentId, Domain.Enums.XpReason reason, Guid sourceId, CancellationToken cancellationToken);
 
+    /// <summary>Every grammar topic, untracked.</summary>
+    Task<IReadOnlyList<GrammarTopicEntry>> GetTopicsAsync(CancellationToken cancellationToken);
+    /// <summary>Tracked, to edit.</summary>
+    Task<GrammarTopicEntry?> FindTopicAsync(Guid topicId, CancellationToken cancellationToken);
+    /// <summary>Students per topic and status.</summary>
+    Task<IReadOnlyDictionary<(string Key, string Status), int>> CountProgressByTopicAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<GrammarCorrection>> GetCorrectionsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, string>> GetPassageTitlesAsync(IReadOnlyCollection<Guid> passageIds, CancellationToken cancellationToken);
+
     void Add(object entity);
     void Remove(object entity);
+    /// <summary>Saves what was added (the default topics on a new database).</summary>
+    Task SaveAsync(CancellationToken cancellationToken);
 }
 
 public sealed record TrackVideoRow(Guid Id, string TrackCode, string TrackName, string Title, string FileUrl, string? PosterUrl, int DurationSeconds);

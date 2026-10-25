@@ -58,3 +58,42 @@ public sealed class GrammarExercise : Entity
     public int? Score { get; set; }
     public int? Total { get; set; }
 }
+
+/// <summary>
+/// A topic of the grammar coach's list (Grammar Coach user stories US-01, 26 Oct 2026). The admin adds and orders them;
+/// each has the roles its practice sentences use, an optional video and the summary notes under it.
+/// </summary>
+public sealed class GrammarTopicEntry : Entity
+{
+    /// <summary>For example "kana"; stable, used by progress and exercises.</summary>
+    public string Key { get; set; } = "";
+    public string TitleAr { get; set; } = "";
+    public string TitleEn { get; set; } = "";
+    public string? DescriptionAr { get; set; }
+    /// <summary>Comma separated, for example "فعل ماض ناقص,اسم كان,خبر كان".</summary>
+    public string Roles { get; set; } = "";
+    public string? VideoUrl { get; set; }
+    /// <summary>JSON array of short notes shown under the video ("ملاحظات مهمة").</summary>
+    public string NotesJson { get; set; } = "[]";
+    public int Order { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime UpdatedUtc { get; set; }
+
+    public IReadOnlyList<string> RoleList() => Roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+/// <summary>
+/// One word whose parsing a teacher changed before publishing (US-13/US-14): the AI's role and the teacher's, so the admin
+/// sees which rules the AI gets wrong.
+/// </summary>
+public sealed class GrammarCorrection : Entity
+{
+    public Guid PassageId { get; set; }
+    public Guid TeacherId { get; set; }
+    public string Sentence { get; set; } = "";
+    public string Word { get; set; } = "";
+    public string AiRole { get; set; } = "";
+    public string TeacherRole { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}

@@ -89,4 +89,10 @@ public sealed class PublicController : ControllerBase
 
         return Ok(squads);
     }
+
+    /// <summary>A teacher's booking link (/book/{slug}): name, school, office and office hours in the next two weeks.</summary>
+    [HttpGet("teachers/{slug}")]
+    [ProducesResponseType<JuniorHub.Application.Teachers.PublicTeacherDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Teacher(string slug, [FromServices] JuniorHub.Application.Teachers.GetPublicTeacherHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(slug, ct)).ToActionResult(this);
 }

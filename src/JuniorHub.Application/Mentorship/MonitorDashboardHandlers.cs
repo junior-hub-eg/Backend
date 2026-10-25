@@ -616,22 +616,25 @@ public sealed class SendStudentMessageHandler(
     IMentorshipRepository mentorship,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    DirectMessageDelivery delivery)
+    DirectMessageDelivery delivery,
+    Teachers.TeacherNotifier teacherNotifier)
 {
     public async Task<Result<DirectMessageDto>> HandleAsync(Guid mentorId, SendMessageRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Text))
             return new Error("EMPTY_MESSAGE", "Message text cannot be empty.", ErrorType.Validation);
-        if (!(await MyMentor.CurrentIdsAsync(mentorship, currentStudent.Id, cancellationToken)).Contains(mentorId))
+        // The student's mentor, or a school teacher of their class (teacher design, 26 Oct 2026).
+        var teacher = await teacherNotifier.TeachesAsync(mentorId, currentStudent.Id, cancellationToken);
+        if (!teacher && !(await MyMentor.CurrentIdsAsync(mentorship, currentStudent.Id, cancellationToken)).Contains(mentorId))
             return MentorshipErrors.NotYourMentor;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var msg = new DirectMessage(currentStudent.Id, mentorId, "Student", request.Text.Trim(), now);
         monitorRepo.AddDirectMessage(msg);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
         var name = (await monitorRepo.GetStudentNamesAsync([currentStudent.Id], cancellationToken)).GetValueOrDefault(currentStudent.Id);
-        await delivery.DeliverAsync(msg, "student", name, $"/mentor/students/{currentStudent.Id}?chat=1", cancellationToken);
+        if (teacher) await teacherNotifier.MessageAsync(mentorId, currentStudent.Id, name ?? "", cancellationToken);
+        else await delivery.DeliverAsync(msg, "student", name, $"/mentor/students/{currentStudent.Id}?chat=1", cancellationToken);
         return new DirectMessageDto(msg.Id, msg.SenderId, msg.RecipientId, "student", msg.Text, msg.CreatedUtc, msg.CreatedUtc.ToString("HH:mm"));
     }
 }

@@ -36,7 +36,7 @@ public sealed class GetTeacherStudentsHandler(TeacherScopeLoader scopes, ITeachi
         var classes = scope.Value!.Classes.Where(c => classId == null || c.Id == classId).ToList();
         if (classId is not null && classes.Count == 0) return TeachingErrors.ClassNotFound;
 
-        var facts = await ClassFacts.LoadAsync(teaching, classes, clock.GetUtcNow().UtcDateTime, cancellationToken);
+        var facts = await ClassFacts.LoadAsync(teaching, classes, clock.GetUtcNow().UtcDateTime, cancellationToken, scope.Value.Teacher.SubjectList());
         var ids = facts.Roster.Select(r => r.StudentId).Distinct().ToList();
         var (lessons, problems) = await practice.CurriculumSizeAsync(classes.Select(c => c.Grade).Distinct().ToList(), cancellationToken);
         var progress = await practice.GetAsync(ids, cancellationToken);

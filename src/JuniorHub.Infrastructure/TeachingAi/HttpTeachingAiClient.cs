@@ -47,6 +47,15 @@ internal sealed class HttpTeachingAiClient(
         string topicTitle, string sentence, IReadOnlyList<GrammarMistake> mistakes, CancellationToken cancellationToken) =>
         await PostAsync<GrammarFeedback>("v1/teaching/grammar/feedback", new { TopicTitle = topicTitle, Sentence = sentence, Mistakes = mistakes }, cancellationToken);
 
+    public async Task<AiCallResult<string>> AskAsync(
+        string topicTitle, string question, string context, IReadOnlyList<AskTurn> history, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<AnswerWire>("v1/teaching/grammar/ask",
+            new { TopicTitle = topicTitle, Question = question, Context = context, History = history }, cancellationToken);
+        return result.Succeeded && !string.IsNullOrWhiteSpace(result.Value!.Answer)
+            ? AiCallResult<string>.Ok(result.Value.Answer!) : AiCallResult<string>.Failed(result.FailureReason ?? "empty answer");
+    }
+
     private async Task<AiCallResult<T>> PostAsync<T>(string path, object body, CancellationToken cancellationToken) where T : class
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -79,5 +88,6 @@ internal sealed class HttpTeachingAiClient(
 
     private sealed record QuestionsWire(List<QuizQuestion> Questions);
     private sealed record OcrWire(string? Text);
+    private sealed record AnswerWire(string? Answer);
     private sealed record SentencesWire(List<ParsedSentence> Sentences);
 }

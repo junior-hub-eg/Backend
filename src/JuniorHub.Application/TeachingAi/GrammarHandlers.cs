@@ -75,7 +75,10 @@ public static partial class ArabicText
 
 // ---------- DTOs ----------
 
-public sealed record GrammarTopicDto(string Key, string TitleAr, string TitleEn, string Status, int RightSentences, int? QuickCheckScore);
+/// <param name="Notes">The short notes under the video ("ملاحظات مهمة").</param>
+public sealed record GrammarTopicDto(
+    string Key, string TitleAr, string TitleEn, string Status, int RightSentences, int? QuickCheckScore, int Order, string? DescriptionAr,
+    string? VideoUrl, IReadOnlyList<string> Notes, IReadOnlyList<string> Roles);
 
 public sealed record PracticeWordDto(int Index, string Word, IReadOnlyList<string> Options);
 
@@ -163,15 +166,15 @@ internal static class Grammar
 
 // ---------- Topics, lesson and sentences (student) ----------
 
-public sealed class GetGrammarTopicsHandler(ICurrentStudent current, ITeachingAiRepository repo)
+public sealed class GetGrammarTopicsHandler(ICurrentStudent current, ITeachingAiRepository repo, TimeProvider clock)
 {
     public async Task<Result<IReadOnlyList<GrammarTopicDto>>> HandleAsync(CancellationToken cancellationToken)
     {
         var progress = (await repo.GetProgressAsync(current.Id, cancellationToken)).ToDictionary(p => p.TopicKey);
-        return GrammarTopics.All.Select(t =>
+        return (await GrammarCatalog.LoadEntriesAsync(repo, clock.GetUtcNow().UtcDateTime, cancellationToken)).Select(t =>
         {
             var p = progress.GetValueOrDefault(t.Key);
-            return new GrammarTopicDto(t.Key, t.TitleAr, t.TitleEn, p?.Status ?? GrammarStatus.New, p?.RightSentences ?? 0, p?.QuickCheckScore);
+            return GrammarCatalog.Dto(t, p?.Status ?? GrammarStatus.New, p?.RightSentences ?? 0, p?.QuickCheckScore);
         }).ToList();
     }
 }
@@ -181,9 +184,9 @@ public sealed class StartGrammarLessonHandler(ICurrentStudent current, ITeaching
 {
     public async Task<Result<GrammarLessonDto>> HandleAsync(string topicKey, CancellationToken cancellationToken)
     {
-        var topic = GrammarTopics.Find(topicKey);
-        if (topic is null) return GrammarErrors.TopicNotFound;
         var now = clock.GetUtcNow().UtcDateTime;
+        var topic = await GrammarCatalog.FindAsync(repo, topicKey, now, cancellationToken);
+        if (topic is null) return GrammarErrors.TopicNotFound;
         var progress = await Grammar.ProgressAsync(repo, current.Id, topic, now, cancellationToken);
 
         var lesson = await ai.LessonAsync(topic.TitleAr, topic.Roles, progress.Difficulty, cancellationToken);
@@ -202,7 +205,9 @@ public sealed class AnswerGrammarSentenceHandler(
     public async Task<Result<SentenceResultDto>> HandleAsync(Guid exerciseId, AnswerSentenceRequest request, CancellationToken cancellationToken)
     {
         var exercise = await repo.FindExerciseAsync(exerciseId, current.Id, cancellationToken);
-        if (exercise is null || exercise.Kind != "Sentence" || GrammarTopics.Find(exercise.TopicKey) is not { } topic) return GrammarErrors.ExerciseNotFound;
+        if (exercise is null || exercise.Kind != "Sentence") return GrammarErrors.ExerciseNotFound;
+        if (await GrammarCatalog.FindAsync(repo, exercise.TopicKey, clock.GetUtcNow().UtcDateTime, cancellationToken, activeOnly: false) is not { } topic)
+            return GrammarErrors.ExerciseNotFound;
         if (exercise.AnsweredUtc is not null) return TeachingAiErrors.AlreadyAnswered;
         var sentence = TeachingJson.Read<ParsedSentenceBox>(exercise.PayloadJson).ToSentence();
         var answers = request.Answers ?? [];
@@ -262,7 +267,7 @@ public sealed class StartGrammarQuizHandler(ICurrentStudent current, ITeachingAi
 {
     public async Task<Result<GrammarQuizDto>> HandleAsync(string topicKey, CancellationToken cancellationToken)
     {
-        var topic = GrammarTopics.Find(topicKey);
+        var topic = await GrammarCatalog.FindAsync(repo, topicKey, clock.GetUtcNow().UtcDateTime, cancellationToken);
         if (topic is null) return GrammarErrors.TopicNotFound;
         var quiz = await ai.QuickCheckAsync($"Quick Check: {topic.TitleAr}",
             $"أسئلة إعراب عن {topic.TitleAr}. المواقع: {string.Join("، ", topic.Roles)}.", GrammarStatus.QuickCheckQuestions, cancellationToken);
@@ -284,7 +289,9 @@ public sealed class AnswerGrammarQuizHandler(ICurrentStudent current, ITeachingA
     public async Task<Result<GrammarQuizResultDto>> HandleAsync(Guid exerciseId, AnswerQuizRequest request, CancellationToken cancellationToken)
     {
         var exercise = await repo.FindExerciseAsync(exerciseId, current.Id, cancellationToken);
-        if (exercise is null || exercise.Kind != "Quiz" || GrammarTopics.Find(exercise.TopicKey) is not { } topic) return GrammarErrors.ExerciseNotFound;
+        if (exercise is null || exercise.Kind != "Quiz") return GrammarErrors.ExerciseNotFound;
+        if (await GrammarCatalog.FindAsync(repo, exercise.TopicKey, clock.GetUtcNow().UtcDateTime, cancellationToken, activeOnly: false) is not { } topic)
+            return GrammarErrors.ExerciseNotFound;
         if (exercise.AnsweredUtc is not null) return TeachingAiErrors.AlreadyAnswered;
         var questions = TeachingJson.Read<List<QuizQuestion>>(exercise.PayloadJson);
         var answers = request.Answers ?? [];
@@ -409,6 +416,14 @@ public sealed class UpdateTeacherPassageHandler(ICurrentTeacher teacher, ITeachi
             if (sentences.Count == 0 || sentences.Any(s => string.IsNullOrWhiteSpace(s.Text) || s.Words is null || s.Words.Count == 0
                     || s.Words.Any(w => string.IsNullOrWhiteSpace(w.Word) || string.IsNullOrWhiteSpace(w.Role))))
                 return Error.Validation(new Dictionary<string, string[]> { ["sentences"] = ["Every sentence needs its words and their roles."] });
+            var now = clock.GetUtcNow().UtcDateTime;
+            foreach (var c in GrammarCorrections.Diff(TeachingJson.Read<List<ParsedSentence>>(passage.SentencesJson), sentences))
+            {
+                c.PassageId = passage.Id;
+                c.TeacherId = teacher.Id;
+                c.CreatedUtc = now;
+                repo.Add(c);
+            }
             passage.SentencesJson = TeachingJson.Write(sentences);
             passage.IsPublished = false;
             passage.PublishedUtc = null;

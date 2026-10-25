@@ -191,3 +191,82 @@ internal sealed class GrammarExerciseConfiguration : IEntityTypeConfiguration<Gr
         builder.HasIndex(x => new { x.StudentId, x.CreatedUtc });
     }
 }
+
+internal sealed class GrammarTopicEntryConfiguration : IEntityTypeConfiguration<GrammarTopicEntry>
+{
+    public void Configure(EntityTypeBuilder<GrammarTopicEntry> builder)
+    {
+        builder.ToTable("GrammarTopics");
+        builder.Property(x => x.Key).HasMaxLength(30);
+        builder.Property(x => x.TitleAr).HasMaxLength(80);
+        builder.Property(x => x.TitleEn).HasMaxLength(80);
+        builder.Property(x => x.DescriptionAr).HasMaxLength(300);
+        builder.Property(x => x.Roles).HasMaxLength(400);
+        builder.Property(x => x.VideoUrl).HasMaxLength(500);
+        builder.Property(x => x.NotesJson).HasMaxLength(2000);
+        builder.HasIndex(x => x.Key).IsUnique();
+    }
+}
+
+internal sealed class GrammarCorrectionConfiguration : IEntityTypeConfiguration<GrammarCorrection>
+{
+    public void Configure(EntityTypeBuilder<GrammarCorrection> builder)
+    {
+        builder.Property(x => x.Sentence).HasMaxLength(400);
+        builder.Property(x => x.Word).HasMaxLength(60);
+        builder.Property(x => x.AiRole).HasMaxLength(60);
+        builder.Property(x => x.TeacherRole).HasMaxLength(60);
+        builder.Property(x => x.Note).HasMaxLength(300);
+        builder.HasOne<GrammarPassage>().WithMany().HasForeignKey(x => x.PassageId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => x.CreatedUtc);
+    }
+}
+
+internal sealed class ClassChannelMessageConfiguration : IEntityTypeConfiguration<ClassChannelMessage>
+{
+    public void Configure(EntityTypeBuilder<ClassChannelMessage> builder)
+    {
+        builder.Property(x => x.SenderRole).HasMaxLength(20);
+        builder.Property(x => x.Text).HasMaxLength(2000);
+        builder.HasOne<SchoolClass>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.ClassId, x.CreatedUtc });
+    }
+}
+
+internal sealed class TeacherEventConfiguration : IEntityTypeConfiguration<TeacherEvent>
+{
+    public void Configure(EntityTypeBuilder<TeacherEvent> builder)
+    {
+        builder.Property(x => x.Kind).HasMaxLength(20);
+        builder.Property(x => x.Title).HasMaxLength(150);
+        builder.Property(x => x.Notes).HasMaxLength(1000);
+        builder.Property(x => x.Location).HasMaxLength(200);
+        builder.HasOne<Teacher>().WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.TeacherId, x.StartUtc });
+        builder.HasIndex(x => new { x.ClassId, x.StartUtc });
+    }
+}
+
+internal sealed class TeacherSettingsConfiguration : IEntityTypeConfiguration<TeacherSettings>
+{
+    public void Configure(EntityTypeBuilder<TeacherSettings> builder)
+    {
+        builder.ToTable("TeacherSettings");
+        builder.Property(x => x.BookingSlug).HasMaxLength(40);
+        builder.Property(x => x.OfficeLocation).HasMaxLength(200);
+        builder.HasOne<Teacher>().WithOne().HasForeignKey<TeacherSettings>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => x.BookingSlug).IsUnique();
+    }
+}
+
+internal sealed class StudentNudgeConfiguration : IEntityTypeConfiguration<StudentNudge>
+{
+    public void Configure(EntityTypeBuilder<StudentNudge> builder)
+    {
+        builder.Property(x => x.Kind).HasMaxLength(20);
+        builder.Property(x => x.Text).HasMaxLength(500);
+        builder.HasOne<Teacher>().WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.TeacherId, x.CreatedUtc });
+        builder.HasIndex(x => x.StudentId);
+    }
+}

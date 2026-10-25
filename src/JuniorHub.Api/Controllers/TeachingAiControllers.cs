@@ -125,6 +125,12 @@ public sealed class StudentTeachingAiController : ControllerBase
     public async Task<IActionResult> AnswerQuickCheck(Guid id, [FromBody] AnswerQuizRequest request, [FromServices] AnswerGrammarQuizHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
 
+    /// <summary>"اسأل المساعد الذكي": a short answer about the topic; context is the sentence on screen, history the last turns.</summary>
+    [HttpPost("grammar/topics/{key}/ask")]
+    [ProducesResponseType<AskGrammarResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Ask(string key, [FromBody] AskGrammarRequest request, [FromServices] AskGrammarHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(key, request, ct)).ToActionResult(this);
+
     /// <summary>The student's own passages and the ones their teachers published.</summary>
     [HttpGet("grammar/passages")]
     [ProducesResponseType<IReadOnlyList<GrammarPassageDto>>(StatusCodes.Status200OK)]

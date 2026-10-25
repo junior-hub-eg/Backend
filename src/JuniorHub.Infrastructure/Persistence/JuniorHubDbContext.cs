@@ -47,6 +47,14 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Domain.Teaching.GrammarPassage> GrammarPassages => Set<Domain.Teaching.GrammarPassage>();
     public DbSet<Domain.Teaching.GrammarProgress> GrammarProgress => Set<Domain.Teaching.GrammarProgress>();
     public DbSet<Domain.Teaching.GrammarExercise> GrammarExercises => Set<Domain.Teaching.GrammarExercise>();
+    public DbSet<Domain.Teaching.GrammarTopicEntry> GrammarTopics => Set<Domain.Teaching.GrammarTopicEntry>();
+    public DbSet<Domain.Teaching.GrammarCorrection> GrammarCorrections => Set<Domain.Teaching.GrammarCorrection>();
+
+    // Teacher design (26 Oct 2026): class channels, the calendar, settings and nudges
+    public DbSet<Domain.Teaching.ClassChannelMessage> ClassChannelMessages => Set<Domain.Teaching.ClassChannelMessage>();
+    public DbSet<Domain.Teaching.TeacherEvent> TeacherEvents => Set<Domain.Teaching.TeacherEvent>();
+    public DbSet<Domain.Teaching.TeacherSettings> TeacherSettings => Set<Domain.Teaching.TeacherSettings>();
+    public DbSet<Domain.Teaching.StudentNudge> StudentNudges => Set<Domain.Teaching.StudentNudge>();
     public DbSet<Parent> Parents => Set<Parent>();
     public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
     public DbSet<Role> Roles => Set<Role>();

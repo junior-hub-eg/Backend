@@ -50,6 +50,7 @@ internal sealed class DemoDataService(
         await FillDemoHistoryAsync(cancellationToken);
         await PlaceTeamAccountsAsync(cancellationToken);
         await FixGendersAndAvatarsAsync(cancellationToken);
+        await new MentorWorkspaceSeed(db, clock).FillAsync(cancellationToken);
     }
 
     /// <summary>
@@ -514,6 +515,7 @@ internal sealed class DemoDataService(
         db.AddRange(seed.All());
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
+        await new MentorWorkspaceSeed(db, clock).FillAsync(cancellationToken);
         await EnsureAdminAsync(cancellationToken);
     }
 

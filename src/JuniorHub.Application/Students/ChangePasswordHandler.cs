@@ -48,6 +48,7 @@ public sealed class ChangePasswordHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         user.ChangePassword(passwordHasher.Hash(request.NewPassword!));
+        user.MarkPasswordChanged(now);
         await refreshTokens.RevokeAllAsync(user.Id, now, cancellationToken);
         var refreshToken = keepSignedIn ? refreshTokens.Issue(user.Id, now) : null;
         await unitOfWork.SaveChangesAsync(cancellationToken);

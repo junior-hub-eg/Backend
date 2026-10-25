@@ -3409,6 +3409,222 @@ BEGIN
     VALUES (N'20261025215443_AddMentorArea', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    ALTER TABLE [jh].[Users] ADD [PasswordChangedUtc] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    ALTER TABLE [jh].[Mentors] ADD [MaxSquads] int NOT NULL DEFAULT 5;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    ALTER TABLE [jh].[Mentors] ADD [MaxStudents] int NOT NULL DEFAULT 40;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorAnnouncements] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        [Body] nvarchar(1000) NOT NULL,
+        [Link] nvarchar(500) NULL,
+        [Language] nvarchar(2) NOT NULL,
+        [SquadIds] nvarchar(800) NOT NULL,
+        [IncludeMentees] bit NOT NULL,
+        [SendAtUtc] datetime2 NULL,
+        [SentUtc] datetime2 NULL,
+        [RecipientCount] int NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [UpdatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_MentorAnnouncements] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorAnnouncements_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorNotificationSettings] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [NewSquad] bit NOT NULL,
+        [Submission] bit NOT NULL,
+        [Warning] bit NOT NULL,
+        [ChatMessage] bit NOT NULL,
+        [AdminReply] bit NOT NULL,
+        CONSTRAINT [PK_MentorNotificationSettings] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorNotificationSettings_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorStudentNotes] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [Text] nvarchar(2000) NOT NULL,
+        [IsShared] bit NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_MentorStudentNotes] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorStudentNotes_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_MentorStudentNotes_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorTimeOffs] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [StartDate] date NOT NULL,
+        [EndDate] date NOT NULL,
+        [Reason] nvarchar(120) NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [RemovedUtc] datetime2 NULL,
+        CONSTRAINT [PK_MentorTimeOffs] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorTimeOffs_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE TABLE [jh].[ReportExports] (
+        [Id] uniqueidentifier NOT NULL,
+        [MentorId] uniqueidentifier NOT NULL,
+        [SquadId] uniqueidentifier NULL,
+        [StudentId] uniqueidentifier NULL,
+        [Language] nvarchar(2) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ReportExports] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ReportExports_Mentors_MentorId] FOREIGN KEY ([MentorId]) REFERENCES [jh].[Mentors] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE TABLE [jh].[MentorAnnouncementRecipients] (
+        [Id] uniqueidentifier NOT NULL,
+        [AnnouncementId] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [NotificationId] uniqueidentifier NULL,
+        CONSTRAINT [PK_MentorAnnouncementRecipients] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_MentorAnnouncementRecipients_MentorAnnouncements_AnnouncementId] FOREIGN KEY ([AnnouncementId]) REFERENCES [jh].[MentorAnnouncements] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_MentorAnnouncementRecipients_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_MentorAnnouncementRecipients_AnnouncementId_StudentId] ON [jh].[MentorAnnouncementRecipients] ([AnnouncementId], [StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_MentorAnnouncementRecipients_StudentId] ON [jh].[MentorAnnouncementRecipients] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_MentorAnnouncements_MentorId_CreatedUtc] ON [jh].[MentorAnnouncements] ([MentorId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_MentorAnnouncements_SentUtc_SendAtUtc] ON [jh].[MentorAnnouncements] ([SentUtc], [SendAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_MentorNotificationSettings_MentorId] ON [jh].[MentorNotificationSettings] ([MentorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_MentorStudentNotes_MentorId_StudentId_CreatedUtc] ON [jh].[MentorStudentNotes] ([MentorId], [StudentId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_MentorStudentNotes_StudentId] ON [jh].[MentorStudentNotes] ([StudentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_MentorTimeOffs_MentorId_StartDate] ON [jh].[MentorTimeOffs] ([MentorId], [StartDate]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    CREATE INDEX [IX_ReportExports_MentorId_SquadId] ON [jh].[ReportExports] ([MentorId], [SquadId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261025222641_AddMentorAreaPhase2'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261025222641_AddMentorAreaPhase2', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

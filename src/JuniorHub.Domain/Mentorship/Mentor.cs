@@ -36,4 +36,8 @@ public sealed class Mentor : Entity
 
     /// <summary>How many weeks in advance students can book (1, 2, or 4 weeks). Default 2.</summary>
     public int BookingWindowWeeks { get; set; } = 2;
+
+    /// <summary>How many students and squads the admin lets the mentor take (design M9 "Capacity", 26 Oct 2026).</summary>
+    public int MaxStudents { get; set; } = 40;
+    public int MaxSquads { get; set; } = 5;
 }

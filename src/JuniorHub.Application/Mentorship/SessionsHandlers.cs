@@ -38,7 +38,8 @@ public sealed class GetMentorSlotsHandler(
     IMentorshipRepository mentorship,
     IMentorSchedules schedules,
     IMonitorDashboardRepository monitorRepo,
-    TimeProvider clock)
+    TimeProvider clock,
+    MentorArea.IMentorAreaRepository2? mentorArea = null)
 {
     public async Task<Result<MentorSlotsDto>> HandleAsync(Guid mentorId, CancellationToken cancellationToken)
     {
@@ -67,6 +68,9 @@ public sealed class GetMentorSlotsHandler(
             slots = SessionSlots.Upcoming(schedules, mentor.Id, clock);
         }
 
+        // No times on the mentor's days off (26 Oct 2026).
+        if (mentorArea is not null && await mentorArea.GetTimeOffAsync(mentor.Id, cancellationToken) is { Count: > 0 } off)
+            slots = slots.Where(t => !off.Any(o => o.Covers(SchoolCalendar.FromUtc(t).Day))).ToList();
         if (slots.Count == 0) return new MentorSlotsDto(mentor.Id, MentorSession.DurationMinutes, MentorSession.GroupCapacity, []);
 
         var booked = (await mentorship.GetMentorSessionsAsync(mentor.Id, slots[0], slots[^1].AddMinutes(1), cancellationToken)).ToLookup(s => s.StartsUtc);
@@ -93,7 +97,8 @@ public sealed class BookSessionHandler(
     IMentorSchedules schedules,
     IMonitorDashboardRepository monitorRepo,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    MentorArea.IMentorAreaRepository2? mentorArea = null)
 {
     public async Task<Result<MentorSessionDto>> HandleAsync(BookSessionRequest request, CancellationToken cancellationToken)
     {
@@ -108,6 +113,8 @@ public sealed class BookSessionHandler(
         var dbSlots = await monitorRepo.GetMentorSlotsAsync(mentor.Id, cancellationToken);
         if (dbSlots.Count == 0 && !SessionSlots.Upcoming(schedules, mentor.Id, clock).Contains(start))
             return MentorshipErrors.NotAMentorTime;
+        if (mentorArea is not null && (await mentorArea.GetTimeOffAsync(mentor.Id, cancellationToken)).Any(o => o.Covers(SchoolCalendar.FromUtc(start).Day)))
+            return MentorArea.MentorAreaErrors2.OnTimeOff;
 
         var at = await mentorship.GetMentorSessionsAsync(mentor.Id, start, start.AddMinutes(1), cancellationToken);
         var free = type == MentorSessionType.OneToOne

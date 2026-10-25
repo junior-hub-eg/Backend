@@ -117,3 +117,74 @@ internal sealed class DirectMessageConfiguration : IEntityTypeConfiguration<Dire
     }
 }
 
+
+// The mentor area, phase 2 (design of 26 Oct 2026)
+
+internal sealed class MentorTimeOffConfiguration : IEntityTypeConfiguration<MentorTimeOff>
+{
+    public void Configure(EntityTypeBuilder<MentorTimeOff> builder)
+    {
+        builder.Property(x => x.Reason).HasMaxLength(MentorTimeOff.ReasonMaxLength);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.MentorId, x.StartDate });
+    }
+}
+
+internal sealed class MentorStudentNoteConfiguration : IEntityTypeConfiguration<MentorStudentNote>
+{
+    public void Configure(EntityTypeBuilder<MentorStudentNote> builder)
+    {
+        builder.Property(x => x.Text).HasMaxLength(MentorStudentNote.TextMaxLength);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => new { x.MentorId, x.StudentId, x.CreatedUtc });
+    }
+}
+
+internal sealed class MentorAnnouncementConfiguration : IEntityTypeConfiguration<MentorAnnouncement>
+{
+    public void Configure(EntityTypeBuilder<MentorAnnouncement> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(MentorAnnouncement.TitleMaxLength);
+        builder.Property(x => x.Body).HasMaxLength(MentorAnnouncement.BodyMaxLength);
+        builder.Property(x => x.Link).HasMaxLength(MentorAnnouncement.LinkMaxLength);
+        builder.Property(x => x.Language).HasMaxLength(2);
+        builder.Property(x => x.SquadIds).HasMaxLength(800);
+        builder.Ignore(x => x.Squads);
+        builder.Ignore(x => x.IsSent);
+        builder.Ignore(x => x.IsDraft);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.MentorId, x.CreatedUtc });
+        builder.HasIndex(x => new { x.SentUtc, x.SendAtUtc });
+    }
+}
+
+internal sealed class MentorAnnouncementRecipientConfiguration : IEntityTypeConfiguration<MentorAnnouncementRecipient>
+{
+    public void Configure(EntityTypeBuilder<MentorAnnouncementRecipient> builder)
+    {
+        builder.HasOne<MentorAnnouncement>().WithMany().HasForeignKey(x => x.AnnouncementId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => new { x.AnnouncementId, x.StudentId }).IsUnique();
+        builder.HasIndex(x => x.StudentId);
+    }
+}
+
+internal sealed class MentorNotificationSettingsConfiguration : IEntityTypeConfiguration<MentorNotificationSettings>
+{
+    public void Configure(EntityTypeBuilder<MentorNotificationSettings> builder)
+    {
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => x.MentorId).IsUnique();
+    }
+}
+
+internal sealed class ReportExportConfiguration : IEntityTypeConfiguration<ReportExport>
+{
+    public void Configure(EntityTypeBuilder<ReportExport> builder)
+    {
+        builder.Property(x => x.Language).HasMaxLength(2);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.MentorId, x.SquadId });
+    }
+}

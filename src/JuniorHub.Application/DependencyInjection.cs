@@ -280,6 +280,24 @@ public static class DependencyInjection
         services.AddScoped<MentorArea.DecideDateChangeHandler>();
         services.AddScoped<MentorArea.GetMentorReportsForAdminHandler>();
         services.AddScoped<MentorArea.ReplyMentorReportHandler>();
+        services.AddScoped<MentorArea.GetMyStudentsHandler>();
+        services.AddScoped<MentorArea.GetMyStudentHandler>();
+        services.AddScoped<MentorArea.AddStudentNoteHandler>();
+        services.AddScoped<MentorArea.GetMentorCalendarHandler>();
+        services.AddScoped<MentorArea.MoveMentorSessionHandler>();
+        services.AddScoped<MentorArea.CancelMentorSessionHandler>();
+        services.AddScoped<MentorArea.AddTimeOffHandler>();
+        services.AddScoped<MentorArea.RemoveTimeOffHandler>();
+        services.AddScoped<MentorArea.GetMentorAnnouncementsHandler>();
+        services.AddScoped<MentorArea.SaveMentorAnnouncementHandler>();
+        services.AddScoped<MentorArea.MentorAnnouncementDispatcher>();
+        services.AddScoped<MentorArea.GetSquadReportHandler>();
+        services.AddScoped<MentorArea.GetStudentReportHandler>();
+        services.AddScoped<MentorArea.RecordReportExportHandler>();
+        services.AddScoped<MentorArea.GetMentorSettingsHandler>();
+        services.AddScoped<MentorArea.SaveNotificationSettingsHandler>();
+        services.AddScoped<MentorArea.SetMentorCapacityHandler>();
+        services.AddScoped<MentorArea.SquadSubmittedNotifier>();
 
         return services;
     }

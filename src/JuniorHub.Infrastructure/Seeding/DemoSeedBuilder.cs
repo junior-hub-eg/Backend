@@ -791,14 +791,16 @@ internal sealed class DemoSeedBuilder
     }
 
     /// <summary>
-    /// Students with a mentor had a 1:1 session at one of the mentor's times after choosing them, and every second one has a
-    /// group session booked in the coming days, so My Mentor and the dashboard show sessions.
+    /// Students with a mentor had up to three 1:1 sessions at the mentor's times after choosing them (one each before
+    /// 26 Oct 2026), and every second one has a group session booked in the coming days, so My Mentor and the mentor's
+    /// dashboard, feedback and sessions show a history.
     /// </summary>
     private void AddMentorSessions()
     {
         var schedules = _content.Mentors.Mentors.ToDictionary(m => SeedIds.For("mentor", m.Key),
             m => (m.Schedule ?? []).SelectMany(d => d.Value.Select(t => (Day: d.Key, Time: TimeOnly.Parse(t)))).ToList());
         var today = DateOnly.FromDateTime(_now);
+        var takenAlone = new HashSet<(Guid MentorId, DateTime StartsUtc)>();
         foreach (var (assignment, index) in _seed.MentorAssignments.Select((a, i) => (a, i)))
         {
             if (!schedules.TryGetValue(assignment.MentorId, out var times) || times.Count == 0) continue;
@@ -807,13 +809,15 @@ internal sealed class DemoSeedBuilder
                 .Order().ToList();
 
             var past = slots.Where(s => s > assignment.StartedUtc && s.AddMinutes(MentorSession.DurationMinutes) < _now).ToList();
-            if (past.Count > 0)
+            for (var n = 0; n < Math.Min(3, past.Count); n++)
             {
-                var start = past[index % past.Count];
+                // The first one keeps its id from before, so a database loaded earlier is not given a second copy.
+                var start = past[(index + n * 2) % past.Count];
+                if (!takenAlone.Add((assignment.MentorId, start))) continue;
                 _seed.MentorSessions.Add(new MentorSession(assignment.MentorId, assignment.StudentId, MentorSessionType.OneToOne, start,
                     Min(assignment.StartedUtc.AddMinutes(30), start.AddDays(-1)))
                 {
-                    Id = SeedIds.For("mentor-session", $"{assignment.StudentId}/past"),
+                    Id = SeedIds.For("mentor-session", n == 0 ? $"{assignment.StudentId}/past" : $"{assignment.StudentId}/past-{n + 1}"),
                 });
             }
 

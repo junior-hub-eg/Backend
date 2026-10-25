@@ -11,10 +11,8 @@ namespace JuniorHub.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/admin")]
-//[Authorize(Roles = AdminRole)]
+[Authorize(Roles = AdminRole)]
 [AllowWithoutTrack]
-[AllowAnonymous]
-
 public sealed class AdminController : ControllerBase
 {
     private const string AdminRole = "Admin";

@@ -33,6 +33,16 @@ public sealed class MonitorController : ControllerBase
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 
     /// <summary>
+    /// The submissions of the squads the mentor monitors, newest first, with counts (review notes of 25 Oct 2026: the
+    /// Assignments page moves to the mentor). Filter by status: Submitted, InReview or Approved. Review with squads/{id}/review.
+    /// </summary>
+    [HttpGet("submissions")]
+    [ProducesResponseType<MentorSubmissionsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submissions(
+        [FromQuery] string? status, [FromServices] GetMentorSubmissionsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(status, cancellationToken)).ToActionResult(this);
+
+    /// <summary>
     /// Students of the mentor's track who have no mentor yet, oldest first (review notes of 25 Oct 2026). The screen after
     /// sign-up asks for two with limit=2.
     /// </summary>

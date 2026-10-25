@@ -68,6 +68,13 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] MoveStudentSquadRequest request, [FromServices] MoveStudentSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Squad submissions by track: the mentors review them, the admin follows how each track is doing.</summary>
+    [HttpGet("submissions/by-track")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Interns.TrackSubmissionsDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SubmissionsByTrack(
+        [FromServices] JuniorHub.Application.Interns.GetSubmissionsByTrackHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>Every announcement, pinned first, newest first.</summary>
     [HttpGet("announcements")]
     [ProducesResponseType<IReadOnlyList<AnnouncementDto>>(StatusCodes.Status200OK)]

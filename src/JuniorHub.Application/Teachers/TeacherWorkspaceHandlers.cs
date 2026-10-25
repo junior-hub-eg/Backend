@@ -645,6 +645,29 @@ public sealed class UpdateTeacherSettingsHandler(
     }
 }
 
+// ---------- Public booking page ----------
+
+public sealed record PublicOfficeHourDto(string Title, string? Location, DateTime StartUtc, DateTime EndUtc);
+
+public sealed record PublicTeacherDto(string FullName, string School, IReadOnlyList<SchoolSubject> Subjects, string? OfficeLocation, IReadOnlyList<PublicOfficeHourDto> OfficeHours);
+
+/// <summary>GET public/teachers/{slug}: the booking link's page — the teacher's office hours in the next two weeks.</summary>
+public sealed class GetPublicTeacherHandler(ITeacherWorkspaceRepository workspace, ITeachingRepository teaching, TimeProvider clock)
+{
+    public static readonly Error NotFound = new("TEACHER_LINK_NOT_FOUND", "This booking link does not exist.", ErrorType.NotFound);
+
+    public async Task<Result<PublicTeacherDto>> HandleAsync(string slug, CancellationToken cancellationToken)
+    {
+        var settings = await workspace.FindSettingsBySlugAsync((slug ?? "").Trim().ToLowerInvariant(), cancellationToken);
+        if (settings is null || await teaching.GetTeacherAsync(settings.Id, cancellationToken) is not { } teacher) return NotFound;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var hours = (await workspace.GetEventsAsync(teacher.Id, now, now.AddDays(14), cancellationToken))
+            .Where(e => e.Kind == TeacherEventKinds.OfficeHour)
+            .Select(e => new PublicOfficeHourDto(e.Title, e.Location, e.StartUtc, e.EndUtc)).ToList();
+        return new PublicTeacherDto(teacher.User.FullName, teacher.School.Name, teacher.SubjectList(), settings.OfficeLocation, hours);
+    }
+}
+
 // ---------- Telling the teacher ----------
 
 /// <summary>

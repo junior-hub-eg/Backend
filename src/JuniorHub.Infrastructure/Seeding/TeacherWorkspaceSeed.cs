@@ -118,6 +118,7 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
             if (teacherId is null) return;
             await FillClassworkAsync(profile, teacherId.Value, classes, students, now, cancellationToken);
             await FillWorkspaceAsync(profile, teacherId.Value, classes, students, now, cancellationToken);
+            await FillCurriculumAsync(profile, teacherId.Value, now, cancellationToken);
         }
         await FillGrammarAsync(school.Id, students, now, cancellationToken);
     }
@@ -256,6 +257,70 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
 
         if (!await db.TeacherSettings.AnyAsync(s => s.Id == teacherId, ct))
             db.TeacherSettings.Add(new TeacherSettings { Id = teacherId, BookingSlug = p.Key, OfficeLocation = p == Mona ? "مكتب المعلمات، الدور الثاني" : "Teachers' room, 2nd floor", UpdatedUtc = now });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Units of the teacher's own Grade 9 curriculum (lessons and practice problems), once per teacher.</summary>
+    private async Task FillCurriculumAsync(Profile p, Guid teacherId, DateTime now, CancellationToken ct)
+    {
+        if (await db.CurriculumUnits.AnyAsync(u => u.TeacherId == teacherId, ct)) return;
+        (string Ar, string En, string? Summary, (string Ar, string En, string Statement, string Difficulty, string Answer)[] Problems)[] lessons;
+        string subject, unitAr, unitEn, descAr, descEn;
+        if (p == Mona)
+        {
+            (subject, unitAr, unitEn, descAr, descEn) = ("Language", "النواسخ: كان وإنّ وأخواتهما", "Kana, Inna and their sisters",
+                "كيف تغيّر النواسخ إعراب الجملة الاسمية", "How the abrogating words change the nominal sentence");
+            lessons =
+            [
+                ("كان وأخواتها", "Kana and its sisters", "ترفع المبتدأ ويسمى اسمها، وتنصب الخبر ويسمى خبرها.",
+                [
+                    ("إعراب اسم كان", "The subject of kana", "أعرب كلمة (الجوُّ) في: كان الجوُّ جميلًا.", "Beginner", "اسم كان مرفوع"),
+                    ("إعراب خبر أصبح", "The predicate of asbaha", "أعرب كلمة (مجتهدًا) في: أصبح الطالبُ مجتهدًا.", "Intermediate", "خبر أصبح منصوب"),
+                ]),
+                ("إنّ وأخواتها", "Inna and its sisters", "تنصب المبتدأ ويسمى اسمها، وترفع الخبر ويسمى خبرها.",
+                [
+                    ("إعراب اسم إنّ", "The subject of inna", "أعرب كلمة (العلمَ) في: إنّ العلمَ نورٌ.", "Beginner", "اسم إنّ منصوب"),
+                    ("خبر إنّ جملة", "A sentence as the predicate", "ما خبر إنّ في: إنّ النجاحَ يحتاجُ إلى الاجتهاد؟", "Advanced", "جملة يحتاج في محل رفع خبر إنّ"),
+                ]),
+                ("المبتدأ والخبر: مراجعة", "Subject and predicate: review", "مراجعة قبل الاختبار القصير.",
+                [
+                    ("حدّد المبتدأ", "Find the subject", "حدّد المبتدأ في: العلمُ نورٌ.", "Beginner", "العلم"),
+                ]),
+            ];
+        }
+        else
+        {
+            (subject, unitAr, unitEn, descAr, descEn) = ("Math", "المعادلات الخطية", "Linear equations",
+                "حل المعادلات من خطوة وخطوتين", "Solving one- and two-step equations");
+            lessons =
+            [
+                ("معادلات من خطوة واحدة", "One-step equations", "Isolate x with one operation.",
+                [
+                    ("حل x + 5 = 12", "Solve x + 5 = 12", "Find x when x + 5 = 12.", "Beginner", "7"),
+                    ("حل 3x = 21", "Solve 3x = 21", "Find x when 3x = 21.", "Beginner", "7"),
+                ]),
+                ("معادلات من خطوتين", "Two-step equations", "Undo addition first, then multiplication.",
+                [
+                    ("حل 2x - 3 = 11", "Solve 2x - 3 = 11", "Find x when 2x - 3 = 11.", "Intermediate", "7"),
+                    ("حل 5x + 4 = 3x + 10", "Solve 5x + 4 = 3x + 10", "Find x when 5x + 4 = 3x + 10.", "Advanced", "3"),
+                ]),
+            ];
+        }
+
+        var unit = new CurriculumUnit(teacherId, subject, Grade, unitAr, unitEn, descAr, descEn, 1, "Published", now.AddDays(-20));
+        db.CurriculumUnits.Add(unit);
+        for (var l = 0; l < lessons.Length; l++)
+        {
+            var x = lessons[l];
+            var lesson = new CurriculumLesson(unit.Id, x.Ar, x.En, x.Summary, x.Summary, l + 1, "Published", now.AddDays(-20 + l));
+            db.CurriculumLessons.Add(lesson);
+            for (var q = 0; q < x.Problems.Length; q++)
+            {
+                var pr = x.Problems[q];
+                db.CurriculumProblems.Add(new CurriculumProblem(lesson.Id, pr.Ar, pr.En, pr.Statement, pr.Statement, pr.Difficulty,
+                    x.En, "[]", pr.Answer, "[]", "[]", null, null, q + 1, now.AddDays(-20 + l)));
+            }
+        }
         await db.SaveChangesAsync(ct);
     }
 

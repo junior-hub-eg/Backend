@@ -244,6 +244,7 @@ public static class DependencyInjection
         services.AddScoped<Teachers.PostStudentChannelMessageHandler>();
         services.AddScoped<Teachers.GetStudentCalendarHandler>();
         services.AddScoped<Teachers.TeacherNotifier>();
+        services.AddScoped<Teachers.GetPublicTeacherHandler>();
         services.AddScoped<TeachingAi.AskGrammarHandler>();
         services.AddScoped<TeachingAi.GetAdminGrammarTopicsHandler>();
         services.AddScoped<TeachingAi.CreateGrammarTopicHandler>();

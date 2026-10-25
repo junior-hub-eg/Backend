@@ -173,6 +173,9 @@ public sealed class TeacherWorkspaceApiTests
 
         var settings = await OkAsync(await client.GetAsync("/api/v1/teacher/settings", mona));
         Assert.Equal("mona-hassan", settings.GetProperty("bookingSlug").GetString());
+        var page = await OkAsync(await client.GetAsync("/api/v1/public/teachers/mona-hassan"));
+        Assert.Equal("Mona Hassan", page.GetProperty("fullName").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/public/teachers/nobody-here")).StatusCode);
         var taken = await SendAsync(client, HttpMethod.Put, "/api/v1/teacher/settings", nour, new { bookingSlug = "mona-hassan" });
         Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
         var saved = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/teacher/settings", mona, new { bookingSlug = "ms-mona", notifyMessages = false }));
@@ -283,5 +286,27 @@ public sealed class TeacherWorkspaceApiTests
         // Nour still wants questions, and the class is hers too.
         var nourId = (await db.Users.SingleAsync(u => u.Email == TeacherWorkspaceSeed.TeacherEmail)).Id;
         Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == nourId && n.Type == JuniorHub.Domain.Enums.NotificationType.StudentQuestionAsked));
+    }
+
+    [Fact]
+    public async Task Each_teacher_has_their_own_curriculum_and_edits_only_their_units()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        var mona = await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail);
+        var nour = await client.LoginForTokenAsync(TeacherWorkspaceSeed.TeacherEmail);
+
+        var arabic = await OkAsync(await client.GetAsync("/api/v1/teacher/curriculum?subject=Language&grade=9", mona));
+        Assert.True(arabic.GetArrayLength() > 0);
+        Assert.True(arabic[0].GetProperty("lessons").GetArrayLength() > 0);
+        // "Math" also finds the shared units stored as "mathematics".
+        Assert.True((await OkAsync(await client.GetAsync("/api/v1/teacher/curriculum?subject=Math", nour))).GetArrayLength() > 0);
+
+        var unit = arabic[0];
+        var edit = await SendAsync(client, HttpMethod.Put, $"/api/v1/teacher/curriculum/units/{unit.GetProperty("id").GetGuid()}", nour, new
+        {
+            titleAr = "x", titleEn = "x", descriptionAr = (string?)null, descriptionEn = (string?)null, orderIndex = 1, status = "Published",
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
     }
 }

@@ -29,6 +29,9 @@ internal sealed class TeacherWorkspaceRepository(JuniorHubDbContext db) : ITeach
     public Task<TeacherSettings?> FindSettingsAsync(Guid teacherId, CancellationToken cancellationToken) =>
         db.TeacherSettings.SingleOrDefaultAsync(s => s.Id == teacherId, cancellationToken);
 
+    public Task<TeacherSettings?> FindSettingsBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        db.TeacherSettings.AsNoTracking().SingleOrDefaultAsync(s => s.BookingSlug == slug, cancellationToken);
+
     public Task<bool> SlugTakenAsync(string slug, Guid teacherId, CancellationToken cancellationToken) =>
         db.TeacherSettings.AnyAsync(s => s.BookingSlug == slug && s.Id != teacherId, cancellationToken);
 

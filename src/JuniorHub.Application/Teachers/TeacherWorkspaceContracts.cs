@@ -24,6 +24,7 @@ public interface ITeacherWorkspaceRepository
     Task<TeacherEvent?> FindEventAsync(Guid eventId, CancellationToken cancellationToken);
     Task<TeacherSettings?> FindSettingsAsync(Guid teacherId, CancellationToken cancellationToken);
     Task<bool> SlugTakenAsync(string slug, Guid teacherId, CancellationToken cancellationToken);
+    Task<TeacherSettings?> FindSettingsBySlugAsync(string slug, CancellationToken cancellationToken);
     Task<IReadOnlyList<StudentNudge>> GetNudgesAsync(Guid teacherId, DateTime sinceUtc, CancellationToken cancellationToken);
 
     /// <summary>The first parent or guardian of each student, by student id.</summary>

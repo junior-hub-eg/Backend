@@ -11,7 +11,10 @@ internal sealed class TeacherCurriculumRepository(JuniorHubDbContext db) : ITeac
     {
         var unitQuery = db.CurriculumUnits.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(subject))
-            unitQuery = unitQuery.Where(u => u.Subject == subject);
+        {
+            var names = CurriculumSubjects.Names(subject);
+            unitQuery = unitQuery.Where(u => names.Contains(u.Subject.ToLower()));
+        }
         if (grade.HasValue)
             unitQuery = unitQuery.Where(u => u.Grade == grade.Value);
 
@@ -312,7 +315,10 @@ internal sealed class TeacherCurriculumRepository(JuniorHubDbContext db) : ITeac
     {
         var unitQuery = db.CurriculumUnits.AsNoTracking().Where(u => u.Status == "Published");
         if (!string.IsNullOrWhiteSpace(subject))
-            unitQuery = unitQuery.Where(u => u.Subject == subject.ToLower());
+        {
+            var names = CurriculumSubjects.Names(subject);
+            unitQuery = unitQuery.Where(u => names.Contains(u.Subject.ToLower()));
+        }
         if (grade.HasValue)
             unitQuery = unitQuery.Where(u => u.Grade == grade.Value);
 
@@ -534,5 +540,26 @@ internal sealed class TeacherCurriculumRepository(JuniorHubDbContext db) : ITeac
             teacherDtos,
             publishedUnits,
             assignmentDtos);
+    }
+}
+
+/// <summary>
+/// Units are stored with the subject as typed ("mathematics" in the shared seed, "Math" from the teacher pages); these
+/// are the names that mean the same school subject.
+/// </summary>
+internal static class CurriculumSubjects
+{
+    private static readonly string[][] Same =
+    [
+        ["math", "mathematics", "maths"],
+        ["language", "arabic", "arabic language"],
+        ["science"],
+        ["physics"],
+    ];
+
+    public static List<string> Names(string subject)
+    {
+        var s = subject.Trim().ToLowerInvariant();
+        return (Same.FirstOrDefault(g => g.Contains(s)) ?? [s]).ToList();
     }
 }

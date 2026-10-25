@@ -7,7 +7,7 @@ namespace JuniorHub.Infrastructure.Persistence.Repositories;
 
 internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquadsRepository
 {
-    public async Task<AdminSquadDetailDto?> GetSquadDetailAsync(Guid squadId, CancellationToken cancellationToken)
+    public async Task<AdminSquadFullDto?> GetSquadDetailAsync(Guid squadId, CancellationToken cancellationToken)
     {
         var squad = await db.Squads.AsNoTracking().Where(s => s.Id == squadId)
             .Select(s => new
@@ -51,7 +51,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
         var seatCounts = Squad.ParseSeats(squad.Seats);
         var seats = seatCounts.Select(s => new AdminSeatDto(s.Key, s.Value, members.Count(m => m.Role == s.Key))).ToList();
 
-        return new AdminSquadDetailDto(
+        return new AdminSquadFullDto(
             squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription, squad.Level,
             AdminRules.SquadStatus(squad.ProjectStatus, seatCounts.Count > 0, squad.ProjectRevealedUtc != null),
             monitor, progress, seats,

@@ -1,0 +1,34 @@
+using JuniorHub.Domain.People;
+using JuniorHub.Domain.Teaching;
+
+namespace JuniorHub.Application.TeachingAi;
+
+/// <summary>Data of the video-to-subject links and the grammar coach (review notes of 25 Oct 2026).</summary>
+public interface ITeachingAiRepository
+{
+    Task<IReadOnlyList<TrackVideoRow>> GetTrackVideosAsync(CancellationToken cancellationToken);
+    Task<TrackVideoRow?> GetTrackVideoAsync(Guid videoId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<VideoSubjectLink>> GetLinksByTeacherAsync(Guid teacherId, CancellationToken cancellationToken);
+    /// <summary>Links of the teachers of this school and grade, newest first.</summary>
+    Task<IReadOnlyList<VideoSubjectLink>> GetLinksForAsync(Guid schoolId, int grade, CancellationToken cancellationToken);
+    Task<VideoSubjectLink?> FindLinkAsync(Guid linkId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<VideoLinkCheck>> GetChecksAsync(Guid studentId, IReadOnlyCollection<Guid> linkIds, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<GrammarPassage>> GetPassagesByOwnerAsync(Guid ownerId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<GrammarPassage>> GetPublishedPassagesAsync(Guid schoolId, int grade, CancellationToken cancellationToken);
+    Task<GrammarPassage?> FindPassageAsync(Guid passageId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<GrammarProgress>> GetProgressAsync(Guid studentId, CancellationToken cancellationToken);
+    Task<GrammarProgress?> FindProgressAsync(Guid studentId, string topicKey, CancellationToken cancellationToken);
+    Task<GrammarExercise?> FindExerciseAsync(Guid exerciseId, Guid studentId, CancellationToken cancellationToken);
+
+    /// <summary>Tracked, to award XP.</summary>
+    Task<Student?> FindStudentAsync(Guid studentId, CancellationToken cancellationToken);
+    Task<bool> HasXpAsync(Guid studentId, Domain.Enums.XpReason reason, Guid sourceId, CancellationToken cancellationToken);
+
+    void Add(object entity);
+    void Remove(object entity);
+}
+
+public sealed record TrackVideoRow(Guid Id, string TrackCode, string TrackName, string Title, string FileUrl, string? PosterUrl, int DurationSeconds);

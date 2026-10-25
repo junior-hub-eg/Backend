@@ -85,6 +85,8 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRequestsRepository, AdminRequestsRepository>();
         services.AddScoped<IMentorPoolRepository, MentorPoolRepository>();
+        services.AddScoped<JuniorHub.Application.Teachers.IStudentPracticeReader, StudentPracticeReader>();
+        services.AddScoped<JuniorHub.Application.TeachingAi.ITeachingAiRepository, TeachingAiRepository>();
         services.AddScoped<IMentorTrackRequestRepository, MentorTrackRequestRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminSquadsRepository, AdminSquadsRepository>();
         services.AddScoped<JuniorHub.Application.Platform.IAnnouncementRepository, AnnouncementRepository>();
@@ -138,6 +140,7 @@ public static class DependencyInjection
         services.AddScoped<IHubReader, HubReader>();
 
         AddAssistant(services, configuration, isProduction);
+        AddTeachingAi(services, configuration, isProduction);
 
         return services;
     }
@@ -173,6 +176,38 @@ public static class DependencyInjection
         else
         {
             services.AddSingleton<IAssistantAiClient, MockAssistantAiClient>();
+        }
+    }
+
+    /// <summary>
+    /// The teaching AI (review notes of 25 Oct 2026): the mock in development and tests; over HTTP once TeachingAi:BaseUrl
+    /// and TeachingAi:SigningKeyPem are set; in Production without them the features answer AI_UNAVAILABLE.
+    /// </summary>
+    private static void AddTeachingAi(IServiceCollection services, IConfiguration configuration, bool isProduction)
+    {
+        services.AddOptions<JuniorHub.Infrastructure.TeachingAi.TeachingAiOptions>()
+            .Bind(configuration.GetSection(JuniorHub.Infrastructure.TeachingAi.TeachingAiOptions.SectionName)).ValidateDataAnnotations();
+        var ai = configuration.GetSection(JuniorHub.Infrastructure.TeachingAi.TeachingAiOptions.SectionName)
+            .Get<JuniorHub.Infrastructure.TeachingAi.TeachingAiOptions>() ?? new JuniorHub.Infrastructure.TeachingAi.TeachingAiOptions();
+        var configured = !string.IsNullOrWhiteSpace(ai.BaseUrl) && !string.IsNullOrWhiteSpace(ai.SigningKeyPem);
+        var http = ai.Mode == JuniorHub.Infrastructure.TeachingAi.TeachingAiMode.Http;
+
+        if (configured && (http || isProduction))
+        {
+            services.AddSingleton<JuniorHub.Infrastructure.TeachingAi.TeachingTokenSigner>();
+            services.AddHttpClient<JuniorHub.Application.TeachingAi.ITeachingAiClient, JuniorHub.Infrastructure.TeachingAi.HttpTeachingAiClient>(client =>
+            {
+                client.BaseAddress = new Uri(ai.BaseUrl!.TrimEnd('/') + "/");
+                client.Timeout = Timeout.InfiniteTimeSpan;
+            });
+        }
+        else if (isProduction || http)
+        {
+            services.AddSingleton<JuniorHub.Application.TeachingAi.ITeachingAiClient, JuniorHub.Infrastructure.TeachingAi.UnavailableTeachingAiClient>();
+        }
+        else
+        {
+            services.AddSingleton<JuniorHub.Application.TeachingAi.ITeachingAiClient, JuniorHub.Infrastructure.TeachingAi.MockTeachingAiClient>();
         }
     }
 

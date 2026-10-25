@@ -11,5 +11,11 @@ public enum XpReason
     ProjectCompleted,
 
     /// <summary>A course level's exam passed for the first time.</summary>
-    LevelExamPassed
+    LevelExamPassed,
+    /// <summary>The Quick Check after a track video the teacher linked to their subject (25 Oct 2026).</summary>
+    VideoLinkChecked,
+    /// <summary>A grammar coach sentence parsed right (25 Oct 2026).</summary>
+    GrammarSentenceRight,
+    /// <summary>A grammar topic's Quick Check finished (25 Oct 2026).</summary>
+    GrammarQuickCheck,
 }

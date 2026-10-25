@@ -70,6 +70,12 @@ Team logins in the seed: set `Seed__Accounts__0__Email`, `Seed__Accounts__0__Ful
 (then `__1__`, ...) on the server or with user-secrets, never in appsettings. Each account is loaded with the seed (or a reset)
 like the demo student: Grade 9 in the demo school, in Code Hunters with three tasks of its own, and no track yet.
 
+Showcase data (live server, 26 Oct 2026): with `Showcase:Enabled` (on in appsettings.Production.json) the API adds, after
+start-up and only where missing, the demo school with its 60 students, squads and history, the demo mentors' and teacher's
+workspaces, and a full workspace (demo students of their track, sessions, feedback, messages, squads to monitor) for each
+real mentor in `Showcase:MentorEmails`. Nothing is deleted or overwritten. The demo students sign in with
+`Seed:StudentPassword` when it is set on the server; otherwise nobody can sign in as them.
+
 Admin login (admin pages, 23 Oct 2026): the main admin (the owner) is `Seed:Admin:Email` in appsettings.json
 (junorhub@gmail.com). Its password is never committed: set `Seed__Admin__Password` on the server, or
 `dotnet user-secrets set "Seed:Admin:Password" "<password>" --project src/JuniorHub.Api`. At start-up, in every environment,

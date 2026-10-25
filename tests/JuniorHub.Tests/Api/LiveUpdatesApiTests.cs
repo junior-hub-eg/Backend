@@ -10,7 +10,7 @@ namespace JuniorHub.Tests.Api;
 /// <summary>FR-INT-05: a moved task reaches open pages within 2 seconds.</summary>
 public sealed class LiveUpdatesApiTests
 {
-    private static readonly TimeSpan Within = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan Within = LiveReady.Within;
 
     private static HubConnection Connect(ApiFactory factory, string? token) =>
         new HubConnectionBuilder()
@@ -40,12 +40,12 @@ public sealed class LiveUpdatesApiTests
         await using var squadPage = Connect(factory, token);
         var squadTask = Listen(squadPage, "TaskUpdated");
         var squadLeaderboard = Listen(squadPage, "LeaderboardUpdated");
-        await squadPage.StartAsync();
+        await squadPage.StartLiveAsync();
 
         await using var otherSquadPage = Connect(factory, otherSquadToken);
         var otherTask = Listen(otherSquadPage, "TaskUpdated");
         var otherLeaderboard = Listen(otherSquadPage, "LeaderboardUpdated");
-        await otherSquadPage.StartAsync();
+        await otherSquadPage.StartLiveAsync();
 
         var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
         var taskId = board.GetProperty("columns").EnumerateArray().SelectMany(c => c.GetProperty("tasks").EnumerateArray())

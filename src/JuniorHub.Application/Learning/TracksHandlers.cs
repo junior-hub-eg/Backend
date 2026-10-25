@@ -30,6 +30,25 @@ public sealed class GetTracksHandler(ICurrentStudent currentStudent, ILearningRe
     }
 }
 
+public sealed record PublicTrackDto(
+    string Code,
+    string Name,
+    string ShortDescription,
+    string IconKey,
+    bool HasLessons,
+    int VideoCount);
+
+/// <summary>Public tracks catalog for /courses and public visitors (Section 6).</summary>
+public sealed class GetPublicTracksHandler(ILearningRepository learning)
+{
+    public async Task<IReadOnlyList<PublicTrackDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var tracks = await learning.GetTracksAsync(cancellationToken);
+        return tracks.Select(t => new PublicTrackDto(
+            t.Code, t.Name, t.ShortDescription, t.IconKey, t.HasLessons, t.VideoCount)).ToList();
+    }
+}
+
 /// <summary>FR-TRK-02: a track's videos with the student's progress, and its quiz without answers.</summary>
 public sealed class GetTrackHandler(ICurrentStudent currentStudent, ILearningRepository learning)
 {

@@ -17,7 +17,19 @@ public interface ILiveUpdates
 
     /// <summary>"ChatMessage" to the squad for the group chat, or to the two people of a private chat.</summary>
     Task ChatMessageAsync(Guid squadId, ChatMessageEvent message, CancellationToken cancellationToken);
+
+    /// <summary>"NotificationReceived" to a specific user (student, mentor, admin).</summary>
+    Task NotificationReceivedAsync(Guid recipientId, NotificationEvent notification, CancellationToken cancellationToken);
 }
+
+public sealed record NotificationEvent(
+    Guid Id,
+    string Type,
+    string? TextAr,
+    string? TextEn,
+    string? Link,
+    string? ExtraText,
+    DateTime CreatedUtc);
 
 public sealed record TaskUpdatedEvent(Guid TaskId, string Status, Guid? AssigneeStudentId, SprintProgressDto Sprint);
 

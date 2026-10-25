@@ -16,4 +16,10 @@ public sealed class SeedOptions
     /// user-secrets, never in appsettings: Seed__Accounts__0__Email, Seed__Accounts__0__FullName, Seed__Accounts__0__Password.
     /// </summary>
     public List<SeedAccount> Accounts { get; init; } = [];
+
+    /// <summary>
+    /// The admin account (see <see cref="AdminAccount"/>). Set it on the server or with user-secrets, never in appsettings:
+    /// Seed__Admin__Email, Seed__Admin__Password and, optionally, Seed__Admin__FullName.
+    /// </summary>
+    public SeedAdmin? Admin { get; init; }
 }

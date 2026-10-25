@@ -28,6 +28,8 @@ public sealed class FakeDemoDataService : IDemoDataService
 
     public Task<bool> SeedAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
 
+    public Task<bool> EnsureAdminAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
+
     public Task ResetAsync(CancellationToken cancellationToken = default)
     {
         Resets++;

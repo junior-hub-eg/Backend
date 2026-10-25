@@ -36,7 +36,7 @@ public sealed class CatalogApiFactory(params (SquadRole Role, int Count)[] seats
 /// </summary>
 public sealed class ProjectRevealApiTests
 {
-    private static readonly TimeSpan Within = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan Within = LiveReady.Within;
 
     [Fact]
     public async Task Every_project_lists_its_seats_by_level()
@@ -161,7 +161,7 @@ public sealed class ProjectRevealApiTests
             .Build();
         var heard = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         page.On<JsonElement>("SquadUpdated", update => heard.TrySetResult(update));
-        await page.StartAsync();
+        await page.StartLiveAsync();
 
         await JoinAsync(client, builder);
 

@@ -66,6 +66,44 @@ public sealed class GetMentorsHandler(ICurrentStudent currentStudent, IMentorshi
     }
 }
 
+/// <summary>Public mentor browse (Section 6): active mentors filtered by track, min experience, search term.</summary>
+public sealed class GetPublicMentorsHandler(IMentorshipRepository mentorship)
+{
+    public async Task<Result<IReadOnlyList<MentorDto>>> HandleAsync(
+        string? track,
+        int? minExperience,
+        string? search,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyCollection<Guid>? trackIds = null;
+        if (!string.IsNullOrWhiteSpace(track))
+        {
+            var trackId = await mentorship.GetTrackIdAsync(track, cancellationToken);
+            if (trackId is null) return MentorshipErrors.TrackNotFound;
+            trackIds = [trackId.Value];
+        }
+
+        var mentors = await mentorship.GetMentorsAsync(trackIds, cancellationToken);
+
+        if (minExperience.HasValue)
+        {
+            mentors = mentors.Where(m => m.YearsOfExperience >= minExperience.Value).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim();
+            mentors = mentors.Where(m =>
+                m.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Skills.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Bio.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return mentors.Select(m => MentorDto.From(m, isMine: false)).ToList();
+    }
+}
+
 /// <summary>FR-MEN-02: a mentor's profile with how many students they mentor now.</summary>
 public sealed class GetMentorHandler(ICurrentStudent currentStudent, IMentorshipRepository mentorship)
 {
@@ -175,13 +213,17 @@ public sealed record MentorDto(
     Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
     IReadOnlyList<string> Languages, string Availability, string Bio, IReadOnlyList<string> Skills, bool IsMyMentor)
 {
-    internal static MentorDto From(MentorInfo m, bool isMine) => new(m.Id, m.FullName, m.Title, m.TrackCode, m.PhotoUrl, m.YearsOfExperience,
+    public static MentorDto From(MentorInfo m, bool isMine) => new(m.Id, m.FullName, m.Title, m.TrackCode, m.PhotoUrl, m.YearsOfExperience,
         m.Rating, Split(m.Languages), m.Availability, m.Bio, Split(m.Skills), isMine);
 
     private static string[] Split(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
-public sealed record MentorProfileDto(MentorDto Mentor, int CurrentStudents)
+/// <param name="MeetingLink">The mentor's own fixed meeting link; only on /monitor/me.</param>
+/// <param name="MentoringLevel">The level of students the mentor prefers; only on /monitor/me.</param>
+/// <param name="BookingWindowWeeks">How far ahead students can book; only on /monitor/me.</param>
+public sealed record MentorProfileDto(
+    MentorDto Mentor, int CurrentStudents, string? MeetingLink = null, Domain.Enums.MentoringLevel? MentoringLevel = null, int? BookingWindowWeeks = null)
 {
     public Guid Id => Mentor.Id;
     public string Bio => Mentor.Bio;

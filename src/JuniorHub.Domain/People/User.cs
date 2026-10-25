@@ -4,7 +4,7 @@ using JuniorHub.Domain.Enums;
 namespace JuniorHub.Domain.People;
 
 /// <summary>
-/// A login account: a student, or a mentor (who also monitors squads). Password hashing is done outside the Domain;
+/// A login account: a student, a mentor (who also monitors squads), or the admin. Password hashing is done outside the Domain;
 /// this entity only stores the hash.
 /// </summary>
 public sealed class User : Entity
@@ -36,18 +36,29 @@ public sealed class User : Entity
     public static User CreateMentor(Guid mentorId, string email, string passwordHash, string fullName, DateTime createdUtc) =>
         new(mentorId, email, passwordHash, fullName, createdUtc) { Role = UserRole.Mentor };
 
+    /// <summary>The admin account (23 Oct 2026), seeded from the server settings. It has no student or mentor profile.</summary>
+    public static User CreateAdmin(Guid id, string email, string passwordHash, string fullName, DateTime createdUtc) =>
+        new(id, email, passwordHash, fullName, createdUtc) { Role = UserRole.Admin };
+
     /// <summary>An account the school created. It has no password until the student activates it.</summary>
     public static User CreateForSchool(Guid id, string email, string fullName, DateTime createdUtc) =>
         new(id, email, fullName, createdUtc) { Status = UserStatus.PendingActivation };
 
-    /// <summary>A self-registered account. It becomes active when the email code is confirmed.</summary>
-    public static User Register(Guid id, string email, string passwordHash, string fullName, string phone, DateTime createdUtc)
+    /// <summary>
+    /// A self-registered account: a student, a mentor or a teacher (23 Oct 2026). A student becomes active when the email
+    /// code is confirmed; a mentor or teacher then waits for the admin's approval.
+    /// </summary>
+    public static User Register(
+        Guid id, string email, string passwordHash, string fullName, string phone, DateTime createdUtc, UserRole role = UserRole.Student)
     {
         if (string.IsNullOrWhiteSpace(passwordHash)) throw new ArgumentException("Password hash is required.", nameof(passwordHash));
+        if (role is not (UserRole.Student or UserRole.Mentor or UserRole.Teacher))
+            throw new ArgumentOutOfRangeException(nameof(role), "Only students, mentors and teachers can sign up.");
         return new User(id, email, fullName, createdUtc)
         {
             PasswordHash = passwordHash,
             Phone = phone.Trim(),
+            Role = role,
             Status = UserStatus.PendingEmailConfirmation,
         };
     }
@@ -58,6 +69,7 @@ public sealed class User : Entity
     /// <summary>Empty while a school-created account waits for activation.</summary>
     public string? PasswordHash { get; private set; }
     public UserRole Role { get; private set; }
+    public Guid? CustomRoleId { get; set; }
     public string FullName { get; private set; } = "";
 
     /// <summary>Given at self-registration. Not in JH-DCS §8; kept by product decision of 15 Oct 2026.</summary>
@@ -84,13 +96,30 @@ public sealed class User : Entity
         Status = UserStatus.Active;
     }
 
-    /// <summary>A self-registered account confirmed its email code.</summary>
+    /// <summary>A self-registered account confirmed its email code. A mentor or teacher then waits for the admin.</summary>
     public void ConfirmEmail()
     {
         if (Status != UserStatus.PendingEmailConfirmation)
             throw new DomainException("EMAIL_ALREADY_CONFIRMED", "This email is already confirmed. Please sign in.");
+        Status = Role == UserRole.Student ? UserStatus.Active : UserStatus.PendingApproval;
+    }
+
+    /// <summary>The admin accepts a mentor or teacher who signed up.</summary>
+    public void Approve()
+    {
+        if (Status != UserStatus.PendingApproval) throw NotWaiting();
         Status = UserStatus.Active;
     }
+
+    /// <summary>The admin turns down a mentor or teacher who signed up. The account can no longer sign in.</summary>
+    public void Reject()
+    {
+        if (Status != UserStatus.PendingApproval) throw NotWaiting();
+        Status = UserStatus.Rejected;
+    }
+
+    private static DomainException NotWaiting() =>
+        new("NOT_WAITING_FOR_APPROVAL", "This account is not waiting for approval.");
 
     /// <summary>A new password after "Forgot password". It also lifts any lockout.</summary>
     public void ChangePassword(string passwordHash)
@@ -122,4 +151,6 @@ public sealed class User : Entity
         LockoutEndUtc = null;
         LastLoginUtc = nowUtc;
     }
+
+    public void ChangeRole(UserRole role) => Role = role;
 }

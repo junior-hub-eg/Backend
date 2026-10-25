@@ -8,6 +8,7 @@ using JuniorHub.Application.Common;
 using JuniorHub.Application.Interns;
 using JuniorHub.Infrastructure;
 using JuniorHub.Infrastructure.Auth;
+using JuniorHub.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,8 @@ builder.Services
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
 builder.Services.AddScoped<ICurrentMentor, HttpCurrentMentor>();
+builder.Services.AddScoped<ICurrentAdmin, HttpCurrentAdmin>();
+builder.Services.AddScoped<JuniorHub.Application.Teachers.ICurrentTeacher, HttpCurrentTeacher>();
 
 // Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -155,11 +158,35 @@ if (app.Services.GetRequiredService<IOptions<DemoOptions>>().Value is { Enabled:
     app.Logger.LogInformation(loaded ? "Database prepared and demo data loaded." : "Database prepared; existing data kept.");
 }
 
+// Production can initialize public catalog content without creating demo accounts or activity.
+// The operation is atomic and only runs while the tracks table is empty; it never resets user data.
+if (!app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
+    && app.Configuration.GetValue<bool>("CatalogSeed:Enabled"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var loaded = await scope.ServiceProvider.GetRequiredService<CatalogDataService>().SeedIfEmptyAsync();
+    app.Logger.LogInformation(loaded ? "Catalog data loaded." : "Catalog data already exists; nothing was changed.");
+}
+
+// The admin account (Seed:Admin, 23 Oct 2026) is added at start-up in every environment when it is set and missing,
+// so the live server, which has no demo seed, gets it too. A failure is logged and does not stop the site.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    if (await scope.ServiceProvider.GetRequiredService<IDemoDataService>().EnsureAdminAsync())
+        app.Logger.LogInformation("Admin account added from Seed:Admin.");
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not add the admin account from Seed:Admin.");
+}
+
 app.UseExceptionHandler();
 app.UseSwaggerOutsideProduction();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<MaintenanceMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

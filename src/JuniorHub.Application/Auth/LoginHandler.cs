@@ -9,8 +9,9 @@ using JuniorHub.Domain.People;
 namespace JuniorHub.Application.Auth;
 
 /// <summary>
-/// FR-AUTH-01 to FR-AUTH-04: log a student, mentor or the admin in with email and password. The admin login page passes
-/// adminOnly, so a student or mentor cannot sign in there.
+/// FR-AUTH-01 to FR-AUTH-04: log a student, mentor, teacher or the admin in with email and password. The admin login page
+/// passes adminOnly, so a student or mentor cannot sign in there; the main login does not sign the admin in (separate
+/// systems, 26 Oct 2026).
 /// </summary>
 public sealed class LoginHandler(
     IValidator<LoginRequest> validator,
@@ -46,6 +47,7 @@ public sealed class LoginHandler(
         if (user.Status == UserStatus.PendingApproval) return AuthErrors.AccountPendingApproval;
         if (user.Status == UserStatus.Rejected) return AuthErrors.AccountRejected;
         if (adminOnly && user.Role != UserRole.Admin) return AuthErrors.NotAnAdmin;
+        if (!adminOnly && user.Role == UserRole.Admin) return AuthErrors.InvalidCredentials;
 
         var response = await AuthResponses.ForAsync(user, students, mentors, adminOwner, teachers, tokens.CreateAccessToken(user, now), cancellationToken);
         if (response is null) return AuthErrors.NotAStudent;

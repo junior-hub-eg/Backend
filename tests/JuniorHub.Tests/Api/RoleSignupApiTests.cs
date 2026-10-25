@@ -66,7 +66,7 @@ public sealed class RoleSignupApiTests(ApiFactory factory) : IClassFixture<ApiFa
 
         Assert.Equal(8, options.GetProperty("tracks").GetArrayLength());
         Assert.True(options.GetProperty("schools").GetArrayLength() > 0);
-        Assert.Equal(["Math", "Science", "Physics", "Language"], options.GetProperty("subjects").EnumerateArray().Select(s => s.GetString()));
+        Assert.Equal(["Math", "Science", "Physics", "Language", "Biology", "Chemistry"], options.GetProperty("subjects").EnumerateArray().Select(s => s.GetString()));
         Assert.Equal(12, options.GetProperty("grades").GetArrayLength());
     }
 

@@ -16,7 +16,9 @@ internal sealed class TeachingAiRepository(JuniorHubDbContext db) : ITeachingAiR
         await Videos().ToListAsync(cancellationToken);
 
     public Task<TrackVideoRow?> GetTrackVideoAsync(Guid videoId, CancellationToken cancellationToken) =>
-        Videos().SingleOrDefaultAsync(v => v.Id == videoId, cancellationToken);
+        db.TrackVideos.AsNoTracking().Where(v => v.Id == videoId)
+            .Select(v => new TrackVideoRow(v.Id, v.Track.Code, v.Track.Name, v.Title, v.FileUrl, v.PosterUrl, v.DurationSeconds))
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<VideoSubjectLink>> GetLinksByTeacherAsync(Guid teacherId, CancellationToken cancellationToken) =>
         await db.VideoSubjectLinks.AsNoTracking().Where(l => l.TeacherId == teacherId).OrderByDescending(l => l.CreatedUtc).ToListAsync(cancellationToken);

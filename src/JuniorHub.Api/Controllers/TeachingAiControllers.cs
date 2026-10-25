@@ -1,0 +1,140 @@
+using JuniorHub.Api.Http;
+using JuniorHub.Application.TeachingAi;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace JuniorHub.Api.Controllers;
+
+/// <summary>
+/// The teacher's side of the AI features (review notes of 25 Oct 2026): linking track videos to their subject, and grammar
+/// passages they photograph, review and publish. AI_UNAVAILABLE (503) when the AI service cannot answer.
+/// </summary>
+[ApiController]
+[Route("api/v1/teacher")]
+[Authorize(Roles = "Teacher")]
+[AllowWithoutTrack]
+public sealed class TeacherTeachingAiController : ControllerBase
+{
+    /// <summary>Every track video, and whether the teacher already linked it.</summary>
+    [HttpGet("track-videos")]
+    [ProducesResponseType<IReadOnlyList<TeacherTrackVideoDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> TrackVideos([FromServices] GetTeacherTrackVideosHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
+
+    /// <summary>The video's 3-point summary and 3 AI ideas to link it to one of the teacher's subjects.</summary>
+    [HttpPost("track-videos/{id:guid}/link-ideas")]
+    [ProducesResponseType<LinkSuggestionsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> LinkIdeas(Guid id, [FromBody] SuggestLinksRequest request, [FromServices] SuggestVideoLinksHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>Saves the link the teacher chose or wrote; the AI writes the students' 2-question Quick Check.</summary>
+    [HttpPost("video-links")]
+    [ProducesResponseType<VideoLinkDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveLink([FromBody] SaveVideoLinkRequest request, [FromServices] SaveVideoLinkHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    [HttpGet("video-links")]
+    [ProducesResponseType<IReadOnlyList<VideoLinkDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Links([FromServices] GetTeacherVideoLinksHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
+
+    [HttpDelete("video-links/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteLink(Guid id, [FromServices] DeleteVideoLinkHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, ct)).ToNoContent(this);
+
+    /// <summary>A photo (or text) of a grammar passage: read and parsed by the AI, kept as a draft to review.</summary>
+    [HttpPost("grammar/passages")]
+    [RequestSizeLimit(10_000_000)]
+    [ProducesResponseType<GrammarPassageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddPassage([FromBody] AddPassageRequest request, [FromServices] AddTeacherPassageHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    [HttpGet("grammar/passages")]
+    [ProducesResponseType<IReadOnlyList<GrammarPassageDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Passages([FromServices] GetTeacherPassagesHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
+
+    /// <summary>The teacher's corrections; a published passage goes back to draft.</summary>
+    [HttpPut("grammar/passages/{id:guid}")]
+    [ProducesResponseType<GrammarPassageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdatePassage(
+        Guid id, [FromBody] UpdatePassageRequest request, [FromServices] UpdateTeacherPassageHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>After the review: the students of the passage's grade see it.</summary>
+    [HttpPost("grammar/passages/{id:guid}/publish")]
+    [ProducesResponseType<GrammarPassageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Publish(Guid id, [FromServices] PublishTeacherPassageHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, ct)).ToActionResult(this);
+
+    [HttpDelete("grammar/passages/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeletePassage(Guid id, [FromServices] DeletePassageHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, ct)).ToNoContent(this);
+}
+
+/// <summary>
+/// The student's side: the videos their teachers linked to a subject with a Quick Check, and the grammar coach (topics,
+/// lessons, sentences to parse, Quick Checks, passages). School features, so no track is needed.
+/// </summary>
+[ApiController]
+[Route("api/v1/student")]
+[Authorize(Roles = "Student")]
+[AllowWithoutTrack]
+public sealed class StudentTeachingAiController : ControllerBase
+{
+    [HttpGet("video-links")]
+    [ProducesResponseType<IReadOnlyList<VideoLinkDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Links([FromServices] GetStudentVideoLinksHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
+
+    /// <summary>Answers the 2-question Quick Check under a linked video (once); XP for each right answer.</summary>
+    [HttpPost("video-links/{id:guid}/check")]
+    [ProducesResponseType<VideoLinkResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Check(Guid id, [FromBody] CheckVideoLinkRequest request, [FromServices] CheckVideoLinkHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>The grammar topics with the student's status in each: New, Practicing or Mastered.</summary>
+    [HttpGet("grammar/topics")]
+    [ProducesResponseType<IReadOnlyList<GrammarTopicDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Topics([FromServices] GetGrammarTopicsHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
+
+    /// <summary>The explanation in 3-4 points, 2 solved sentences, and a new sentence to parse.</summary>
+    [HttpPost("grammar/topics/{key}/lesson")]
+    [ProducesResponseType<GrammarLessonDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Lesson(string key, [FromServices] StartGrammarLessonHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(key, ct)).ToActionResult(this);
+
+    /// <summary>The role chosen for each word, in order. Right: XP and a harder sentence. Wrong: what, why and guiding questions.</summary>
+    [HttpPost("grammar/exercises/{id:guid}/answer")]
+    [ProducesResponseType<SentenceResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Answer(Guid id, [FromBody] AnswerSentenceRequest request, [FromServices] AnswerGrammarSentenceHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>A 5-question Quick Check of the topic.</summary>
+    [HttpPost("grammar/topics/{key}/quick-check")]
+    [ProducesResponseType<GrammarQuizDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> QuickCheck(string key, [FromServices] StartGrammarQuizHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(key, ct)).ToActionResult(this);
+
+    /// <summary>The Quick Check's answers; 4 of 5 or more makes the topic Mastered.</summary>
+    [HttpPost("grammar/quick-checks/{id:guid}/answer")]
+    [ProducesResponseType<GrammarQuizResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AnswerQuickCheck(Guid id, [FromBody] AnswerQuizRequest request, [FromServices] AnswerGrammarQuizHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>The student's own passages and the ones their teachers published.</summary>
+    [HttpGet("grammar/passages")]
+    [ProducesResponseType<IReadOnlyList<GrammarPassageDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Passages([FromServices] GetStudentPassagesHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
+
+    /// <summary>A photo (or text) of a passage, read and parsed for the student.</summary>
+    [HttpPost("grammar/passages")]
+    [RequestSizeLimit(10_000_000)]
+    [ProducesResponseType<GrammarPassageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddPassage([FromBody] AddPassageRequest request, [FromServices] AddStudentPassageHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+}

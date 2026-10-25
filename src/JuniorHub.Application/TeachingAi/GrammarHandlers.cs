@@ -92,9 +92,9 @@ public sealed record CheckedWordDto(string Word, string Given, string Expected, 
 /// <param name="Next">A harder sentence after a right answer, or a similar one to try again.</param>
 public sealed record SentenceResultDto(bool Correct, IReadOnlyList<CheckedWordDto> Words, IReadOnlyList<FeedbackItem>? Feedback, int XpAwarded, string Status, PracticeDto? Next);
 
-public sealed record QuizQuestionDto(string Question, IReadOnlyList<string> Options);
+public sealed record GrammarQuizQuestionDto(string Question, IReadOnlyList<string> Options);
 
-public sealed record GrammarQuizDto(Guid ExerciseId, string TopicKey, IReadOnlyList<QuizQuestionDto> Questions);
+public sealed record GrammarQuizDto(Guid ExerciseId, string TopicKey, IReadOnlyList<GrammarQuizQuestionDto> Questions);
 
 public sealed record AnswerQuizRequest(IReadOnlyList<int>? Answers);
 
@@ -274,7 +274,7 @@ public sealed class StartGrammarQuizHandler(ICurrentStudent current, ITeachingAi
         };
         repo.Add(exercise);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new GrammarQuizDto(exercise.Id, topic.Key, quiz.Value.Select(q => new QuizQuestionDto(q.Question, q.Options)).ToList());
+        return new GrammarQuizDto(exercise.Id, topic.Key, quiz.Value.Select(q => new GrammarQuizQuestionDto(q.Question, q.Options)).ToList());
     }
 }
 

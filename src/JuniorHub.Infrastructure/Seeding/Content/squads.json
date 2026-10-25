@@ -227,6 +227,196 @@
         }
       ],
       "doneTasks": 2
+    },
+    {
+      "key": "squad-51",
+      "name": "Fitness Trackers",
+      "projectTitle": "Fitness Tracker App",
+      "projectDescription": "A mobile app where students log their sport activities, set weekly goals and see their progress on simple charts.",
+      "members": [
+        {
+          "fullName": "Amr Fathy",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Sara Ali",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Tarek Salem",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Layla Mostafa",
+          "role": "Testing"
+        },
+        {
+          "fullName": "Hassan Nabil",
+          "role": "Mobile"
+        }
+      ],
+      "level": "Advanced",
+      "submitted": true,
+      "doneTasks": 8
+    },
+    {
+      "key": "squad-52",
+      "name": "Wedding Planners",
+      "projectTitle": "Wedding Website & Mobile App",
+      "projectDescription": "A planning website and companion app where couples manage guests, schedules and vendors in one place.",
+      "members": [
+        {
+          "fullName": "Mariam Osama",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Mahmoud Reda",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Hana Mostafa",
+          "role": "Testing"
+        },
+        {
+          "fullName": "Ibrahim Gamal",
+          "role": "Mobile"
+        },
+        {
+          "fullName": "Mona Sayed",
+          "role": "Data"
+        }
+      ],
+      "level": "Intermediate",
+      "submitted": true,
+      "doneTasks": 8
+    },
+    {
+      "key": "squad-53",
+      "name": "Data Wizards",
+      "projectTitle": "Sales Insights Dashboard",
+      "projectDescription": "A dashboard for a small shop that shows daily sales, best products and simple forecasts.",
+      "members": [
+        {
+          "fullName": "Yehia Sami",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Dina Mahmoud",
+          "role": "Testing"
+        },
+        {
+          "fullName": "Marwan Tawfik",
+          "role": "Mobile"
+        },
+        {
+          "fullName": "Reem Khalil",
+          "role": "Data"
+        },
+        {
+          "fullName": "Bassel Kamal",
+          "role": "AI"
+        }
+      ],
+      "level": "Intermediate",
+      "doneTasks": 2
+    },
+    {
+      "key": "squad-54",
+      "name": "Pixel Pioneers",
+      "projectTitle": "Smart Campus Assistant",
+      "projectDescription": "A web assistant that answers questions about the school timetable, rooms and events.",
+      "members": [
+        {
+          "fullName": "Aya Fouad",
+          "role": "Testing"
+        },
+        {
+          "fullName": "Nour El-Din Ali",
+          "role": "Mobile"
+        },
+        {
+          "fullName": "Nadine Hamdy",
+          "role": "Data"
+        },
+        {
+          "fullName": "Abdelrahman Saad",
+          "role": "AI"
+        },
+        {
+          "fullName": "Rawan Ezzat",
+          "role": "Frontend"
+        }
+      ],
+      "level": "Beginner",
+      "doneTasks": 1
+    },
+    {
+      "key": "squad-55",
+      "name": "Cloud Climbers",
+      "projectTitle": "Library Booking System",
+      "projectDescription": "A system for booking library books and study rooms, with reminders before the due date.",
+      "members": [
+        {
+          "fullName": "Fares Medhat",
+          "role": "Mobile"
+        },
+        {
+          "fullName": "Shahd Mounir",
+          "role": "Data"
+        },
+        {
+          "fullName": "Sherif Lotfy",
+          "role": "AI"
+        },
+        {
+          "fullName": "Menna Ashour",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Ayman Zaki",
+          "role": "Backend"
+        }
+      ],
+      "level": "Beginner",
+      "doneTasks": 3
+    },
+    {
+      "key": "squad-56",
+      "name": "Bug Hunters",
+      "projectTitle": "Clinic Appointments App",
+      "projectDescription": "An app where families book clinic appointments and get a reminder the day before.",
+      "members": [
+        {
+          "fullName": "Judy Sabry",
+          "role": "Data"
+        },
+        {
+          "fullName": "Hazem Ragab",
+          "role": "AI"
+        },
+        {
+          "fullName": "Rahma Tolba",
+          "role": "Frontend"
+        },
+        {
+          "fullName": "Mazen Galal",
+          "role": "Backend"
+        },
+        {
+          "fullName": "Maya Hegazy",
+          "role": "UIUX"
+        },
+        {
+          "fullName": "Moataz Shawky",
+          "role": "Testing"
+        },
+        {
+          "fullName": "Noor Abdelaziz",
+          "role": "Mobile"
+        }
+      ],
+      "level": "Intermediate",
+      "doneTasks": 0
     }
   ],
   "genericTasks": [

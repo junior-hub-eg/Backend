@@ -81,9 +81,10 @@ internal sealed record SquadsFile(
 /// <summary>A completed project of an earlier squad with the same members as <paramref name="MembersOf"/> (for My Projects).</summary>
 internal sealed record PastProjectContent(
     string Key, string Name, string ProjectTitle, string ProjectDescription, string MembersOf, int EndedDaysAgo, int LengthDays);
+/// <param name="Submitted">Every member has submitted, so the project waits for the monitor's review (26 Oct 2026).</param>
 internal sealed record SquadContent(
     string Key, string Name, string ProjectTitle, string ProjectDescription, List<SquadMemberContent> Members,
-    List<SquadTaskContent>? Tasks, int? DoneTasks);
+    List<SquadTaskContent>? Tasks, int? DoneTasks, TrackLevel? Level = null, bool Submitted = false);
 internal sealed record SquadMemberContent(string FullName, SquadRole Role);
 internal sealed record SquadTaskContent(string Title, int StoryPoints, string Assignee, SquadTaskStatus Status);
 internal sealed record GenericTaskContent(string Title, int StoryPoints);

@@ -28,10 +28,10 @@ public sealed class DemoSeedTests : IDisposable
     public void Seed_matches_the_content_list_of_the_data_schema()
     {
         Assert.Single(_seed.Schools);
-        // 28 students (with the Code Crafters) and the mentors' accounts (21 Oct 2026).
-        Assert.Equal(28, _seed.Users.Count(u => u.IsActive && u.Role == UserRole.Student));
+        // 60 students (with the Code Crafters and the 9C/9D students of 26 Oct 2026) and the mentors' accounts.
+        Assert.Equal(60, _seed.Users.Count(u => u.IsActive && u.Role == UserRole.Student));
         Assert.Equal(_seed.Mentors.Count, _seed.Users.Count(u => u.Role == UserRole.Mentor));
-        Assert.Equal(31, _seed.Students.Count);
+        Assert.Equal(63, _seed.Students.Count);
         Assert.Equal(3, _seed.ActivationInvites.Count);
         Assert.Equal(_seed.Students.Count, _seed.Parents.Count);
         Assert.Equal(8, _seed.Tracks.Count);
@@ -48,8 +48,10 @@ public sealed class DemoSeedTests : IDisposable
         Assert.Equal(16, _seed.Mentors.Count);
         Assert.All(_seed.Tracks, t => Assert.True(_seed.Mentors.Count(m => m.TrackId == t.Id) >= 2));
         Assert.True(_seed.Mentors.Count(m => m.TrackId == TrackId("FRONTEND")) >= 2);
-        // 7 squads working now (Code Crafters still needs a Frontend member), and 5 completed projects for My Projects.
-        Assert.Equal(7, _seed.Squads.Count(s => s.ProjectStatus != ProjectStatus.Completed));
+        // 13 squads working now (Code Crafters still needs a Frontend member; two wait for their monitor's review since
+        // 26 Oct 2026), and 5 completed projects for My Projects.
+        Assert.Equal(13, _seed.Squads.Count(s => s.ProjectStatus != ProjectStatus.Completed));
+        Assert.Equal(2, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.InReview));
         Assert.Equal(5, _seed.Squads.Count(s => s.ProjectStatus == ProjectStatus.Completed));
         Assert.All(_seed.Sprints, s => Assert.Equal(8, _seed.SquadTasks.Count(t => t.SprintId == s.Id)));
         Assert.Equal(8, _seed.JobPostings.Count);
@@ -143,16 +145,16 @@ public sealed class DemoSeedTests : IDisposable
     }
 
     [Fact]
-    public void The_demo_squad_moves_from_third_to_second_when_the_demo_student_finishes_a_task()
+    public void The_demo_squad_moves_up_one_place_when_the_demo_student_finishes_a_task()
     {
         Assert.Equal(62.5m, Progress(_seed.DemoSquadId));
-        Assert.Equal(3, Rank(_seed.DemoSquadId));
+        Assert.Equal(5, Rank(_seed.DemoSquadId));
 
         var task = _seed.SquadTasks.Single(t => t.AssigneeStudentId == _seed.DemoStudentId && t.Status == SquadTaskStatus.Review);
         task.MoveTo(SquadTaskStatus.Done, _seed.DemoStudentId, Now);
 
         Assert.Equal(75m, Progress(_seed.DemoSquadId));
-        Assert.Equal(2, Rank(_seed.DemoSquadId));
+        Assert.Equal(4, Rank(_seed.DemoSquadId));
     }
 
     [Fact]

@@ -332,6 +332,8 @@ internal sealed class DemoSeedBuilder
                 ProjectDescription = s.ProjectDescription,
                 MonitorId = monitors.Count > 0 ? monitors[monitorPicker.Next(monitors.Count)].Id : null,
                 ProjectRevealedUtc = sprintStartUtc,
+                Level = s.Level ?? TrackLevel.Beginner,
+                ProjectStatus = s.Submitted ? ProjectStatus.InReview : ProjectStatus.InProgress,
             };
             _seed.Squads.Add(squad);
             if (s.Key == content.DemoSquadKey) _seed.DemoSquadId = squad.Id;
@@ -343,6 +345,7 @@ internal sealed class DemoSeedBuilder
                 StudentId = Student(m.FullName).Id,
                 Role = m.Role,
                 JoinedUtc = sprintStartUtc.AddDays(-21),
+                SubmittedUtc = s.Submitted ? _now.AddHours(-30 - 5 * s.Members.IndexOf(m)) : null,
             }));
 
             var sprint = new Sprint
@@ -748,7 +751,9 @@ internal sealed class DemoSeedBuilder
             var linkedAt = completed ? squad.CompletedUtc!.Value.AddDays(-2) : _now.AddDays(-1).AddHours(-index);
             foreach (var (member, m) in team.Select((x, i) => (x, i)))
             {
-                if (!completed && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
+                // A squad waiting for review has every link (26 Oct 2026).
+                if (!completed && squad.ProjectStatus != ProjectStatus.InReview
+                    && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
                 foreach (var kind in SquadWorkLink.For(member.Role))
                 {
                     _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, WorkLink(squad, member.Role, kind), linkedAt)

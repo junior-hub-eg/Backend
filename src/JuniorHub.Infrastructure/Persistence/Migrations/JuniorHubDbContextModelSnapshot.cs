@@ -1260,6 +1260,71 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("MentorSlots", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrack", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("MentorId", "TrackId")
+                        .IsUnique();
+
+                    b.ToTable("MentorTracks", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrackRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("MentorId", "Status");
+
+                    b.HasIndex("Status", "CreatedUtc");
+
+                    b.ToTable("MentorTrackRequests", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Mentorship.SessionFeedback", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2981,6 +3046,38 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Mentor");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrack", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrackRequest", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.People.ActivationInvite", b =>

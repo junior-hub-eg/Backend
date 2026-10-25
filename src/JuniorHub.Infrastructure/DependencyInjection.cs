@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRequestsRepository, AdminRequestsRepository>();
         services.AddScoped<IMentorPoolRepository, MentorPoolRepository>();
+        services.AddScoped<IMentorTrackRequestRepository, MentorTrackRequestRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminSquadsRepository, AdminSquadsRepository>();
         services.AddScoped<JuniorHub.Application.Platform.IAnnouncementRepository, AnnouncementRepository>();
         services.AddScoped<ISubmissionsReader, SubmissionsReader>();

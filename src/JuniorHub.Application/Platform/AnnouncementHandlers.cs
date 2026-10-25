@@ -21,12 +21,17 @@ public interface IAnnouncementRepository
 }
 
 /// <param name="TrackCode">The track the students must learn to see it; null for all.</param>
+/// <param name="PublishAtUtc">Scheduled: shown from this time on; null when it was shown right away.</param>
+/// <param name="Reach">How many accounts it is meant for now (admin list only; 0 elsewhere).</param>
 public sealed record AnnouncementDto(
     Guid Id, string Title, string Body, AnnouncementAudience Audience, string? TrackCode, string? TrackName, bool IsPinned,
-    DateTime? ExpiresUtc, DateTime CreatedUtc, DateTime UpdatedUtc);
+    DateTime? ExpiresUtc, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsDraft = false, DateTime? PublishAtUtc = null, int Reach = 0);
 
+/// <param name="IsDraft">True saves it without publishing.</param>
+/// <param name="PublishAtUtc">A future time schedules it; null or a past time publishes it now.</param>
 public sealed record AnnouncementRequest(
-    string? Title, string? Body, AnnouncementAudience? Audience, string? TrackCode, bool? IsPinned, DateTime? ExpiresUtc);
+    string? Title, string? Body, AnnouncementAudience? Audience, string? TrackCode, bool? IsPinned, DateTime? ExpiresUtc,
+    bool? IsDraft = null, DateTime? PublishAtUtc = null);
 
 public static class AnnouncementErrors
 {
@@ -41,6 +46,8 @@ public sealed class AnnouncementRequestValidator : AbstractValidator<Announcemen
         RuleFor(x => x.Title).Must(v => !string.IsNullOrWhiteSpace(v) && v.Trim().Length <= 150).WithMessage("Write a title of up to 150 characters.");
         RuleFor(x => x.Body).Must(v => !string.IsNullOrWhiteSpace(v) && v.Trim().Length <= 4000).WithMessage("Write the announcement, up to 4000 characters.");
         RuleFor(x => x.Audience).NotNull().WithMessage("Choose who sees it.");
+        RuleFor(x => x).Must(x => x.ExpiresUtc is null || x.PublishAtUtc is null || x.ExpiresUtc > x.PublishAtUtc)
+            .WithName("ExpiresUtc").WithMessage("It must expire after it is published.");
         RuleFor(x => x.TrackCode).Null().When(x => x.Audience is not AnnouncementAudience.Students)
             .WithMessage("Only an announcement for students can be for one track.");
     }
@@ -100,6 +107,9 @@ public sealed class SaveAnnouncementHandler(
         announcement.TrackId = trackId;
         announcement.IsPinned = request.IsPinned ?? false;
         announcement.ExpiresUtc = request.ExpiresUtc?.ToUniversalTime();
+        announcement.IsDraft = request.IsDraft ?? false;
+        var publishAt = request.PublishAtUtc?.ToUniversalTime();
+        announcement.PublishAtUtc = publishAt > now ? publishAt : null;
         announcement.UpdatedUtc = now;
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await announcements.GetAsync(announcement.Id, cancellationToken))!;

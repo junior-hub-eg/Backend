@@ -61,6 +61,20 @@ public sealed class ShowcaseDataTests
         Assert.Equal(before, await CountsAsync(db));
     }
 
+    private sealed class MigratingFactory : ApiFactory
+    {
+        protected override IEnumerable<KeyValuePair<string, string>> ExtraSettings => [new("Database:MigrateOnStartup", "true")];
+    }
+
+    [Fact]
+    public async Task Migrate_on_startup_leaves_a_database_without_migrations_alone_and_the_site_starts()
+    {
+        // The in-memory test database has no migrations: the site must start and answer anyway.
+        await using var factory = new MigratingFactory();
+        var response = await factory.CreateApiClient().GetAsync("/health");
+        Assert.True(response.IsSuccessStatusCode);
+    }
+
     [Fact]
     public async Task The_demo_school_is_added_to_a_database_that_only_has_the_catalog_and_only_once()
     {
@@ -87,6 +101,38 @@ public sealed class ShowcaseDataTests
         var rows = (await db.ActivityEvents.CountAsync(), await db.MentorSessions.CountAsync(), await db.XpTransactions.CountAsync());
         await service.AddDemoSchoolAsync(CancellationToken.None);
         Assert.Equal(rows, (await db.ActivityEvents.CountAsync(), await db.MentorSessions.CountAsync(), await db.XpTransactions.CountAsync()));
+    }
+
+    [Fact]
+    public async Task The_mentor_area_rows_are_added_to_a_demo_school_loaded_before_them_and_only_once()
+    {
+        var options = new DbContextOptionsBuilder<JuniorHubDbContext>().UseInMemoryDatabase($"jh-showcase-{Guid.NewGuid()}").Options;
+        await using var db = new JuniorHubDbContext(options);
+        var service = Service(db, []);
+        await service.AddDemoSchoolAsync(CancellationToken.None);
+        var full = (await db.SquadChatMessages.CountAsync(), await db.StudentReviews.CountAsync(), await db.ProjectDeliverables.CountAsync(),
+            await db.Sprints.CountAsync(), await db.SquadTasks.CountAsync());
+
+        // A school loaded before 26 Oct 2026 has none of them.
+        db.SquadChatMessages.RemoveRange(db.SquadChatMessages);
+        db.StudentReviews.RemoveRange(db.StudentReviews);
+        db.ProjectDeliverables.RemoveRange(db.ProjectDeliverables);
+        var earlier = await db.Sprints.Where(s => s.Name.StartsWith("Sprint 0") && s.Status == SprintStatus.Closed).ToListAsync();
+        var earlierIds = earlier.Select(s => s.Id).ToList();
+        db.SquadTasks.RemoveRange(db.SquadTasks.Where(t => earlierIds.Contains(t.SprintId)));
+        db.Sprints.RemoveRange(earlier);
+        foreach (var squad in db.Squads) squad.Goals = "";
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await service.AddMentorAreaRowsAsync(CancellationToken.None);
+        Assert.Equal(full, (await db.SquadChatMessages.CountAsync(), await db.StudentReviews.CountAsync(), await db.ProjectDeliverables.CountAsync(),
+            await db.Sprints.CountAsync(), await db.SquadTasks.CountAsync()));
+        Assert.DoesNotContain(await db.Squads.ToListAsync(), s => s.Goals == "");
+
+        await service.AddMentorAreaRowsAsync(CancellationToken.None);
+        Assert.Equal(full, (await db.SquadChatMessages.CountAsync(), await db.StudentReviews.CountAsync(), await db.ProjectDeliverables.CountAsync(),
+            await db.Sprints.CountAsync(), await db.SquadTasks.CountAsync()));
     }
 
     private static async Task FillAsync(ApiFactory factory, string email)

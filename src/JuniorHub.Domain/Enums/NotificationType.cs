@@ -36,6 +36,19 @@ public enum NotificationType
     StudentAssigned,
     AnnouncementPublished,
 
+    // The mentor area (design of 26 Oct 2026)
+    ProjectReviewed,
+    SquadMarkedLate,
+    SprintDateChangeRequested,
+    SprintDateChangeApproved,
+    SprintDateChangeRejected,
+    MentorReportSent,
+    MentorReportAnswered,
+    SquadChatMessage,
+
+    // A mentor-student private message (26 Oct 2026)
+    DirectMessage,
+
     // School teachers (teacher design, 26 Oct 2026)
     TeacherReminder,
     TeacherHint,

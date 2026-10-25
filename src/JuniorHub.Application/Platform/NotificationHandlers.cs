@@ -20,6 +20,9 @@ public interface INotificationRepository
     /// <summary>One notification, tracked, or null.</summary>
     Task<Notification?> FindAsync(Guid notificationId, Guid recipientId, CancellationToken cancellationToken);
 
+    /// <summary>The recipient's newest notification of that type, or null.</summary>
+    Task<Notification?> GetLatestAsync(Guid recipientId, NotificationType type, CancellationToken cancellationToken);
+
     void Add(Notification notification);
 }
 
@@ -45,7 +48,8 @@ public sealed class NotificationService(
     ILiveUpdates? liveUpdates = null,
     IPlatformSettings? settings = null,
     IEmailSender? emailSender = null,
-    IUserRepository? users = null)
+    IUserRepository? users = null,
+    MentorArea.IMentorAreaRepository2? mentorSettings = null)
 {
     /// <summary>
     /// The same notification to many people at once (a class): saved together and pushed live, without email, so a
@@ -113,7 +117,12 @@ public sealed class NotificationService(
             try
             {
                 var platformSettings = await settings.GetAsync(cancellationToken);
-                if (platformSettings.EmailNotifications)
+                // A mentor can turn some kinds of email off (design M9, 26 Oct 2026).
+                var wanted = true;
+                if (mentorSettings is not null && MentorArea.MentorEmailCategories.For(type) is { } category
+                    && await mentorSettings.GetNotificationSettingsAsync(recipientId, cancellationToken) is { } mine)
+                    wanted = category(mine);
+                if (platformSettings.EmailNotifications && wanted)
                 {
                     var user = await users.FindByIdAsync(recipientId, cancellationToken);
                     if (user is not null && !string.IsNullOrWhiteSpace(user.Email))

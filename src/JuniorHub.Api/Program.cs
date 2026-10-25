@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -112,6 +113,9 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration[$"{OneTimeCodeOptions.SectionName}:DemoCode"]))
     throw new InvalidOperationException($"{OneTimeCodeOptions.SectionName}:DemoCode is set in Production. Remove it.");
 
+// The mentors' scheduled announcements (26 Oct 2026); tests send them themselves.
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.AnnouncementDispatchService>();
+
 var app = builder.Build();
 
 // IIS and other reverse proxies terminate TLS before the request reaches the app.
@@ -147,6 +151,35 @@ if (args.Contains("seed") || args.Contains("reset"))
         app.Logger.LogInformation(loaded ? "Demo data loaded." : "The database already has data; nothing was loaded.");
     }
     return;
+}
+
+// With Database:MigrateOnStartup (on in Production, 26 Oct 2026) the API brings the database schema up to date itself
+// before anything reads it, so a deploy does not run new code against old tables. A database that has tables but no
+// migration history was not made by these migrations: it is left alone. A failure is logged and the site still starts.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    try
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHub.Infrastructure.Persistence.JuniorHubDbContext>();
+        if (db.Database.IsRelational())
+        {
+            var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+            var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+            if (applied.Count == 0 && await db.Database.CanConnectAsync() && await HasTablesAsync(db))
+                app.Logger.LogWarning("The database has tables but no migration history; run migrations_update.sql instead.");
+            else if (pending.Count > 0)
+            {
+                app.Logger.LogInformation("Applying {Count} database migrations: {Names}", pending.Count, string.Join(", ", pending));
+                await db.Database.MigrateAsync();
+                app.Logger.LogInformation("Database migrations applied.");
+            }
+        }
+    }
+    catch (Exception exception)
+    {
+        app.Logger.LogError(exception, "Could not apply the database migrations.");
+    }
 }
 
 // On a host where no command can be run (MonsterASP), demo mode prepares the database at start-up:
@@ -205,6 +238,20 @@ app.MapGet("/", () => app.Environment.IsProduction()
     : Results.Redirect("/swagger")).AllowAnonymous().ExcludeFromDescription();
 
 app.Run();
+
+// Whether the app's schema already has its tables (the users table is there from the first migration).
+static async Task<bool> HasTablesAsync(JuniorHub.Infrastructure.Persistence.JuniorHubDbContext db)
+{
+    try
+    {
+        await db.Users.AnyAsync();
+        return true;
+    }
+    catch
+    {
+        return false;
+    }
+}
 
 /// <summary>Exposed for integration and architecture tests.</summary>
 public partial class Program;

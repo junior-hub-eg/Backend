@@ -185,7 +185,7 @@ public sealed class GetStudentThreadHandler(
             .Select(a =>
             {
                 var s = facts.Submission(a.Id, studentId);
-                return new DeliverableDto(a.Id, a.Title, StatusOf.For(a, s, now), s?.Score, a.MaxPoints, a.DueUtc);
+                return new TeacherDeliverableDto(a.Id, a.Title, StatusOf.For(a, s, now), s?.Score, a.MaxPoints, a.DueUtc);
             }).ToList();
 
         return new StudentThreadDto(student.StudentId, student.FullName, student.PhotoUrl, student.Gender, student.ClassId,
@@ -672,8 +672,16 @@ public sealed class GetPublicTeacherHandler(ITeacherWorkspaceRepository workspac
 /// Notifications to teachers about their students' work (a submission, a question, a direct message), unless the teacher
 /// turned that kind off in Settings.
 /// </summary>
-public sealed class TeacherNotifier(ITeacherWorkspaceRepository workspace, NotificationService notifications)
+public sealed class TeacherNotifier(ITeacherWorkspaceRepository workspace, ITeachingRepository teaching, NotificationService notifications)
 {
+    /// <summary>Whether this user is a teacher of the student's school and grade (so the student may message them).</summary>
+    public async Task<bool> TeachesAsync(Guid teacherId, Guid studentId, CancellationToken ct)
+    {
+        if (await teaching.GetTeacherAsync(teacherId, ct) is not { } teacher) return false;
+        var classes = await teaching.GetStudentClassesAsync(studentId, ct);
+        return classes.Any(x => x.Status == ClassMembershipStatus.Active && x.Class.SchoolId == teacher.SchoolId && teacher.GradeList().Contains(x.Class.Grade));
+    }
+
     public async Task SubmissionAsync(Assignment assignment, string studentName, bool late, CancellationToken ct)
     {
         if (!await WantsAsync(assignment.TeacherId, s => s.NotifySubmissions, ct)) return;

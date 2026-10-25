@@ -6,7 +6,14 @@ namespace JuniorHub.Application.Admin;
 public interface ISystemReportReader
 {
     Task<SystemReportDto> GetAsync(DateTime nowUtc, CancellationToken cancellationToken);
+
+    /// <summary>The newest student events on the whole platform, newest first.</summary>
+    Task<IReadOnlyList<PlatformActivityDto>> GetRecentActivityAsync(int limit, CancellationToken cancellationToken);
 }
+
+/// <summary>One thing a student did (lesson passed, task done, squad joined...), for the admin's live feed.</summary>
+public sealed record PlatformActivityDto(
+    Guid StudentId, string StudentName, string? PhotoUrl, JuniorHub.Domain.Enums.ActivityType Type, string Text, string? TrackName, DateTime CreatedUtc);
 
 /// <summary>A count for one value, for example a role or a status.</summary>
 public sealed record CountDto(string Key, int Count);
@@ -47,6 +54,13 @@ public sealed record SystemReportDto(
     TeachingReportDto Teaching,
     RecruitmentReportDto Recruitment,
     PlatformReportDto Platform);
+
+/// <summary>GET /admin/activity: the platform's live feed (1 to 50 events, 10 by default).</summary>
+public sealed class GetPlatformActivityHandler(ISystemReportReader reader)
+{
+    public async Task<Result<IReadOnlyList<PlatformActivityDto>>> HandleAsync(int? limit, CancellationToken cancellationToken) =>
+        (await reader.GetRecentActivityAsync(Math.Clamp(limit ?? 10, 1, 50), cancellationToken)).ToList();
+}
 
 public sealed class GetSystemReportHandler(ISystemReportReader reader, TimeProvider clock)
 {

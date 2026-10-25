@@ -53,6 +53,15 @@ public sealed class MentorSession : Entity
         return MentorSessionStatus.Completed;
     }
 
+    /// <summary>The mentor moves an upcoming session to another time (design M6 "Move session", 26 Oct 2026).</summary>
+    public void Reschedule(DateTime startsUtc, DateTime nowUtc)
+    {
+        if (!IsBooked) throw new DomainException("SESSION_CANCELLED", "This session is cancelled.");
+        if (nowUtc >= StartsUtc) throw new DomainException("SESSION_STARTED", "Only a session that has not started can move.");
+        if (startsUtc <= nowUtc) throw new DomainException("TIME_IN_PAST", "Pick a time in the future.");
+        StartsUtc = startsUtc;
+    }
+
     public void Cancel(DateTime nowUtc)
     {
         if (!IsBooked) throw new DomainException("SESSION_CANCELLED", "This session is already cancelled.");

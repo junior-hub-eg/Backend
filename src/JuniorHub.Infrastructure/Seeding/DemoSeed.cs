@@ -59,6 +59,12 @@ internal sealed class DemoSeed
     public List<MentorSession> MentorSessions { get; } = [];
     public List<JobApplication> JobApplications { get; } = [];
 
+    // The mentor area (26 Oct 2026): earlier sprints, deliverables, per-student reviews, delays and the squads' chats
+    public List<ProjectDeliverable> ProjectDeliverables { get; } = [];
+    public List<StudentReview> StudentReviews { get; } = [];
+    public List<SquadDelay> SquadDelays { get; } = [];
+    public List<SquadChatMessage> SquadChatMessages { get; } = [];
+
     /// <summary>All rows, including the children owned by aggregates (interview answers and recommendations).</summary>
     public IEnumerable<object> All() =>
         new IEnumerable<object>[]
@@ -70,5 +76,6 @@ internal sealed class DemoSeed
             LessonProgress, LevelExamAttempts, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,
             SquadWorkLinks, SquadReviews, MentorSessions, JobApplications, JobApplications.SelectMany(a => a.Attempts),
             JobApplications.SelectMany(a => a.Attempts).Where(t => t.Certificate is not null).Select(t => t.Certificate!),
+            ProjectDeliverables, StudentReviews, SquadDelays, SquadChatMessages,
         }.SelectMany(rows => rows);
 }

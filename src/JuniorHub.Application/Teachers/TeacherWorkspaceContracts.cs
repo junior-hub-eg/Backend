@@ -56,14 +56,14 @@ public sealed record TeacherMessagesDto(TeacherMessagesStatsDto Stats, IReadOnly
 public sealed record ThreadMessageDto(Guid Id, Guid SenderId, string SenderName, string SenderRole, bool Mine, string Text, DateTime CreatedUtc, bool Broadcast);
 
 /// <param name="Score">Out of <paramref name="MaxPoints"/>; null until graded.</param>
-public sealed record DeliverableDto(Guid AssignmentId, string Title, AssignmentStatus Status, decimal? Score, int MaxPoints, DateTime DueUtc);
+public sealed record TeacherDeliverableDto(Guid AssignmentId, string Title, AssignmentStatus Status, decimal? Score, int MaxPoints, DateTime DueUtc);
 
 public sealed record CompetencyDto(string Title, decimal Percent);
 
 public sealed record StudentThreadDto(
     Guid StudentId, string FullName, string? PhotoUrl, Gender? Gender, Guid ClassId, string ClassName, string Email,
     decimal? Mastery, ClassStudentStatus Status, decimal Attendance, IReadOnlyList<CompetencyDto> Competencies,
-    IReadOnlyList<DeliverableDto> Deliverables, IReadOnlyList<ThreadMessageDto> Messages);
+    IReadOnlyList<TeacherDeliverableDto> Deliverables, IReadOnlyList<ThreadMessageDto> Messages);
 
 public sealed record ChannelThreadDto(Guid ClassId, string Name, int Students, IReadOnlyList<ThreadMessageDto> Messages);
 

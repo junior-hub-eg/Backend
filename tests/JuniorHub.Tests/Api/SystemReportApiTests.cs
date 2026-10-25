@@ -30,4 +30,19 @@ public sealed class SystemReportApiTests(ApiFactory factory) : IClassFixture<Api
         var student = await _client.LoginWithTrackAsync();
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync("/api/v1/admin/reports/system", student)).StatusCode);
     }
+
+    [Fact]
+    public async Task The_live_feed_lists_the_newest_student_events_first()
+    {
+        var admin = await _client.AdminTokenAsync();
+        var feed = await (await _client.GetAsync("/api/v1/admin/activity?limit=5", admin)).JsonAsync();
+        var items = feed.EnumerateArray().ToList();
+        Assert.InRange(items.Count, 1, 5);
+        Assert.All(items, i => Assert.False(string.IsNullOrEmpty(i.GetProperty("studentName").GetString())));
+        var times = items.Select(i => i.GetProperty("createdUtc").GetDateTime()).ToList();
+        Assert.Equal(times.OrderByDescending(x => x), times);
+
+        var student = await _client.LoginWithTrackAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync("/api/v1/admin/activity", student)).StatusCode);
+    }
 }

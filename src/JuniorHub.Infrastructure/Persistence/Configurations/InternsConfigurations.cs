@@ -17,6 +17,8 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.Property(x => x.ProjectTitle).HasMaxLength(120);
         builder.Property(x => x.ProjectDescription).HasMaxLength(1000);
         builder.Property(x => x.Seats).HasMaxLength(200);
+        builder.Property(x => x.Goals).HasMaxLength(2000);
+        builder.Property(x => x.TechStack).HasMaxLength(300);
 
         builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
         builder.HasMany(x => x.Members).WithOne(x => x.Squad).HasForeignKey(x => x.SquadId);
@@ -59,6 +61,7 @@ internal sealed class SquadReviewConfiguration : IEntityTypeConfiguration<SquadR
         builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
         builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
         builder.HasIndex(x => new { x.SquadId, x.CreatedUtc });
+        builder.Property(x => x.AverageScore).HasPrecision(3, 1);
     }
 }
 
@@ -117,5 +120,85 @@ internal sealed class SquadChatReadConfiguration : IEntityTypeConfiguration<Squa
     {
         builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
         builder.HasIndex(x => new { x.SquadId, x.ReaderId, x.PartnerId }).IsUnique();
+    }
+}
+
+// The mentor area (design of 26 Oct 2026)
+
+internal sealed class StudentReviewConfiguration : IEntityTypeConfiguration<StudentReview>
+{
+    public void Configure(EntityTypeBuilder<StudentReview> builder)
+    {
+        builder.Property(x => x.Strengths).HasMaxLength(StudentReview.TextMaxLength);
+        builder.Property(x => x.ToImprove).HasMaxLength(StudentReview.TextMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.Ignore(x => x.Scores);
+        builder.Ignore(x => x.HasAllScores);
+        builder.Ignore(x => x.Overall);
+        builder.HasIndex(x => new { x.SquadId, x.Round, x.StudentId }).IsUnique();
+        builder.HasIndex(x => new { x.MentorId, x.UpdatedUtc });
+    }
+}
+
+internal sealed class SquadReviewDraftConfiguration : IEntityTypeConfiguration<SquadReviewDraft>
+{
+    public void Configure(EntityTypeBuilder<SquadReviewDraft> builder)
+    {
+        builder.Property(x => x.Feedback).HasMaxLength(SquadReview.FeedbackMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.SquadId, x.MentorId }).IsUnique();
+    }
+}
+
+internal sealed class SquadDelayConfiguration : IEntityTypeConfiguration<SquadDelay>
+{
+    public void Configure(EntityTypeBuilder<SquadDelay> builder)
+    {
+        builder.Property(x => x.Note).HasMaxLength(SquadDelay.NoteMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Sprint>().WithMany().HasForeignKey(x => x.SprintId);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.SquadId, x.CreatedUtc });
+    }
+}
+
+internal sealed class SprintDateChangeRequestConfiguration : IEntityTypeConfiguration<SprintDateChangeRequest>
+{
+    public void Configure(EntityTypeBuilder<SprintDateChangeRequest> builder)
+    {
+        builder.Property(x => x.Reason).HasMaxLength(SprintDateChangeRequest.ReasonMaxLength);
+        builder.Property(x => x.DecisionNote).HasMaxLength(SprintDateChangeRequest.ReasonMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Sprint>().WithMany().HasForeignKey(x => x.SprintId);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasIndex(x => new { x.Status, x.CreatedUtc });
+        builder.HasIndex(x => x.SquadId);
+    }
+}
+
+internal sealed class MentorReportConfiguration : IEntityTypeConfiguration<MentorReport>
+{
+    public void Configure(EntityTypeBuilder<MentorReport> builder)
+    {
+        builder.Property(x => x.Message).HasMaxLength(MentorReport.TextMaxLength);
+        builder.Property(x => x.AdminReply).HasMaxLength(MentorReport.TextMaxLength);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MentorId);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => new { x.MentorId, x.CreatedUtc });
+        builder.HasIndex(x => x.RepliedUtc);
+    }
+}
+
+internal sealed class ProjectDeliverableConfiguration : IEntityTypeConfiguration<ProjectDeliverable>
+{
+    public void Configure(EntityTypeBuilder<ProjectDeliverable> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(ProjectDeliverable.TitleMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasIndex(x => new { x.SquadId, x.SortOrder });
     }
 }

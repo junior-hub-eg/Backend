@@ -31,6 +31,16 @@ public sealed class TeacherController : ControllerBase
 
     // ---------- Classes ----------
 
+    /// <summary>
+    /// Every student of the teacher's classes (or one class with classId) with lessons, problems, mastery, time and status,
+    /// and the counts for the filters (review notes of 25 Oct 2026).
+    /// </summary>
+    [HttpGet("students")]
+    [ProducesResponseType<TeacherStudentsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Students(
+        [FromQuery] Guid? classId, [FromServices] GetTeacherStudentsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(classId, cancellationToken)).ToActionResult(this);
+
     [HttpGet("classes")]
     [ProducesResponseType<IReadOnlyList<TeacherClassDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Classes([FromServices] GetTeacherClassesHandler handler, CancellationToken ct) =>

@@ -23,6 +23,17 @@ public sealed class TeacherWorkspaceSeedTests
         Assert.Equal(classes.GetArrayLength() * 3, assignments.GetArrayLength());
         var questions = await (await client.GetAsync("/api/v1/teacher/questions", teacher)).JsonAsync();
         Assert.True(questions.GetArrayLength() > 0);
+        // The Students page: every student of the classes with progress, and the counts of the filters.
+        var students = await (await client.GetAsync("/api/v1/teacher/students", teacher)).JsonAsync();
+        var stats = students.GetProperty("stats");
+        Assert.Equal(students.GetProperty("students").GetArrayLength(), stats.GetProperty("total").GetInt32());
+        Assert.Equal(stats.GetProperty("total").GetInt32(),
+            stats.GetProperty("needsAssistance").GetInt32() + stats.GetProperty("onTrack").GetInt32() + stats.GetProperty("topQuartile").GetInt32());
+        Assert.Contains(students.GetProperty("students").EnumerateArray(), s => s.GetProperty("mastery").ValueKind == System.Text.Json.JsonValueKind.Number);
+        var oneClass = classes[0].GetProperty("id").GetGuid();
+        var filtered = await (await client.GetAsync($"/api/v1/teacher/students?classId={oneClass}", teacher)).JsonAsync();
+        Assert.All(filtered.GetProperty("students").EnumerateArray(), s => Assert.Equal(oneClass, s.GetProperty("classId").GetGuid()));
+
         var dashboard = await client.GetAsync("/api/v1/teacher/dashboard", teacher);
         Assert.True(dashboard.IsSuccessStatusCode, await dashboard.Content.ReadAsStringAsync());
 

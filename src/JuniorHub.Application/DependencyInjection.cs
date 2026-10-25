@@ -257,6 +257,30 @@ public static class DependencyInjection
         services.AddScoped<CreateAdminTrackHandler>();
         services.AddScoped<UpdateAdminTrackHandler>();
         services.AddScoped<DeleteAdminTrackHandler>();
+        // The mentor area (design of 26 Oct 2026)
+        services.AddScoped<MentorArea.GetMentorSquadsHandler>();
+        services.AddScoped<MentorArea.GetMentorOverviewHandler>();
+        services.AddScoped<MentorArea.GetMentorAreaBadgesHandler>();
+        services.AddScoped<MentorArea.SearchMentorAreaHandler>();
+        services.AddScoped<MentorArea.GetMentorSquadDetailHandler>();
+        services.AddScoped<MentorArea.CheckSquadLinksHandler>();
+        services.AddScoped<MentorArea.MarkSquadLateHandler>();
+        services.AddScoped<MentorArea.ProposeDateChangeHandler>();
+        services.AddScoped<MentorArea.SendMentorReportHandler>();
+        services.AddScoped<MentorArea.GetMyMentorReportsHandler>();
+        services.AddScoped<MentorArea.GetReviewSheetHandler>();
+        services.AddScoped<MentorArea.SaveStudentReviewHandler>();
+        services.AddScoped<MentorArea.SaveReviewDraftHandler>();
+        services.AddScoped<MentorArea.SubmitReviewSheetHandler>();
+        services.AddScoped<MentorArea.GetMentorReviewsHandler>();
+        services.AddScoped<MentorArea.GetMonitorSquadChatHandler>();
+        services.AddScoped<MentorArea.SendMonitorSquadChatHandler>();
+        services.AddScoped<MentorArea.MarkMonitorSquadChatReadHandler>();
+        services.AddScoped<MentorArea.GetDateChangeRequestsHandler>();
+        services.AddScoped<MentorArea.DecideDateChangeHandler>();
+        services.AddScoped<MentorArea.GetMentorReportsForAdminHandler>();
+        services.AddScoped<MentorArea.ReplyMentorReportHandler>();
+
         return services;
     }
 }

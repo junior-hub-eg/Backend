@@ -82,9 +82,13 @@ internal sealed record SquadsFile(
 internal sealed record PastProjectContent(
     string Key, string Name, string ProjectTitle, string ProjectDescription, string MembersOf, int EndedDaysAgo, int LengthDays);
 /// <param name="Submitted">Every member has submitted, so the project waits for the monitor's review (26 Oct 2026).</param>
+/// <param name="SubmittedHoursAgo">When the last member submitted (default 30 hours ago).</param>
+/// <param name="Late">The monitor marked the squad late in this sprint.</param>
+/// <param name="ChangesRequestedBefore">A first review round asked for changes before this submission.</param>
 internal sealed record SquadContent(
     string Key, string Name, string ProjectTitle, string ProjectDescription, List<SquadMemberContent> Members,
-    List<SquadTaskContent>? Tasks, int? DoneTasks, TrackLevel? Level = null, bool Submitted = false);
+    List<SquadTaskContent>? Tasks, int? DoneTasks, TrackLevel? Level = null, bool Submitted = false, int? SubmittedHoursAgo = null,
+    bool Late = false, bool ChangesRequestedBefore = false);
 internal sealed record SquadMemberContent(string FullName, SquadRole Role);
 internal sealed record SquadTaskContent(string Title, int StoryPoints, string Assignee, SquadTaskStatus Status);
 internal sealed record GenericTaskContent(string Title, int StoryPoints);

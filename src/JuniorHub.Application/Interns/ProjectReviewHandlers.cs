@@ -135,7 +135,12 @@ public sealed class ReviewProjectHandler(
     IOptions<XpOptions> xp,
     TimeProvider clock)
 {
-    public async Task<Result<ProjectStatusDto>> HandleAsync(Guid squadId, ReviewProjectRequest request, CancellationToken cancellationToken)
+    /// <param name="round">The review round (the mentor area's review sheet); by default the next one.</param>
+    /// <param name="averageScore">The average of the students' scores of the round, when they were scored.</param>
+    /// <param name="submittedUtc">When the last member submitted; by default read from the members.</param>
+    public async Task<Result<ProjectStatusDto>> HandleAsync(
+        Guid squadId, ReviewProjectRequest request, CancellationToken cancellationToken, int? round = null, decimal? averageScore = null,
+        DateTime? submittedUtc = null)
     {
         var info = await interns.GetSquadByIdAsync(squadId, cancellationToken);
         if (info is null || info.Monitor?.Id != currentMentor.Id) return InternsErrors.NotYourSquad;
@@ -146,8 +151,13 @@ public sealed class ReviewProjectHandler(
         if (squad.ProjectStatus != ProjectStatus.InReview) return InternsErrors.ProjectNotInReview;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        interns.Add(new SquadReview(squad.Id, currentMentor.Id, decision, feedback, now));
         var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);
+        interns.Add(new SquadReview(squad.Id, currentMentor.Id, decision, feedback, now)
+        {
+            Round = round ?? (await interns.GetReviewsAsync(squad.Id, cancellationToken)).Count + 1,
+            AverageScore = averageScore,
+            SubmittedUtc = submittedUtc ?? members.Max(m => m.SubmittedUtc),
+        });
 
         if (decision == ReviewDecision.ChangesRequested)
         {

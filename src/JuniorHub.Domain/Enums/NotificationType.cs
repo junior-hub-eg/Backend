@@ -35,4 +35,14 @@ public enum NotificationType
     MentorTrackRejected,
     StudentAssigned,
     AnnouncementPublished,
+
+    // The mentor area (design of 26 Oct 2026)
+    ProjectReviewed,
+    SquadMarkedLate,
+    SprintDateChangeRequested,
+    SprintDateChangeApproved,
+    SprintDateChangeRejected,
+    MentorReportSent,
+    MentorReportAnswered,
+    SquadChatMessage,
 }

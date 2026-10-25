@@ -18,7 +18,7 @@ namespace JuniorHub.Infrastructure.Seeding;
 /// Content, people and squads get stable ids from <see cref="SeedIds"/>; the earlier-activity rows
 /// (interviews, progress, XP) are history and get new ids on every load.
 /// </summary>
-internal sealed class DemoSeedBuilder
+internal sealed partial class DemoSeedBuilder
 {
     public const string EmailDomain = "juniorhub.demo";
     public const string SeedPromptVersion = "seed-data";
@@ -60,6 +60,7 @@ internal sealed class DemoSeedBuilder
         builder.AddJobs();
         builder.AddOtherStudentsHistory();
         builder.AddProjectHistory();
+        builder.AddMentorAreaHistory();
         builder.AddMentorSessions();
         builder.AddPracticeInterviews();
         builder.AddStreaks();
@@ -345,7 +346,7 @@ internal sealed class DemoSeedBuilder
                 StudentId = Student(m.FullName).Id,
                 Role = m.Role,
                 JoinedUtc = sprintStartUtc.AddDays(-21),
-                SubmittedUtc = s.Submitted ? _now.AddHours(-30 - 5 * s.Members.IndexOf(m)) : null,
+                SubmittedUtc = s.Submitted ? _now.AddHours(-(s.SubmittedHoursAgo ?? 30) - 5 * s.Members.IndexOf(m)) : null,
             }));
 
             var sprint = new Sprint

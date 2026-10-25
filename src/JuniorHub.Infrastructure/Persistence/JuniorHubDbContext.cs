@@ -99,6 +99,14 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<SquadChatMessage> SquadChatMessages => Set<SquadChatMessage>();
     public DbSet<SquadChatRead> SquadChatReads => Set<SquadChatRead>();
 
+    // The mentor area (design of 26 Oct 2026)
+    public DbSet<StudentReview> StudentReviews => Set<StudentReview>();
+    public DbSet<SquadReviewDraft> SquadReviewDrafts => Set<SquadReviewDraft>();
+    public DbSet<SquadDelay> SquadDelays => Set<SquadDelay>();
+    public DbSet<SprintDateChangeRequest> SprintDateChangeRequests => Set<SprintDateChangeRequest>();
+    public DbSet<MentorReport> MentorReports => Set<MentorReport>();
+    public DbSet<ProjectDeliverable> ProjectDeliverables => Set<ProjectDeliverable>();
+
     // M6 Recruitment (Simulation)
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();
     public DbSet<RecruitmentQuestion> RecruitmentQuestions => Set<RecruitmentQuestion>();

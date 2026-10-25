@@ -27,12 +27,19 @@ public sealed class SquadWorkLink : Entity
     public string Url { get; private set; } = "";
     public DateTime UpdatedUtc { get; private set; }
 
+    /// <summary>The monitor's last check that the link opens (26 Oct 2026); a changed link is checked again.</summary>
+    public LinkCheckStatus CheckStatus { get; private set; }
+    public DateTime? CheckedUtc { get; private set; }
+
     public void Change(string url, DateTime nowUtc)
     {
         if (!IsValid(Kind, url)) throw new DomainException("INVALID_LINK", $"This is not a valid {Kind} link.");
+        if (Url != url.Trim()) (CheckStatus, CheckedUtc) = (LinkCheckStatus.Unknown, null);
         Url = url.Trim();
         UpdatedUtc = nowUtc;
     }
+
+    public void RecordCheck(LinkCheckStatus status, DateTime nowUtc) => (CheckStatus, CheckedUtc) = (status, nowUtc);
 
     public const int MaxPerMember = 10;
 

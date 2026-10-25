@@ -67,8 +67,7 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
         var partner = with ?? Guid.Empty;
         var readUntil = await db.SquadChatReads.AsNoTracking()
             .Where(r => r.SquadId == squadId && r.ReaderId == me && r.PartnerId == partner)
-            .Select(r => (DateTime?)r.LastReadUtc)
-            .SingleOrDefaultAsync(cancellationToken);
+            .MaxAsync(r => (DateTime?)r.LastReadUtc, cancellationToken);
         var unread = await Chat(squadId, me, with)
             .CountAsync(m => m.SenderId != me && (readUntil == null || m.SentUtc > readUntil), cancellationToken);
         var last = await Chat(squadId, me, with)
@@ -78,8 +77,10 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
         return new ChatSummaryInfo(unread, last);
     }
 
+    // Two pages marking the same chat read at once can leave two rows; the newest one is used.
     public Task<SquadChatRead?> GetChatReadAsync(Guid squadId, Guid readerId, Guid partnerId, CancellationToken cancellationToken) =>
-        db.SquadChatReads.SingleOrDefaultAsync(r => r.SquadId == squadId && r.ReaderId == readerId && r.PartnerId == partnerId, cancellationToken);
+        db.SquadChatReads.Where(r => r.SquadId == squadId && r.ReaderId == readerId && r.PartnerId == partnerId)
+            .OrderByDescending(r => r.LastReadUtc).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>The group chat (no recipient) or the private chat between the two people.</summary>
     private IQueryable<SquadChatMessage> Chat(Guid squadId, Guid me, Guid? with) =>

@@ -257,7 +257,8 @@
       ],
       "level": "Advanced",
       "submitted": true,
-      "doneTasks": 8
+      "doneTasks": 8,
+      "submittedHoursAgo": 100
     },
     {
       "key": "squad-52",
@@ -288,7 +289,9 @@
       ],
       "level": "Intermediate",
       "submitted": true,
-      "doneTasks": 8
+      "doneTasks": 8,
+      "submittedHoursAgo": 67,
+      "changesRequestedBefore": true
     },
     {
       "key": "squad-53",
@@ -318,7 +321,8 @@
         }
       ],
       "level": "Intermediate",
-      "doneTasks": 2
+      "doneTasks": 2,
+      "late": true
     },
     {
       "key": "squad-54",

@@ -37,6 +37,7 @@ public sealed class ShowcaseDataService(
     public async Task FillAsync(CancellationToken cancellationToken = default)
     {
         await TryAsync("demo school", AddDemoSchoolAsync, cancellationToken);
+        await TryAsync("mentor area history", AddMentorAreaRowsAsync, cancellationToken);
         await TryAsync("demo mentors' workspace",
             c => new MentorWorkspaceSeed(db, clock, DemoMentorIds()).FillAsync(c), cancellationToken);
         await TryAsync("demo teacher", c => new TeacherWorkspaceSeed(db, clock).FillAsync(c), cancellationToken);
@@ -81,6 +82,56 @@ public sealed class ShowcaseDataService(
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
         logger.LogInformation("Showcase data: the demo school and its students were added.");
+    }
+
+    /// <summary>
+    /// The mentor area's demo rows (26 Oct 2026) for a demo school loaded before them: the squads' goals and tech stack, earlier
+    /// sprints with their tasks, deliverables, student reviews, delays and group chats. Only rows of squads that are there
+    /// and whose ids are missing are added.
+    /// </summary>
+    internal async Task AddMentorAreaRowsAsync(CancellationToken cancellationToken)
+    {
+        var seed = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, "not-saved", clock.GetUtcNow().UtcDateTime);
+        var ids = seed.Squads.Select(q => q.Id).ToList();
+        var squads = await db.Squads.Where(q => ids.Contains(q.Id)).ToListAsync(cancellationToken);
+        if (squads.Count == 0) return;
+        var present = squads.Select(q => q.Id).ToHashSet();
+        foreach (var squad in squads.Where(q => q.Goals == ""))
+        {
+            var seeded = seed.Squads.Single(q => q.Id == squad.Id);
+            squad.Goals = seeded.Goals;
+            squad.TechStack = seeded.TechStack;
+        }
+
+        var sprints = seed.Sprints.Where(s => present.Contains(s.SquadId) && s.Status == SprintStatus.Closed && s.Name.StartsWith("Sprint 0")).ToList();
+        var sprintIds = sprints.Select(s => s.Id).ToHashSet();
+        var rows = new List<object>();
+        rows.AddRange(sprints);
+        rows.AddRange(seed.SquadTasks.Where(t => sprintIds.Contains(t.SprintId)));
+        rows.AddRange(seed.ProjectDeliverables.Where(d => present.Contains(d.SquadId)));
+        rows.AddRange(seed.StudentReviews.Where(r => present.Contains(r.SquadId)));
+        rows.AddRange(seed.SquadDelays.Where(d => present.Contains(d.SquadId)));
+        rows.AddRange(seed.SquadChatMessages.Where(m => present.Contains(m.SquadId)));
+
+        var students = (await db.Students.Select(x => x.Id).ToListAsync(cancellationToken)).ToHashSet();
+        var mentors = (await db.Mentors.Select(x => x.Id).ToListAsync(cancellationToken)).ToHashSet();
+        rows = rows.Where(r => r switch
+        {
+            Domain.Interns.StudentReview review => students.Contains(review.StudentId) && mentors.Contains(review.MentorId),
+            Domain.Interns.SquadDelay delay => mentors.Contains(delay.MentorId),
+            Domain.Interns.SquadTask task => task.AssigneeStudentId is not { } a || students.Contains(a),
+            _ => true,
+        }).ToList();
+
+        var existing = new HashSet<(Type, string)>();
+        foreach (var group in rows.GroupBy(r => r.GetType()))
+            foreach (var key in await ExistingKeysAsync(group.Key, group.ToList(), cancellationToken))
+                existing.Add((group.Key, key));
+        var added = rows.Where(r => !existing.Contains((r.GetType(), KeyOf(db.Model.FindEntityType(r.GetType())!.FindPrimaryKey()!, r)))).ToList();
+        db.AddRange(added);
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+        if (added.Count > 0) logger.LogInformation("Showcase data: {Count} mentor area rows were added.", added.Count);
     }
 
     /// <summary>

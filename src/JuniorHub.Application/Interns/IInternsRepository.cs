@@ -69,6 +69,14 @@ public interface IInternsRepository
 
     /// <summary>The read mark of one chat, tracked, or null.</summary>
     Task<SquadChatRead?> GetChatReadAsync(Guid squadId, Guid readerId, Guid partnerId, CancellationToken cancellationToken);
+    Task<Squad?> GetSquadByNameAsync(
+    Guid? schoolId,
+    string name,
+    CancellationToken cancellationToken);
+
+    Task<SquadMember?> GetCurrentMemberByStudentIdAsync(
+        Guid studentId,
+        CancellationToken cancellationToken);
 
     void Add(SquadChatMessage message);
     void Add(SquadChatRead read);
@@ -110,3 +118,4 @@ public sealed record SquadStanding(Guid SquadId, string Name, int TasksDone, int
 public sealed record ChatMessageInfo(Guid Id, Guid SenderId, Guid? RecipientId, string Body, DateTime SentUtc);
 
 public sealed record ChatSummaryInfo(int Unread, ChatMessageInfo? Last);
+

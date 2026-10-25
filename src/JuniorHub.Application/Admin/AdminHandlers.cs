@@ -20,6 +20,9 @@ public interface IAdminRepository
     Task<IReadOnlyList<AdminStudentDto>> GetStudentsAsync(DateTime nowUtc, CancellationToken cancellationToken);
     Task<AdminStudentDetailDto?> GetStudentAsync(Guid studentId, DateTime nowUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminSquadDto>> GetSquadsAsync(Guid? squadId, CancellationToken cancellationToken);
+    Task<AdminSquadDetailDto?> GetSquadDetailAsync(
+    Guid squadId,
+    CancellationToken cancellationToken);
     Task<AdminMentorsPageDto> GetMentorsAsync(Guid? mentorId, DateTime nowUtc, CancellationToken cancellationToken);
     Task<AdminTracksPageDto> GetTracksAsync(CancellationToken cancellationToken);
 
@@ -35,6 +38,37 @@ public interface IAdminRepository
     /// <summary>The mentor's own track, then the ones the admin added.</summary>
     Task<IReadOnlyList<Guid>> GetMentorTrackIdsAsync(Guid mentorId, CancellationToken cancellationToken);
     Task<MentorAssignment?> FindOpenAssignmentAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AdminAvailableSquadStudentDto>>
+    GetAvailableSquadStudentsAsync(
+        Guid squadId,
+        CancellationToken cancellationToken);
+
+    Task<bool> HasSquadHistoryAsync(
+        Guid squadId,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AdminMentorStudentDto>> GetMentorStudentsAsync(
+    Guid mentorId,
+    CancellationToken cancellationToken);
+    Task<Track?> FindTrackByIdAsync(
+    Guid trackId,
+    CancellationToken cancellationToken);
+
+    Task<bool> TrackHasLessonsAsync(
+        Guid trackId,
+        CancellationToken cancellationToken);
+
+    Task<bool> HasTrackReferencesAsync(
+        Guid trackId,
+        CancellationToken cancellationToken);
+
+    void Remove(object entity);
+
+    Task<IReadOnlyList<AdminAvailableMentorStudentDto>>
+        GetAvailableMentorStudentsAsync(
+            Guid trackId,
+            CancellationToken cancellationToken);
+
 
     void Add(object entity);
 }
@@ -73,6 +107,11 @@ public static class AdminErrors
     public static readonly Error MentorNotActive = new("MENTOR_NOT_ACTIVE", "This mentor is not active. Activate them first.", ErrorType.Conflict);
     public static readonly Error MentorNotInStudentTracks = new(
         "MENTOR_NOT_IN_STUDENT_TRACKS", "This mentor teaches a track the student is not learning.", ErrorType.Conflict);
+    public static readonly Error StudentAlreadyHasMentor =
+    new(
+        "STUDENT_ALREADY_HAS_MENTOR",
+        "This student already has a current mentor for this track.",
+        ErrorType.Conflict);
     public static readonly Error EmailTaken = new("EMAIL_TAKEN", "An account with this email already exists.", ErrorType.Conflict);
     public static readonly Error AccountNotFound = new("ACCOUNT_NOT_FOUND", "We could not find this account.", ErrorType.NotFound);
     public static readonly Error NotTheOwner = new("NOT_THE_OWNER", "Only the main admin can manage admins.", ErrorType.Forbidden);
@@ -138,6 +177,16 @@ public sealed class GetAdminSquadsHandler(IAdminRepository admin)
 {
     public async Task<Result<IReadOnlyList<AdminSquadDto>>> HandleAsync(CancellationToken cancellationToken) =>
         (await admin.GetSquadsAsync(null, cancellationToken)).ToList();
+}
+public sealed class GetAdminSquadHandler(IAdminRepository admin)
+{
+    public async Task<Result<AdminSquadDetailDto>> HandleAsync(
+        Guid squadId,
+        CancellationToken cancellationToken) =>
+        await admin.GetSquadDetailAsync(squadId, cancellationToken)
+            is { } squad
+                ? squad
+                : AdminErrors.SquadNotFound;
 }
 
 /// <summary>The admin picks the mentor who monitors a squad, for example for a squad left without one.</summary>

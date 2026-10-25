@@ -99,6 +99,20 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     public void Add(SquadWorkLink link) => db.SquadWorkLinks.Add(link);
 
     public void Remove(SquadWorkLink link) => db.SquadWorkLinks.Remove(link);
+    public Task<Squad?> GetSquadByNameAsync(
+    Guid? schoolId,
+    string name,
+    CancellationToken cancellationToken) =>
+    db.Squads.SingleOrDefaultAsync(
+        s => (schoolId == null || s.SchoolId == schoolId) && s.Name == name,
+        cancellationToken);
+
+    public Task<SquadMember?> GetCurrentMemberByStudentIdAsync(
+        Guid studentId,
+        CancellationToken cancellationToken) =>
+        db.SquadMembers.SingleOrDefaultAsync(
+            m => m.StudentId == studentId && m.LeftUtc == null,
+            cancellationToken);
 
     public async Task<SquadInfo?> GetSquadAsync(Guid studentId, CancellationToken cancellationToken)
     {

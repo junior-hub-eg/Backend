@@ -379,8 +379,7 @@ public sealed class CreateAssignmentHandler(
         {
             var teacher = scope.Value.Teacher.User.FullName;
             var dueText = due.ToString("ddd d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-            foreach (var id in facts.Roster.Select(r => r.StudentId).Distinct())
-                await notifications.SendAsync(id, NotificationType.AssignmentPublished, "/learner/dashboard", assignment.Title,
+            await notifications.SendToManyAsync(facts.Roster.Select(r => r.StudentId), NotificationType.AssignmentPublished, "/learner/dashboard", assignment.Title,
                     $"واجب جديد من {teacher}: {assignment.Title} (التسليم {dueText} UTC)", $"New assignment from {teacher}: {assignment.Title} (due {dueText} UTC)",
                     cancellationToken);
         }

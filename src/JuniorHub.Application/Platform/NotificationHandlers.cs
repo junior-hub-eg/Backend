@@ -47,6 +47,39 @@ public sealed class NotificationService(
     IEmailSender? emailSender = null,
     IUserRepository? users = null)
 {
+    /// <summary>
+    /// The same notification to many people at once (a class): saved together and pushed live, without email, so a
+    /// teacher's broadcast or new assignment returns at once instead of sending one email per student.
+    /// </summary>
+    public async Task SendToManyAsync(
+        IEnumerable<Guid> recipientIds,
+        NotificationType type,
+        string? link = null,
+        string? extraText = null,
+        string? textAr = null,
+        string? textEn = null,
+        CancellationToken cancellationToken = default)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var sent = recipientIds.Distinct().Select(id => new Notification(id, type, link, extraText, now, textAr, textEn)).ToList();
+        if (sent.Count == 0) return;
+        foreach (var n in sent) notifications.Add(n);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (liveUpdates is null) return;
+        foreach (var n in sent)
+        {
+            try
+            {
+                await liveUpdates.NotificationReceivedAsync(
+                    n.RecipientId, new NotificationEvent(n.Id, n.Type.ToString(), n.TextAr, n.TextEn, n.Link, n.ExtraText, n.CreatedUtc), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Live push failed; the notification is saved
+            }
+        }
+    }
+
     public async Task SendAsync(
         Guid recipientId,
         NotificationType type,

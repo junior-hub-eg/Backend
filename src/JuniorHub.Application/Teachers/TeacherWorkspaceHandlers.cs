@@ -279,8 +279,7 @@ public sealed class BroadcastHandler(
         var name = scope.Value.Teacher.User.FullName;
         var students = (await teaching.GetRosterAsync(classes.Select(ClassKey.Of).ToList(), cancellationToken)).Select(r => r.StudentId).Distinct().ToList();
         var preview = text.Length > 120 ? text[..120] + "…" : text;
-        foreach (var id in students)
-            await notifications.SendAsync(id, NotificationType.ClassBroadcast, "/learner/dashboard", preview,
+        await notifications.SendToManyAsync(students, NotificationType.ClassBroadcast, "/learner/dashboard", preview,
                 $"{name}: {preview}", $"{name}: {preview}", cancellationToken);
         return new BroadcastResultDto(classes.Count, students.Count);
     }
@@ -352,8 +351,7 @@ internal static class Calendar
     public static async Task NotifyAsync(NotificationService notifications, TeacherEvent e, IReadOnlyList<RosterRow> roster, string teacher, CancellationToken ct)
     {
         var when = e.StartUtc.ToString("ddd d MMM, HH:mm", CultureInfo.InvariantCulture);
-        foreach (var id in Audience(e, roster))
-            await notifications.SendAsync(id, NotificationType.ClassEventScheduled, "/learner/dashboard", e.Title,
+        await notifications.SendToManyAsync(Audience(e, roster), NotificationType.ClassEventScheduled, "/learner/dashboard", e.Title,
                 $"{teacher} حدد موعد: {e.Title} ({when} UTC)", $"{teacher} scheduled {e.Title} ({when} UTC)", ct);
     }
 }

@@ -35,6 +35,8 @@ public interface IAdminRepository
     Task<IReadOnlyList<AdminApprovalDto>> GetApprovalsAsync(CancellationToken cancellationToken);
     Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken);
     Task<bool> IsLearningTrackAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
+    /// <summary>The mentor's own track, then the ones the admin added.</summary>
+    Task<IReadOnlyList<Guid>> GetMentorTrackIdsAsync(Guid mentorId, CancellationToken cancellationToken);
     Task<MentorAssignment?> FindOpenAssignmentAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminAvailableSquadStudentDto>>
     GetAvailableSquadStudentsAsync(
@@ -147,14 +149,17 @@ public sealed class ChangeStudentMentorHandler(
         var mentor = await admin.FindMentorAsync(request.MentorId!.Value, cancellationToken);
         if (mentor is null) return AdminErrors.MentorNotFound;
         if (!mentor.IsActive) return AdminErrors.MentorNotActive;
-        if (!await admin.IsLearningTrackAsync(student.Id, mentor.TrackId, cancellationToken)) return AdminErrors.MentorNotInStudentTracks;
+        Guid? trackId = null;
+        foreach (var id in await admin.GetMentorTrackIdsAsync(mentor.Id, cancellationToken))
+            if (await admin.IsLearningTrackAsync(student.Id, id, cancellationToken)) { trackId = id; break; }
+        if (trackId is not { } track) return AdminErrors.MentorNotInStudentTracks;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var open = await admin.FindOpenAssignmentAsync(student.Id, mentor.TrackId, cancellationToken);
+        var open = await admin.FindOpenAssignmentAsync(student.Id, track, cancellationToken);
         if (open?.MentorId != mentor.Id)
         {
             open?.End(now);
-            admin.Add(new MentorAssignment(student.Id, mentor.Id, mentor.TrackId, now));
+            admin.Add(new MentorAssignment(student.Id, mentor.Id, track, now));
             admin.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.MentorChosen, $"Got {mentor.FullName} as mentor", mentor.Id, now));
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }

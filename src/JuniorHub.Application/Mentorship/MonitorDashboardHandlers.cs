@@ -355,11 +355,12 @@ internal static class OwnProfile
 {
     public static async Task<MentorProfileDto> ForAsync(Domain.Mentorship.Mentor mentor, IMentorshipRepository mentorship, CancellationToken cancellationToken)
     {
-        var trackCode = mentor.Track?.Code ?? (await mentorship.GetMentorAsync(mentor.Id, cancellationToken))?.TrackCode ?? "";
+        var saved = await mentorship.GetMentorAsync(mentor.Id, cancellationToken);
+        var trackCode = mentor.Track?.Code ?? saved?.TrackCode ?? "";
         var info = new MentorInfo(mentor.Id, mentor.FullName, mentor.Title, mentor.TrackId, trackCode,
-            mentor.PhotoUrl, mentor.YearsOfExperience, mentor.Rating, mentor.Languages, mentor.Availability, mentor.Bio, mentor.Skills);
+            mentor.PhotoUrl, mentor.YearsOfExperience, mentor.Rating, mentor.Languages, mentor.Availability, mentor.Bio, mentor.Skills, saved?.OtherTracks);
         return new MentorProfileDto(MentorDto.From(info, false), await mentorship.CountCurrentStudentsAsync(mentor.Id, cancellationToken),
-            mentor.MeetingLink, mentor.MentoringLevel, mentor.BookingWindowWeeks);
+            mentor.MeetingLink, mentor.MentoringLevel, mentor.BookingWindowWeeks, info.AllTracks.Select(t => t.Code).ToList());
     }
 }
 

@@ -72,18 +72,35 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task Choosing_a_mentor_closes_the_open_assignment_and_choosing_them_again_is_a_conflict()
+    public async Task Changing_the_mentor_is_a_request_the_admin_approves()
     {
-        // FR-MEN-03: own database because it changes the assignment.
+        // Review notes of 25 Oct 2026: the student does not change the mentor alone; the admin accepts the request.
         await using var own = new ApiFactory();
         var client = own.CreateApiClient();
         var token = await client.LoginWithTrackAsync(Omar);
         var list = await OkAsync(await client.GetAsync("/api/v1/mentors", token));
         var omarFawzy = list.EnumerateArray().Single(m => m.GetProperty("fullName").GetString() == "Omar Fawzy").GetProperty("id").GetGuid();
 
-        var chosen = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = omarFawzy }));
-        Assert.Equal("Omar Fawzy", chosen.GetProperty("current").GetProperty("mentor").GetProperty("fullName").GetString());
-        var history = chosen.GetProperty("history").EnumerateArray().ToList();
+        var requested = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = omarFawzy }));
+        Assert.Equal("Sara El-Masry", requested.GetProperty("current").GetProperty("mentor").GetProperty("fullName").GetString());
+        var pending = Assert.Single(requested.GetProperty("pendingRequests").EnumerateArray());
+        Assert.Equal("Omar Fawzy", pending.GetProperty("requestedMentor").GetProperty("fullName").GetString());
+
+        // The admin sees it with both mentors and accepts it.
+        var admin = await client.AdminTokenAsync();
+        var requests = await OkAsync(await client.GetAsync("/api/v1/admin/mentor-requests", admin));
+        var request = Assert.Single(requests.EnumerateArray());
+        Assert.Equal("Sara El-Masry", request.GetProperty("currentMentor").GetProperty("fullName").GetString());
+        Assert.Equal("Omar Fawzy", request.GetProperty("requestedMentor").GetProperty("fullName").GetString());
+        Assert.Equal("Omar Khaled", request.GetProperty("student").GetProperty("fullName").GetString());
+        var approve = await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/mentor-requests/{request.GetProperty("id").GetGuid()}/approve", admin);
+        Assert.Equal(HttpStatusCode.NoContent, approve.StatusCode);
+        Assert.Equal(0, (await OkAsync(await client.GetAsync("/api/v1/admin/mentor-requests", admin))).GetArrayLength());
+
+        var mine = await OkAsync(await client.GetAsync("/api/v1/student/mentor", token));
+        Assert.Equal("Omar Fawzy", mine.GetProperty("current").GetProperty("mentor").GetProperty("fullName").GetString());
+        Assert.Equal(0, mine.GetProperty("pendingRequests").GetArrayLength());
+        var history = mine.GetProperty("history").EnumerateArray().ToList();
         Assert.Equal(2, history.Count);
         Assert.Single(history, h => h.GetProperty("endedUtc").ValueKind == JsonValueKind.Null);
 
@@ -93,6 +110,33 @@ public sealed class MentorshipApiTests(ApiFactory factory) : IClassFixture<ApiFa
 
         var hub = await OkAsync(await client.GetAsync("/api/v1/hub", token));
         Assert.Equal("Omar Fawzy", hub.GetProperty("mentorship").GetProperty("mentor").GetProperty("fullName").GetString());
+    }
+
+    [Fact]
+    public async Task A_rejected_request_keeps_the_mentor_and_a_new_request_replaces_the_pending_one()
+    {
+        await using var own = new ApiFactory();
+        var client = own.CreateApiClient();
+        var token = await client.LoginWithTrackAsync(Omar);
+        var list = await OkAsync(await client.GetAsync("/api/v1/mentors?all=true", token));
+        var omarFawzy = list.EnumerateArray().Single(m => m.GetProperty("fullName").GetString() == "Omar Fawzy").GetProperty("id").GetGuid();
+
+        await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = omarFawzy }));
+        var second = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = omarFawzy }));
+        Assert.Single(second.GetProperty("pendingRequests").EnumerateArray());
+
+        var admin = await client.AdminTokenAsync();
+        var request = Assert.Single((await OkAsync(await client.GetAsync("/api/v1/admin/mentor-requests", admin))).EnumerateArray());
+        var reject = await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/mentor-requests/{request.GetProperty("id").GetGuid()}/reject", admin, new { reason = "Sara knows your work" });
+        Assert.Equal(HttpStatusCode.NoContent, reject.StatusCode);
+
+        var mine = await OkAsync(await client.GetAsync("/api/v1/student/mentor", token));
+        Assert.Equal("Sara El-Masry", mine.GetProperty("current").GetProperty("mentor").GetProperty("fullName").GetString());
+        Assert.Equal(0, mine.GetProperty("pendingRequests").GetArrayLength());
+
+        var twice = await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/mentor-requests/{request.GetProperty("id").GetGuid()}/approve", admin);
+        Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
+        Assert.Equal("REQUEST_ALREADY_DECIDED", (await twice.JsonAsync()).GetProperty("code").GetString());
     }
 
     [Fact]
@@ -140,6 +184,7 @@ public sealed class MentorAutoAssignApiTests
         var otherFrontend = listed.EnumerateArray().First(m => m.GetProperty("trackCode").GetString() == "FRONTEND" && !m.GetProperty("isMyMentor").GetBoolean());
         var changed = await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/mentor", token, new { mentorId = otherFrontend.GetProperty("id").GetGuid() })).JsonAsync();
         Assert.Equal(2, changed.GetProperty("currents").GetArrayLength());
+        Assert.Equal(1, changed.GetProperty("pendingRequests").GetArrayLength());
     }
 
     [Fact]

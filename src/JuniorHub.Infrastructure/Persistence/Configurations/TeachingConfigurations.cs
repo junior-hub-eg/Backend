@@ -130,3 +130,64 @@ internal sealed class StudentProblemAttemptConfiguration : IEntityTypeConfigurat
     }
 }
 
+
+// Review notes of 25 Oct 2026: track video ↔ subject, grammar coach.
+
+internal sealed class VideoSubjectLinkConfiguration : IEntityTypeConfiguration<VideoSubjectLink>
+{
+    public void Configure(EntityTypeBuilder<VideoSubjectLink> builder)
+    {
+        builder.Property(x => x.LinkTitle).HasMaxLength(200);
+        builder.Property(x => x.LinkText).HasMaxLength(1000);
+        builder.Property(x => x.SummaryJson).HasMaxLength(2000);
+        builder.HasOne<Teacher>().WithMany().HasForeignKey(x => x.TeacherId);
+        builder.HasOne<JuniorHub.Domain.Tracks.TrackVideo>().WithMany().HasForeignKey(x => x.TrackVideoId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.SchoolId, x.Grade, x.CreatedUtc });
+        builder.HasIndex(x => x.TeacherId);
+    }
+}
+
+internal sealed class VideoLinkCheckConfiguration : IEntityTypeConfiguration<VideoLinkCheck>
+{
+    public void Configure(EntityTypeBuilder<VideoLinkCheck> builder)
+    {
+        builder.Property(x => x.AnswersJson).HasMaxLength(200);
+        builder.HasOne<VideoSubjectLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.LinkId, x.StudentId }).IsUnique();
+    }
+}
+
+internal sealed class GrammarPassageConfiguration : IEntityTypeConfiguration<GrammarPassage>
+{
+    public void Configure(EntityTypeBuilder<GrammarPassage> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(150);
+        builder.Property(x => x.SourceText).HasMaxLength(3000);
+        builder.HasIndex(x => x.OwnerId);
+        builder.HasIndex(x => new { x.SchoolId, x.Grade, x.IsPublished });
+    }
+}
+
+internal sealed class GrammarProgressConfiguration : IEntityTypeConfiguration<GrammarProgress>
+{
+    public void Configure(EntityTypeBuilder<GrammarProgress> builder)
+    {
+        builder.ToTable("GrammarProgress");
+        builder.Property(x => x.TopicKey).HasMaxLength(30);
+        builder.Property(x => x.Status).HasMaxLength(20);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => new { x.StudentId, x.TopicKey }).IsUnique();
+    }
+}
+
+internal sealed class GrammarExerciseConfiguration : IEntityTypeConfiguration<GrammarExercise>
+{
+    public void Configure(EntityTypeBuilder<GrammarExercise> builder)
+    {
+        builder.Property(x => x.TopicKey).HasMaxLength(30);
+        builder.Property(x => x.Kind).HasMaxLength(20);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasIndex(x => new { x.StudentId, x.CreatedUtc });
+    }
+}

@@ -32,6 +32,14 @@ internal static class ApiTestExtensions
         return (await response.JsonAsync()).GetProperty("accessToken").GetString()!;
     }
 
+    /// <summary>Signs in on the admin login with the owner admin from the server settings.</summary>
+    public static async Task<string> AdminTokenAsync(this HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/auth/admin/login", new { email = ApiFactory.AdminEmail, password = ApiFactory.AdminPassword });
+        response.EnsureSuccessStatusCode();
+        return (await response.JsonAsync()).GetProperty("accessToken").GetString()!;
+    }
+
     public static async Task<JsonElement> JsonAsync(this HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
 

@@ -278,6 +278,64 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("DiscoveryRecommendations", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectUseCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AcceptanceCriteria")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("MainFlow")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Preconditions")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SquadId", "SortOrder");
+
+                    b.ToTable("ProjectUseCases", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Interns.Sprint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1075,6 +1133,53 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("MentorAssignments", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CurrentMentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("RequestedMentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CurrentMentorId");
+
+                    b.HasIndex("RequestedMentorId");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("Status", "CreatedUtc");
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("MentorChangeRequests", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1153,6 +1258,71 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("MentorId", "DayOfWeek", "StartTime");
 
                     b.ToTable("MentorSlots", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrack", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("MentorId", "TrackId")
+                        .IsUnique();
+
+                    b.ToTable("MentorTracks", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrackRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("MentorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("MentorId", "Status");
+
+                    b.HasIndex("Status", "CreatedUtc");
+
+                    b.ToTable("MentorTrackRequests", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Mentorship.SessionFeedback", b =>
@@ -1466,6 +1636,53 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Users", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Platform.Announcement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiresUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("TrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("Audience", "CreatedUtc");
+
+                    b.ToTable("Announcements", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Platform.Notification", b =>
@@ -2008,6 +2225,140 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("CurriculumUnits", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarExercise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AnsweredUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TopicKey")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("Total")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "CreatedUtc");
+
+                    b.ToTable("GrammarExercises", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarPassage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ByTeacher")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("PublishedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SchoolId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SentencesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SourceText")
+                        .IsRequired()
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("SchoolId", "Grade", "IsPublished");
+
+                    b.ToTable("GrammarPassages", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarProgress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Difficulty")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("QuickCheckScore")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RightSentences")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TopicKey")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WrongSentences")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "TopicKey")
+                        .IsUnique();
+
+                    b.ToTable("GrammarProgress", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.LessonPlanItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2155,6 +2506,99 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("StudentId");
 
                     b.ToTable("StudentQuestions", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.VideoLinkCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AnsweredUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Correct")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("LinkId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("VideoLinkChecks", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.VideoSubjectLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LinkText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("LinkTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("QuestionsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("SummaryJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TrackVideoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.HasIndex("TrackVideoId");
+
+                    b.HasIndex("SchoolId", "Grade", "CreatedUtc");
+
+                    b.ToTable("VideoSubjectLinks", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.StudentTrack", b =>
@@ -2523,6 +2967,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Track");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectUseCase", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Interns.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Interns.Sprint", b =>
                 {
                     b.HasOne("JuniorHub.Domain.Interns.Squad", null)
@@ -2779,6 +3232,32 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Mentor");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorChangeRequest", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentMentorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedMentorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorSession", b =>
                 {
                     b.HasOne("JuniorHub.Domain.Mentorship.Mentor", "Mentor")
@@ -2794,6 +3273,38 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Mentor");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrack", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Mentorship.MentorTrackRequest", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
+                        .WithMany()
+                        .HasForeignKey("MentorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.People.ActivationInvite", b =>
@@ -2860,6 +3371,14 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Navigation("School");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Platform.Announcement", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Recruitment.JobApplication", b =>
@@ -2962,6 +3481,24 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarExercise", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.GrammarProgress", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Teaching.LessonPlanItem", b =>
                 {
                     b.HasOne("JuniorHub.Domain.Teaching.SchoolClass", null)
@@ -3002,6 +3539,36 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasOne("JuniorHub.Domain.People.Student", null)
                         .WithMany()
                         .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.VideoLinkCheck", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Teaching.VideoSubjectLink", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Teaching.VideoSubjectLink", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Tracks.TrackVideo", null)
+                        .WithMany()
+                        .HasForeignKey("TrackVideoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -550,7 +550,7 @@ internal sealed class DemoSeedBuilder
             if (code is null) continue;
             var track = _tracksByCode[code];
 
-            var start = _now.AddDays(-(3 + i % 4)).AddHours(-(i % 6)).AddMinutes(-7 * i);
+            var start = _now.AddDays(-(8 + i % 4)).AddHours(-(i % 6)).AddMinutes(-7 * i);
             var tookInterview = i % 4 != 3;
             // Chosen without an interview: Beginner (decision of 16 Oct 2026).
             var level = tookInterview ? AddInterview(student, track, i, start) : TrackLevel.Beginner;

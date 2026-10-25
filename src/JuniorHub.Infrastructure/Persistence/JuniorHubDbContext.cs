@@ -1,6 +1,5 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Domain.Activity;
-using JuniorHub.Domain.Administration;
 using JuniorHub.Domain.Assistant;
 using JuniorHub.Domain.Common;
 using JuniorHub.Domain.Discovery;
@@ -25,13 +24,6 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     /// </summary>
     public const string Schema = "jh";
 
-    // Admin workflows
-    public DbSet<Announcement> Announcements => Set<Announcement>();
-    public DbSet<SquadChangeRequest> SquadChangeRequests => Set<SquadChangeRequest>();
-    public DbSet<MentorTrackRequest> MentorTrackRequests => Set<MentorTrackRequest>();
-    public DbSet<ProjectUserCase> ProjectUserCases => Set<ProjectUserCase>();
-    public DbSet<MentorTrackAssignment> MentorTrackAssignments => Set<MentorTrackAssignment>();
-
     // M1 School and people
     public DbSet<School> Schools => Set<School>();
     public DbSet<User> Users => Set<User>();
@@ -50,6 +42,11 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Domain.Teaching.CurriculumLesson> CurriculumLessons => Set<Domain.Teaching.CurriculumLesson>();
     public DbSet<Domain.Teaching.CurriculumProblem> CurriculumProblems => Set<Domain.Teaching.CurriculumProblem>();
     public DbSet<Domain.Teaching.StudentProblemAttempt> StudentProblemAttempts => Set<Domain.Teaching.StudentProblemAttempt>();
+    public DbSet<Domain.Teaching.VideoSubjectLink> VideoSubjectLinks => Set<Domain.Teaching.VideoSubjectLink>();
+    public DbSet<Domain.Teaching.VideoLinkCheck> VideoLinkChecks => Set<Domain.Teaching.VideoLinkCheck>();
+    public DbSet<Domain.Teaching.GrammarPassage> GrammarPassages => Set<Domain.Teaching.GrammarPassage>();
+    public DbSet<Domain.Teaching.GrammarProgress> GrammarProgress => Set<Domain.Teaching.GrammarProgress>();
+    public DbSet<Domain.Teaching.GrammarExercise> GrammarExercises => Set<Domain.Teaching.GrammarExercise>();
     public DbSet<Parent> Parents => Set<Parent>();
     public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
     public DbSet<Role> Roles => Set<Role>();
@@ -82,6 +79,10 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M4 Mentorship
     public DbSet<Mentor> Mentors => Set<Mentor>();
     public DbSet<MentorAssignment> MentorAssignments => Set<MentorAssignment>();
+    public DbSet<MentorChangeRequest> MentorChangeRequests => Set<MentorChangeRequest>();
+    public DbSet<MentorTrack> MentorTracks => Set<MentorTrack>();
+    public DbSet<MentorTrackRequest> MentorTrackRequests => Set<MentorTrackRequest>();
+    public DbSet<JuniorHub.Domain.Platform.Announcement> Announcements => Set<JuniorHub.Domain.Platform.Announcement>();
     public DbSet<MentorSlot> MentorSlots => Set<MentorSlot>();
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
     public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
@@ -89,6 +90,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M5 Interns
     public DbSet<Squad> Squads => Set<Squad>();
     public DbSet<SquadMember> SquadMembers => Set<SquadMember>();
+    public DbSet<ProjectUseCase> ProjectUseCases => Set<ProjectUseCase>();
     public DbSet<SquadWorkLink> SquadWorkLinks => Set<SquadWorkLink>();
     public DbSet<MentorSession> MentorSessions => Set<MentorSession>();
     public DbSet<SquadReview> SquadReviews => Set<SquadReview>();

@@ -6,5 +6,7 @@ public enum SchoolSubject
     Math,
     Science,
     Physics,
-    Language
+    Language,
+    Biology,
+    Chemistry,
 }

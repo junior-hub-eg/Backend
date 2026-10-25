@@ -102,7 +102,7 @@ public sealed class BookSessionHandler(
         if (mentor is null) return MentorshipErrors.MentorNotFound;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
-        if (!(await MyTracks.IdsAsync(learning, student.Id, cancellationToken)).Contains(mentor.TrackId)) return MentorshipErrors.NotInYourTracks;
+        if (!(await MyTracks.IdsAsync(learning, student.Id, cancellationToken)).Any(mentor.Teaches)) return MentorshipErrors.NotInYourTracks;
 
         var start = DateTime.SpecifyKind(requested.ToUniversalTime(), DateTimeKind.Utc);
         var dbSlots = await monitorRepo.GetMentorSlotsAsync(mentor.Id, cancellationToken);

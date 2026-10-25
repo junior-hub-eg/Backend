@@ -158,18 +158,6 @@ if (app.Services.GetRequiredService<IOptions<DemoOptions>>().Value is { Enabled:
     app.Logger.LogInformation(loaded ? "Database prepared and demo data loaded." : "Database prepared; existing data kept.");
 }
 
-// Production can initialize public catalog content without creating demo accounts or activity.
-// The operation is atomic and only runs while the tracks table is empty; it never resets user data.
-if (!app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
-    && app.Configuration.GetValue<bool>("CatalogSeed:Enabled"))
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var loaded = await scope.ServiceProvider.GetRequiredService<CatalogDataService>().SeedIfEmptyAsync();
-    app.Logger.LogInformation(loaded ? "Catalog data loaded." : "Catalog data already exists; nothing was changed.");
-}
-
-<<<<<<< HEAD
-=======
 // The admin account (Seed:Admin, 23 Oct 2026) is added at start-up in every environment when it is set and missing,
 // so the live server, which has no demo seed, gets it too. A failure is logged and does not stop the site.
 try
@@ -183,7 +171,16 @@ catch (Exception exception)
     app.Logger.LogError(exception, "Could not add the admin account from Seed:Admin.");
 }
 
->>>>>>> main
+// Production can initialize public catalog content without creating demo accounts or activity.
+// The operation is atomic and only runs while the tracks table is empty; it never resets user data.
+if (!app.Services.GetRequiredService<IOptions<DemoOptions>>().Value.Enabled
+    && app.Configuration.GetValue<bool>("CatalogSeed:Enabled"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var loaded = await scope.ServiceProvider.GetRequiredService<CatalogDataService>().SeedIfEmptyAsync();
+    app.Logger.LogInformation(loaded ? "Catalog data loaded." : "Catalog data already exists; nothing was changed.");
+}
+
 app.UseExceptionHandler();
 app.UseSwaggerOutsideProduction();
 app.UseCors();

@@ -25,6 +25,21 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
     }
 }
 
+internal sealed class ProjectUseCaseConfiguration : IEntityTypeConfiguration<ProjectUseCase>
+{
+    public void Configure(EntityTypeBuilder<ProjectUseCase> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(150);
+        builder.Property(x => x.Actor).HasMaxLength(80);
+        builder.Property(x => x.Description).HasMaxLength(2000);
+        builder.Property(x => x.Preconditions).HasMaxLength(1000);
+        builder.Property(x => x.MainFlow).HasMaxLength(4000);
+        builder.Property(x => x.AcceptanceCriteria).HasMaxLength(2000);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.SquadId, x.SortOrder });
+    }
+}
+
 internal sealed class SquadMemberConfiguration : IEntityTypeConfiguration<SquadMember>
 {
     public void Configure(EntityTypeBuilder<SquadMember> builder)

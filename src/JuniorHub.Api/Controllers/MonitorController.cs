@@ -1,14 +1,14 @@
 using JuniorHub.Api.Http;
+using JuniorHub.Application.Abstractions;
 using JuniorHub.Application.Interns;
 using JuniorHub.Application.Mentorship;
-using JuniorHub.Application.Abstractions;
 using JuniorHub.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace JuniorHub.Api.Controllers;
 
-/// <summary>Mentor accounts monitor their squads: see each project and review it when every member submitted (21 Oct 2026).</summary>
+/// <summary>Mentor accounts monitor their squads and manage their mentorship workspace (24 Oct 2026).</summary>
 [ApiController]
 [Route("api/v1/monitor")]
 [Authorize(Roles = MentorRole)]
@@ -20,8 +20,23 @@ public sealed class MonitorController : ControllerBase
     /// <summary>The signed-in mentor.</summary>
     [HttpGet("me")]
     [ProducesResponseType<MentorProfileDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Me([FromServices] ICurrentMentor mentor, [FromServices] GetMentorHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(mentor.Id, cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Me([FromServices] GetMonitorProfileHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Updates mentor's own profile.</summary>
+    [HttpPut("me")]
+    [ProducesResponseType<MentorProfileDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateMe(
+        [FromBody] UpdateMentorProfileRequest request,
+        [FromServices] UpdateMonitorProfileHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Mentor dashboard home screen summary.</summary>
+    [HttpGet("home")]
+    [ProducesResponseType<MonitorHomeDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Home([FromServices] GetMonitorHomeHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
     /// <summary>The squads you monitor: waiting for your review first.</summary>
     [HttpGet("squads")]
@@ -35,10 +50,120 @@ public sealed class MonitorController : ControllerBase
     public async Task<IActionResult> Squad(Guid id, [FromServices] GetMonitoredSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
-    /// <summary>Approve the submitted project (it is completed and the students move up a level) or request changes.</summary>
+    /// <summary>Approve the submitted project or request changes.</summary>
     [HttpPost("squads/{id:guid}/review")]
     [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Review(
         Guid id, [FromBody] ReviewProjectRequest request, [FromServices] ReviewProjectHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Mentor sessions list, optionally filtered by status (Upcoming, Completed, NoShow, Cancelled).</summary>
+    [HttpGet("sessions")]
+    [ProducesResponseType<IReadOnlyList<MonitorSessionDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Sessions(
+        [FromQuery] string? status,
+        [FromServices] GetMonitorSessionsHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(status, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Details of one session.</summary>
+    [HttpGet("sessions/{id:guid}")]
+    [ProducesResponseType<MonitorSessionDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Session(
+        Guid id,
+        [FromServices] GetMonitorSessionHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Update session notes, agenda, topic, and links.</summary>
+    [HttpPut("sessions/{id:guid}/notes")]
+    public async Task<IActionResult> UpdateNotes(
+        Guid id,
+        [FromBody] UpdateSessionDetailsRequest request,
+        [FromServices] UpdateMonitorSessionHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, null, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Saves the details and sets the status: noShow=true marks a no-show, noShow=false undoes it (completed).</summary>
+    [HttpPost("sessions/{id:guid}/status")]
+    public async Task<IActionResult> UpdateStatus(
+        Guid id,
+        [FromBody] UpdateSessionDetailsRequest request,
+        [FromQuery] bool? noShow,
+        [FromServices] UpdateMonitorSessionHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, noShow, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Mentees assigned to the mentor.</summary>
+    [HttpGet("students")]
+    [ProducesResponseType<IReadOnlyList<MonitorStudentDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Students([FromServices] GetMonitorStudentsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Detail of a mentee assigned to the mentor.</summary>
+    [HttpGet("students/{id:guid}")]
+    [ProducesResponseType<MonitorStudentDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Student(
+        Guid id,
+        [FromServices] GetMonitorStudentHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Ratings and feedback received from students.</summary>
+    [HttpGet("feedback")]
+    [ProducesResponseType<MonitorFeedbackDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Feedback([FromServices] GetMonitorFeedbackHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Direct message conversations with students.</summary>
+    [HttpGet("conversations")]
+    [ProducesResponseType<IReadOnlyList<ConversationSummaryDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Conversations([FromServices] GetMonitorConversationsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Messages between mentor and a student.</summary>
+    [HttpGet("conversations/{studentId:guid}/messages")]
+    [ProducesResponseType<IReadOnlyList<DirectMessageDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Messages(
+        Guid studentId,
+        [FromServices] GetMonitorMessagesHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(studentId, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Send a message to a student.</summary>
+    [HttpPost("conversations/{studentId:guid}/messages")]
+    [ProducesResponseType<DirectMessageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendMessage(
+        Guid studentId,
+        [FromBody] SendMessageRequest request,
+        [FromServices] SendMonitorMessageHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(studentId, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Mark messages from a student as read.</summary>
+    [HttpPost("conversations/{studentId:guid}/read")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkRead(
+        Guid studentId,
+        [FromServices] MarkMonitorMessagesReadHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(studentId, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Weekly availability slots and booking window.</summary>
+    [HttpGet("availability")]
+    [ProducesResponseType<MentorAvailabilityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Availability([FromServices] GetMonitorAvailabilityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Save weekly availability slots and booking window.</summary>
+    [HttpPut("availability")]
+    [ProducesResponseType<MentorAvailabilityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveAvailability(
+        [FromBody] UpdateAvailabilityRequest request,
+        [FromServices] UpdateMonitorAvailabilityHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 }

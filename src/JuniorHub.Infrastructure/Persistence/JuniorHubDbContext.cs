@@ -1,5 +1,6 @@
 using JuniorHub.Application.Abstractions;
 using JuniorHub.Domain.Activity;
+using JuniorHub.Domain.Administration;
 using JuniorHub.Domain.Assistant;
 using JuniorHub.Domain.Common;
 using JuniorHub.Domain.Discovery;
@@ -24,12 +25,36 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     /// </summary>
     public const string Schema = "jh";
 
+    // Admin workflows
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<SquadChangeRequest> SquadChangeRequests => Set<SquadChangeRequest>();
+    public DbSet<MentorTrackRequest> MentorTrackRequests => Set<MentorTrackRequest>();
+    public DbSet<ProjectUserCase> ProjectUserCases => Set<ProjectUserCase>();
+    public DbSet<MentorTrackAssignment> MentorTrackAssignments => Set<MentorTrackAssignment>();
+
     // M1 School and people
     public DbSet<School> Schools => Set<School>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<Teacher> Teachers => Set<Teacher>();
+    public DbSet<Domain.Platform.PlatformSettings> PlatformSettings => Set<Domain.Platform.PlatformSettings>();
+
+    // Teaching (23 Oct 2026)
+    public DbSet<Domain.Teaching.SchoolClass> SchoolClasses => Set<Domain.Teaching.SchoolClass>();
+    public DbSet<Domain.Teaching.ClassMembership> ClassMemberships => Set<Domain.Teaching.ClassMembership>();
+    public DbSet<Domain.Teaching.Assignment> Assignments => Set<Domain.Teaching.Assignment>();
+    public DbSet<Domain.Teaching.AssignmentSubmission> AssignmentSubmissions => Set<Domain.Teaching.AssignmentSubmission>();
+    public DbSet<Domain.Teaching.LessonPlanItem> LessonPlanItems => Set<Domain.Teaching.LessonPlanItem>();
+    public DbSet<Domain.Teaching.StudentQuestion> StudentQuestions => Set<Domain.Teaching.StudentQuestion>();
+    public DbSet<Domain.Teaching.CurriculumUnit> CurriculumUnits => Set<Domain.Teaching.CurriculumUnit>();
+    public DbSet<Domain.Teaching.CurriculumLesson> CurriculumLessons => Set<Domain.Teaching.CurriculumLesson>();
+    public DbSet<Domain.Teaching.CurriculumProblem> CurriculumProblems => Set<Domain.Teaching.CurriculumProblem>();
+    public DbSet<Domain.Teaching.StudentProblemAttempt> StudentProblemAttempts => Set<Domain.Teaching.StudentProblemAttempt>();
     public DbSet<Parent> Parents => Set<Parent>();
     public DbSet<ActivationInvite> ActivationInvites => Set<ActivationInvite>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<Domain.Platform.Notification> Notifications => Set<Domain.Platform.Notification>();
 
     // M2 Tracks and discovery
     public DbSet<Track> Tracks => Set<Track>();
@@ -57,6 +82,9 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M4 Mentorship
     public DbSet<Mentor> Mentors => Set<Mentor>();
     public DbSet<MentorAssignment> MentorAssignments => Set<MentorAssignment>();
+    public DbSet<MentorSlot> MentorSlots => Set<MentorSlot>();
+    public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
+    public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
 
     // M5 Interns
     public DbSet<Squad> Squads => Set<Squad>();

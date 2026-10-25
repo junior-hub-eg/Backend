@@ -27,6 +27,25 @@ public sealed class AuthController : ControllerBase
         return Ok(result.Value.Response);
     }
 
+    /// <summary>What the sign-up page offers (23 Oct 2026): tracks for mentors; schools, subjects and grades for teachers.</summary>
+    [HttpGet("signup-options")]
+    [ProducesResponseType<JuniorHub.Application.Auth.Registration.SignupOptionsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SignupOptions(
+        [FromServices] JuniorHub.Application.Auth.Registration.GetSignupOptionsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>The admin login page (23 Oct 2026): only the admin account can sign in here.</summary>
+    [HttpPost("admin/login")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AdminLogin(LoginRequest request, [FromServices] LoginHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request, cancellationToken, adminOnly: true);
+        if (!result.IsSuccess) return result.Error!.ToProblem(HttpContext);
+
+        if (result.Value!.RefreshToken is { } refreshToken) RefreshCookie.Write(Response, refreshToken);
+        return Ok(result.Value.Response);
+    }
+
     /// <summary>A new access token from the refresh cookie. The cookie is replaced each time.</summary>
     [HttpPost("refresh")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]

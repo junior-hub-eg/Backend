@@ -46,6 +46,18 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
     }
 }
 
+/// <summary>A school teacher (23 Oct 2026); Teacher.Id is the same value as User.Id.</summary>
+internal sealed class TeacherConfiguration : IEntityTypeConfiguration<Teacher>
+{
+    public void Configure(EntityTypeBuilder<Teacher> builder)
+    {
+        builder.Property(x => x.Subjects).HasMaxLength(100);
+        builder.Property(x => x.Grades).HasMaxLength(40);
+        builder.HasOne(x => x.User).WithOne().HasForeignKey<Teacher>(x => x.Id);
+        builder.HasOne(x => x.School).WithMany().HasForeignKey(x => x.SchoolId);
+    }
+}
+
 internal sealed class ActivationInviteConfiguration : IEntityTypeConfiguration<ActivationInvite>
 {
     public void Configure(EntityTypeBuilder<ActivationInvite> builder)
@@ -66,3 +78,34 @@ internal sealed class ParentConfiguration : IEntityTypeConfiguration<Parent>
         builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
     }
 }
+
+/// <summary>System Settings (23 Oct 2026): one row.</summary>
+internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<Domain.Platform.PlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<Domain.Platform.PlatformSettings> builder)
+    {
+        builder.Property(x => x.PlatformName).HasMaxLength(80);
+        builder.Property(x => x.SupportEmail).HasMaxLength(256);
+        builder.Property(x => x.TimeZone).HasMaxLength(60);
+    }
+}
+
+internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
+{
+    public void Configure(EntityTypeBuilder<Role> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(100);
+        builder.Property(x => x.Description).HasMaxLength(300);
+        builder.HasIndex(x => x.Name).IsUnique();
+    }
+}
+
+internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> builder)
+    {
+        builder.Property(x => x.Area).HasMaxLength(60);
+        builder.HasIndex(x => new { x.RoleId, x.Area }).IsUnique();
+    }
+}
+

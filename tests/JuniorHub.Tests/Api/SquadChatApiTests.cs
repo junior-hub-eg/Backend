@@ -16,7 +16,7 @@ public sealed class SquadChatApiTests
     private const string Omar = "omar.khaled@juniorhub.demo";
     private const string Nour = "nour.hassan@juniorhub.demo";
     private const string OtherSquad = "hana.magdy@juniorhub.demo";
-    private static readonly TimeSpan Within = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan Within = LiveReady.Within;
 
     private static async Task<JsonElement> PostAsync(HttpClient client, string token, Guid? with, string body)
     {
@@ -215,7 +215,7 @@ public sealed class SquadChatApiTests
             lock (omarHeard) omarHeard.Add(m);
             if (m.GetProperty("recipientId").ValueKind == JsonValueKind.String) omarGotPrivate.TrySetResult();
         });
-        await omarPage.StartAsync();
+        await omarPage.StartLiveAsync();
 
         await using var nourPage = Connect(factory, nour);
         var nourGotGroup = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -225,7 +225,7 @@ public sealed class SquadChatApiTests
             if (m.GetProperty("recipientId").ValueKind == JsonValueKind.Null) nourGotGroup.TrySetResult(m);
             else nourGotPrivate = true;
         });
-        await nourPage.StartAsync();
+        await nourPage.StartLiveAsync();
 
         await PostAsync(client, me, omarId, "Just for you");
         await PostAsync(client, me, null, "For everyone");

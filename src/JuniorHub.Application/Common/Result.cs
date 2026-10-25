@@ -10,6 +10,9 @@ public enum ErrorType
     Conflict,
     Locked,
     TooManyRequests,
+
+    /// <summary>The site is closed for maintenance (503).</summary>
+    Unavailable,
 }
 
 /// <summary>

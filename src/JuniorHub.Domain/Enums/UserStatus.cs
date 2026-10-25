@@ -10,4 +10,10 @@ public enum UserStatus
     PendingEmailConfirmation,
 
     Active,
+
+    /// <summary>A mentor or teacher who signed up and confirmed the email; waits for the admin (23 Oct 2026).</summary>
+    PendingApproval,
+
+    /// <summary>A sign-up the admin turned down. It cannot sign in.</summary>
+    Rejected,
 }

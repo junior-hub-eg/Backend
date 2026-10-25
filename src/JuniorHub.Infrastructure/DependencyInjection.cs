@@ -59,6 +59,10 @@ public static class DependencyInjection
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<IDemoDataService, DemoDataService>();
         services.AddScoped<CatalogDataService>();
+<<<<<<< HEAD
+=======
+        services.AddSingleton<IAdminOwner, AdminOwner>();
+>>>>>>> main
 
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<ITokenService, JwtTokenService>();
@@ -82,7 +86,22 @@ public static class DependencyInjection
             throw new InvalidOperationException("Email:Smtp:EnableSsl must be true in Production.");
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
+        services.AddScoped<JuniorHub.Application.Auth.Registration.ISignupRepository, SignupRepository>();
+        services.AddScoped<JuniorHub.Application.Teachers.ITeacherRepository, TeacherRepository>();
+        services.AddScoped<JuniorHub.Application.Teachers.ITeachingRepository, TeachingRepository>();
+        services.AddSingleton<JuniorHub.Application.Platform.IPlatformSettings, PlatformSettingsStore>();
         services.AddScoped<IStudentRepository, StudentRepository>();
+        /*
+         * mh
+         * The following are the repositories that are used by the application layer. They are registered as scoped services,
+         * which means that a new instance is created for each request. This is important because the DbContext is also
+         * registered as a scoped service, and we want to ensure that each repository has its own instance of the DbContext.
+         */
+        services.AddScoped(
+            typeof(IBaseRepository<>),
+            typeof(BaseRepository<>));
+        /**/
         services.AddScoped<IActivationInviteRepository, ActivationInviteRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IStudentProjectsReader, StudentProjectsReader>();
@@ -93,7 +112,11 @@ public static class DependencyInjection
         services.AddSingleton<IProjectCatalog, ProjectCatalog>();
         services.AddScoped<ILearningRepository, LearningRepository>();
         services.AddScoped<IMentorshipRepository, MentorshipRepository>();
+        services.AddScoped<JuniorHub.Application.Mentorship.IMonitorDashboardRepository, MonitorDashboardRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminSubmissionsAndRolesRepository, AdminSubmissionsAndRolesRepository>();
+        services.AddScoped<JuniorHub.Application.Teachers.ITeacherCurriculumRepository, TeacherCurriculumRepository>();
         services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
+        services.AddScoped<JuniorHub.Application.Platform.INotificationRepository, NotificationRepository>();
 
         // Track Discovery: the in-process mock until the AI service is ready, then DiscoveryAi__Mode=Http.
         services.Configure<DiscoveryOptions>(configuration.GetSection(DiscoveryOptions.SectionName));

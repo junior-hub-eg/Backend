@@ -45,7 +45,12 @@ public sealed record AssistantContext(
     AssistantMentorFacts? Mentor,
     AssistantRecruitmentFacts Recruitment);
 
-public sealed record AssistantStudentFacts(int? Grade, bool IsIndependent, int TotalXp, int StreakDays, DateOnly? LastActiveDate);
+/// <param name="FirstName">The first name only, never the full name: the assistant greets the student with it.</param>
+/// <param name="Gender">So the assistant speaks to the student with the right Arabic form (انت / انتي). Null until chosen.</param>
+/// <param name="MemberSince">The day the account was created.</param>
+public sealed record AssistantStudentFacts(
+    int? Grade, bool IsIndependent, int TotalXp, int StreakDays, DateOnly? LastActiveDate,
+    string? FirstName = null, Gender? Gender = null, DateOnly? MemberSince = null);
 
 /// <param name="Status">NotStarted, InProgress or Completed. A completed result is shown even if a newer interview is in progress.</param>
 public sealed record AssistantDiscoveryFacts(

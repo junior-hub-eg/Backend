@@ -16,7 +16,9 @@ public sealed class RepositorySqlTranslationTests
     private const string NoServer = "Server=127.0.0.1,1;Database=none;User Id=none;Password=none;Connect Timeout=1;TrustServerCertificate=True";
 
     private static readonly Type[] Repositories = typeof(JuniorHubDbContext).Assembly.GetTypes()
-        .Where(t => t is { IsClass: true, IsAbstract: false } && t.Namespace == "JuniorHub.Infrastructure.Persistence.Repositories")
+        // An open generic repository (BaseRepository<T>) has no query of its own to check; its callers' types are covered.
+        .Where(t => t is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false }
+            && t.Namespace == "JuniorHub.Infrastructure.Persistence.Repositories")
         .ToArray();
 
     public static TheoryData<string> Methods()

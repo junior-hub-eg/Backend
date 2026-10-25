@@ -102,6 +102,35 @@ public sealed class GetJobsHandler(ICurrentStudent currentStudent, IRecruitmentR
     }
 }
 
+/// <summary>Public practice jobs catalog (Section 6): all simulation jobs, without requiring student auth.</summary>
+public sealed class GetPublicJobsHandler(IRecruitmentRepository recruitment)
+{
+    public async Task<JobListDto> HandleAsync(string? track, string? search, CancellationToken cancellationToken)
+    {
+        var jobs = await recruitment.GetJobsAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(track))
+        {
+            jobs = jobs.Where(j => j.Track.Code.Equals(track, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim();
+            jobs = jobs.Where(j =>
+                j.Role.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.CompanyName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.Description.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.Skills.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        var summaries = jobs
+            .OrderBy(j => j.SortOrder)
+            .Select(j => RecruitmentViews.Summary(j, inMyTracks: true, application: null))
+            .ToList();
+
+        return new JobListDto(true, "Simulation", RecruitmentViews.Disclaimer, summaries);
+    }
+}
+
 /// <summary>A practice job with the student's application, and its 5 questions (without answers) once they applied.</summary>
 public sealed class GetJobHandler(ICurrentStudent currentStudent, IRecruitmentRepository recruitment, ILearningRepository learning)
 {

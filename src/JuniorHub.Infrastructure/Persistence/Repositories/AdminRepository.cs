@@ -442,6 +442,13 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
     public Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken) =>
         db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> GetMentorTrackIdsAsync(Guid mentorId, CancellationToken cancellationToken)
+    {
+        var own = await db.Mentors.Where(m => m.Id == mentorId).Select(m => m.TrackId).ToListAsync(cancellationToken);
+        var added = await db.MentorTracks.Where(t => t.MentorId == mentorId).OrderBy(t => t.AddedUtc).Select(t => t.TrackId).ToListAsync(cancellationToken);
+        return own.Concat(added).Distinct().ToList();
+    }
+
     public Task<bool> IsLearningTrackAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken) =>
         db.StudentTracks.AnyAsync(t => t.StudentId == studentId && t.TrackId == trackId && t.Status == StudentTrackStatus.Active, cancellationToken);
 

@@ -44,9 +44,34 @@ public interface IMentorshipRepository
     void Add(ActivityEvent activity);
 }
 
+/// <param name="TrackId">The mentor's own track, or the track they are shown in (see <see cref="ForTrack"/>).</param>
+/// <param name="OtherTracks">Tracks the admin added for the mentor (review notes of 25 Oct 2026).</param>
 public sealed record MentorInfo(
     Guid Id, string FullName, string Title, Guid TrackId, string TrackCode, string PhotoUrl, int YearsOfExperience, decimal Rating,
-    string Languages, string Availability, string Bio, string Skills);
+    string Languages, string Availability, string Bio, string Skills, IReadOnlyList<MentorTrackRef>? OtherTracks = null)
+{
+    /// <summary>Every track the mentor teaches, their own first.</summary>
+    public IReadOnlyList<MentorTrackRef> AllTracks =>
+        [new MentorTrackRef(TrackId, TrackCode), .. (OtherTracks ?? []).Where(t => t.TrackId != TrackId)];
+
+    public bool Teaches(Guid trackId) => AllTracks.Any(t => t.TrackId == trackId);
+
+    /// <summary>The first of <paramref name="trackIds"/> the mentor teaches (their own track first), or null.</summary>
+    public MentorTrackRef? FirstTaught(IEnumerable<Guid> trackIds)
+    {
+        var wanted = trackIds.ToHashSet();
+        return AllTracks.FirstOrDefault(t => wanted.Contains(t.TrackId));
+    }
+
+    /// <summary>The first of <paramref name="trackIds"/>, in their order, that the mentor teaches.</summary>
+    public MentorTrackRef? FirstTaughtInOrder(IEnumerable<Guid> trackIds) =>
+        trackIds.Select(id => AllTracks.FirstOrDefault(t => t.TrackId == id)).FirstOrDefault(t => t is not null);
+
+    /// <summary>The mentor as shown in one of their tracks: that track becomes TrackId and TrackCode.</summary>
+    public MentorInfo ForTrack(MentorTrackRef track) => this with { TrackId = track.TrackId, TrackCode = track.Code };
+}
+
+public sealed record MentorTrackRef(Guid TrackId, string Code);
 
 /// <summary>
 /// FR-MEN-01 with a mentor per track (decision of 21 Oct 2026): by default the mentors of every track the student
@@ -147,6 +172,7 @@ public sealed class ChooseMentorHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
+    Admin.AdminNotifier admins,
     TimeProvider clock)
 {
     public async Task<Result<MyMentorDto>> HandleAsync(ChooseMentorRequest request, CancellationToken cancellationToken)
@@ -155,7 +181,11 @@ public sealed class ChooseMentorHandler(
         if (mentor is null) return MentorshipErrors.MentorNotFound;
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
-        if (!(await MyTracks.IdsAsync(learning, student.Id, cancellationToken)).Contains(mentor.TrackId)) return MentorshipErrors.NotInYourTracks;
+        // The track the mentor would guide the student in: the one in focus first (a mentor can teach several tracks).
+        var myTracks = await MyTracks.IdsAsync(learning, student.Id, cancellationToken);
+        var preferred = student.ActiveTrackId is { } focus ? myTracks.OrderByDescending(t => t == focus).ToList() : myTracks.ToList();
+        if (mentor.FirstTaughtInOrder(preferred) is not { } taught) return MentorshipErrors.NotInYourTracks;
+        mentor = mentor.ForTrack(taught);
 
         var open = (await mentorship.GetAssignmentsAsync(student.Id, cancellationToken)).FirstOrDefault(a => a.IsCurrent && a.TrackId == mentor.TrackId);
         if (open?.MentorId == mentor.Id) return MentorshipErrors.AlreadyYourMentor;
@@ -178,6 +208,8 @@ public sealed class ChooseMentorHandler(
             }
             mentorship.Add(new MentorChangeRequest(student.Id, mentor.TrackId, open.MentorId, mentor.Id, now));
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await admins.NotifyAsync(NotificationType.MentorChangeRequested, "/admin/approvals", student.User?.FullName,
+                $"طلب طالب تغيير مرشده إلى {mentor.FullName}", $"A student asked to change their mentor to {mentor.FullName}", cancellationToken);
         }
 
         return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId,
@@ -250,8 +282,10 @@ public sealed record MentorDto(
 /// <param name="MeetingLink">The mentor's own fixed meeting link; only on /monitor/me.</param>
 /// <param name="MentoringLevel">The level of students the mentor prefers; only on /monitor/me.</param>
 /// <param name="BookingWindowWeeks">How far ahead students can book; only on /monitor/me.</param>
+/// <param name="TrackCodes">Every track the mentor teaches, their own first; only on /monitor/me.</param>
 public sealed record MentorProfileDto(
-    MentorDto Mentor, int CurrentStudents, string? MeetingLink = null, Domain.Enums.MentoringLevel? MentoringLevel = null, int? BookingWindowWeeks = null)
+    MentorDto Mentor, int CurrentStudents, string? MeetingLink = null, Domain.Enums.MentoringLevel? MentoringLevel = null, int? BookingWindowWeeks = null,
+    IReadOnlyList<string>? TrackCodes = null)
 {
     public Guid Id => Mentor.Id;
     public string Bio => Mentor.Bio;

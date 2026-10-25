@@ -58,6 +58,19 @@ public sealed class MonitorController : ControllerBase
     public async Task<IActionResult> ClaimStudent(Guid studentId, [FromServices] ClaimStudentHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(studentId, cancellationToken)).ToActionResult(this);
 
+    /// <summary>The mentor's requests to teach another track, newest first.</summary>
+    [HttpGet("track-requests")]
+    [ProducesResponseType<IReadOnlyList<MentorTrackRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> TrackRequests([FromServices] GetMyTrackRequestsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Asks the admin to teach another track (review notes of 25 Oct 2026).</summary>
+    [HttpPost("track-requests")]
+    [ProducesResponseType<MentorTrackRequestDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendTrackRequest(
+        [FromBody] SendTrackRequestBody body, [FromServices] SendTrackRequestHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(body, cancellationToken)).ToActionResult(this);
+
     /// <summary>Mentor dashboard home screen summary.</summary>
     [HttpGet("home")]
     [ProducesResponseType<MonitorHomeDto>(StatusCodes.Status200OK)]

@@ -105,6 +105,24 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> DeleteAnnouncement(Guid id, [FromServices] DeleteAnnouncementHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
 
+    /// <summary>Mentors' requests to teach another track, waiting for a decision.</summary>
+    [HttpGet("mentor-track-requests")]
+    [ProducesResponseType<IReadOnlyList<AdminTrackRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> TrackRequests([FromServices] GetPendingTrackRequestsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Accepts: the mentor teaches the track too (listed, matched and booked in it).</summary>
+    [HttpPost("mentor-track-requests/{id:guid}/approve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ApproveTrackRequest(Guid id, [FromServices] DecideTrackRequestHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, true, null, cancellationToken)).ToNoContent(this);
+
+    [HttpPost("mentor-track-requests/{id:guid}/reject")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RejectTrackRequest(
+        Guid id, [FromBody] DecideRequestBody? body, [FromServices] DecideTrackRequestHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, false, body?.Reason, cancellationToken)).ToNoContent(this);
+
     /// <summary>Students' requests to change their mentor, waiting for a decision.</summary>
     [HttpGet("mentor-requests")]
     [ProducesResponseType<IReadOnlyList<AdminMentorRequestDto>>(StatusCodes.Status200OK)]

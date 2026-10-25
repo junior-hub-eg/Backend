@@ -75,6 +75,8 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Mentor> Mentors => Set<Mentor>();
     public DbSet<MentorAssignment> MentorAssignments => Set<MentorAssignment>();
     public DbSet<MentorChangeRequest> MentorChangeRequests => Set<MentorChangeRequest>();
+    public DbSet<MentorTrack> MentorTracks => Set<MentorTrack>();
+    public DbSet<MentorTrackRequest> MentorTrackRequests => Set<MentorTrackRequest>();
     public DbSet<JuniorHub.Domain.Platform.Announcement> Announcements => Set<JuniorHub.Domain.Platform.Announcement>();
     public DbSet<MentorSlot> MentorSlots => Set<MentorSlot>();
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();

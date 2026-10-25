@@ -14,13 +14,13 @@ namespace JuniorHub.Application.Mentorship;
 /// </summary>
 public interface IMentorPoolRepository
 {
-    /// <summary>Oldest first. <paramref name="trackId"/> null: every track.</summary>
-    Task<IReadOnlyList<UnassignedStudentDto>> GetUnassignedAsync(Guid? trackId, int limit, CancellationToken cancellationToken);
+    /// <summary>Oldest first. <paramref name="trackIds"/> null: every track.</summary>
+    Task<IReadOnlyList<UnassignedStudentDto>> GetUnassignedAsync(IReadOnlyCollection<Guid>? trackIds, int limit, CancellationToken cancellationToken);
 }
 
 /// <param name="SinceUtc">When the student started the track.</param>
 public sealed record UnassignedStudentDto(
-    Guid StudentId, string FullName, string? PhotoUrl, Gender? Gender, string TrackCode, string TrackName, TrackLevel Level, DateTime SinceUtc);
+    Guid StudentId, string FullName, string? PhotoUrl, Gender? Gender, Guid TrackId, string TrackCode, string TrackName, TrackLevel Level, DateTime SinceUtc);
 
 public static class MentorPoolErrors
 {
@@ -42,14 +42,14 @@ public sealed class GetStudentsWithoutMentorHandler(IMentorPoolRepository pool)
 }
 
 /// <summary>GET /monitor/unassigned-students: the students of the mentor's track without a mentor.</summary>
-public sealed class GetUnassignedForMentorHandler(ICurrentMentor currentMentor, IMonitorDashboardRepository monitor, IMentorPoolRepository pool)
+public sealed class GetUnassignedForMentorHandler(ICurrentMentor currentMentor, IMentorshipRepository mentorship, IMentorPoolRepository pool)
 {
     public async Task<Result<IReadOnlyList<UnassignedStudentDto>>> HandleAsync(int? limit, CancellationToken cancellationToken)
     {
-        var mentor = await monitor.GetMentorTrackedAsync(currentMentor.Id, cancellationToken);
+        var mentor = await mentorship.GetMentorAsync(currentMentor.Id, cancellationToken);
         if (mentor is null) return MentorshipErrors.MentorNotFound;
         var take = Math.Clamp(limit ?? 50, 1, 200);
-        return (await pool.GetUnassignedAsync(mentor.TrackId, take, cancellationToken)).ToList();
+        return (await pool.GetUnassignedAsync(mentor.AllTracks.Select(t => t.TrackId).ToList(), take, cancellationToken)).ToList();
     }
 }
 
@@ -69,18 +69,19 @@ public sealed class ClaimStudentHandler(
         var mentor = await monitor.GetMentorTrackedAsync(currentMentor.Id, cancellationToken);
         if (mentor is null) return MentorshipErrors.MentorNotFound;
         if (!mentor.IsActive) return MentorPoolErrors.MentorNotActive;
+        var trackIds = ((await mentorship.GetMentorAsync(mentor.Id, cancellationToken))?.AllTracks.Select(t => t.TrackId) ?? [mentor.TrackId]).ToList();
 
-        var row = (await pool.GetUnassignedAsync(mentor.TrackId, GetStudentsWithoutMentorHandler.MaxRows, cancellationToken))
+        var row = (await pool.GetUnassignedAsync(trackIds, GetStudentsWithoutMentorHandler.MaxRows, cancellationToken))
             .FirstOrDefault(s => s.StudentId == studentId);
         if (row is null)
         {
-            var hasMentor = (await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Any(a => a.IsCurrent && a.TrackId == mentor.TrackId);
+            var hasMentor = (await mentorship.GetAssignmentsAsync(studentId, cancellationToken)).Any(a => a.IsCurrent && trackIds.Contains(a.TrackId));
             return hasMentor ? MentorPoolErrors.StudentHasMentor : MentorPoolErrors.StudentNotInTrack;
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
         var student = await students.GetWithUserAndSchoolAsync(studentId, cancellationToken);
-        mentorship.Add(new MentorAssignment(studentId, mentor.Id, mentor.TrackId, now));
+        mentorship.Add(new MentorAssignment(studentId, mentor.Id, row.TrackId, now));
         mentorship.Add(new ActivityEvent(studentId, student?.SchoolId, ActivityType.MentorChosen, $"Matched with {mentor.FullName} as mentor", mentor.Id, now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

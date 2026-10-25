@@ -1,8 +1,10 @@
 using System.Text;
 using JuniorHub.Api.Http;
+using JuniorHub.Application.Students;
 using JuniorHub.Application.Teachers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace JuniorHub.Api.Controllers;
 
@@ -117,4 +119,16 @@ public sealed class TeacherWorkspaceController : ControllerBase
     [ProducesResponseType<TeacherSettingsDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateSettings([FromBody] UpdateTeacherSettingsRequest request, [FromServices] UpdateTeacherSettingsHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>Changes the password with the current one; other devices are signed out. 400 CURRENT_PASSWORD_WRONG or SAME_PASSWORD.</summary>
+    [EnableRateLimiting(RateLimits.Auth)]
+    [HttpPut("password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, [FromServices] ChangePasswordHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(request, RefreshCookie.Read(Request) is not null, ct);
+        if (!result.IsSuccess) return result.Error!.ToProblem(HttpContext);
+        if (result.Value!.RefreshToken is { } refreshToken) RefreshCookie.Write(Response, refreshToken);
+        return NoContent();
+    }
 }

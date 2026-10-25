@@ -179,6 +179,14 @@ public sealed class TeacherWorkspaceApiTests
         Assert.Equal("ms-mona", saved.GetProperty("bookingSlug").GetString());
         Assert.False(saved.GetProperty("notifyMessages").GetBoolean());
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Put, "/api/v1/teacher/settings", mona, new { bookingSlug = "No Spaces!" })).StatusCode);
+
+        // The password, from Settings.
+        var wrong = await SendAsync(client, HttpMethod.Put, "/api/v1/teacher/password", mona,
+            new { currentPassword = "not-it-1!", newPassword = "New-teacher-pass-2!", confirmPassword = "New-teacher-pass-2!" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Put, "/api/v1/teacher/password", mona,
+            new { currentPassword = ApiFactory.Password, newPassword = "New-teacher-pass-2!", confirmPassword = "New-teacher-pass-2!" })).StatusCode);
+        await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail, "New-teacher-pass-2!");
     }
 
     [Fact]

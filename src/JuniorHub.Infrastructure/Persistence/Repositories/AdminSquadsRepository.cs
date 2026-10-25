@@ -1,0 +1,102 @@
+using JuniorHub.Application.Admin;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using Microsoft.EntityFrameworkCore;
+
+namespace JuniorHub.Infrastructure.Persistence.Repositories;
+
+internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquadsRepository
+{
+    public async Task<AdminSquadDetailDto?> GetSquadDetailAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var squad = await db.Squads.AsNoTracking().Where(s => s.Id == squadId)
+            .Select(s => new
+            {
+                s.Id, s.Name, s.ProjectTitle, s.ProjectDescription, s.Level, s.ProjectStatus, s.Seats, s.MonitorId,
+                s.ProjectRevealedUtc, s.CompletedUtc,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (squad is null) return null;
+
+        var members = await (
+            from m in db.SquadMembers.AsNoTracking()
+            where m.SquadId == squadId && m.LeftUtc == null
+            join st in db.Students on m.StudentId equals st.Id
+            join u in db.Users on st.Id equals u.Id
+            orderby m.JoinedUtc
+            select new { m.StudentId, u.FullName, st.PhotoUrl, m.Role, m.JoinedUtc, m.SubmittedUtc, st.TotalXp, st.LastActiveDate })
+            .ToListAsync(cancellationToken);
+
+        var sprints = await db.Sprints.AsNoTracking().Where(p => p.SquadId == squadId).OrderBy(p => p.StartDate)
+            .Select(p => new { p.Id, p.Name, p.StartDate, p.EndDate, p.Status })
+            .ToListAsync(cancellationToken);
+        var sprintIds = sprints.Select(p => p.Id).ToList();
+        var tasks = await db.SquadTasks.AsNoTracking().Where(t => sprintIds.Contains(t.SprintId))
+            .Select(t => new { t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints })
+            .ToListAsync(cancellationToken);
+
+        AdminPersonDto? monitor = null;
+        if (squad.MonitorId is { } monitorId)
+            monitor = await db.Mentors.AsNoTracking().Where(m => m.Id == monitorId)
+                .Select(m => new AdminPersonDto(m.Id, m.FullName, m.PhotoUrl)).SingleOrDefaultAsync(cancellationToken);
+
+        var useCases = await GetUseCasesAsync(squadId, cancellationToken);
+
+        var activeSprint = sprints.FirstOrDefault(p => p.Status == SprintStatus.Active);
+        var activeTasks = tasks.Where(t => t.SprintId == activeSprint?.Id).ToList();
+        var progress = squad.ProjectStatus == ProjectStatus.Completed
+            ? 100m
+            : Sprint.CalculateProgressPercent(activeTasks.Count(t => t.Status == SquadTaskStatus.Done), activeTasks.Count);
+
+        var seatCounts = Squad.ParseSeats(squad.Seats);
+        var seats = seatCounts.Select(s => new AdminSeatDto(s.Key, s.Value, members.Count(m => m.Role == s.Key))).ToList();
+
+        return new AdminSquadDetailDto(
+            squad.Id, squad.Name, squad.ProjectTitle, squad.ProjectDescription, squad.Level,
+            AdminRules.SquadStatus(squad.ProjectStatus, seatCounts.Count > 0, squad.ProjectRevealedUtc != null),
+            monitor, progress, seats,
+            members.Select(m =>
+            {
+                var mine = tasks.Where(t => t.AssigneeStudentId == m.StudentId).ToList();
+                var done = mine.Count(t => t.Status == SquadTaskStatus.Done);
+                return new AdminSquadMemberDto(m.StudentId, m.FullName, m.PhotoUrl, m.Role, m.JoinedUtc, m.SubmittedUtc,
+                    done, mine.Count, Sprint.CalculateProgressPercent(done, mine.Count),
+                    mine.Where(t => t.Status == SquadTaskStatus.Done).Sum(t => t.StoryPoints), m.TotalXp, m.LastActiveDate);
+            }).ToList(),
+            sprints.Select(p =>
+            {
+                var sprintTasks = tasks.Where(t => t.SprintId == p.Id).ToList();
+                var done = sprintTasks.Count(t => t.Status == SquadTaskStatus.Done);
+                return new AdminSprintDto(p.Id, p.Name, p.StartDate, p.EndDate, p.Status, done, sprintTasks.Count,
+                    Sprint.CalculateProgressPercent(done, sprintTasks.Count));
+            }).ToList(),
+            useCases.Select(UseCaseDto.From).ToList(),
+            squad.ProjectRevealedUtc, squad.CompletedUtc);
+    }
+
+    public Task<Squad?> FindSquadAsync(Guid squadId, CancellationToken cancellationToken) =>
+        db.Squads.Include(s => s.Members.Where(m => m.LeftUtc == null)).SingleOrDefaultAsync(s => s.Id == squadId, cancellationToken);
+
+    public Task<SquadMember?> FindCurrentMembershipAsync(Guid studentId, CancellationToken cancellationToken) =>
+        db.SquadMembers.SingleOrDefaultAsync(m => m.StudentId == studentId && m.LeftUtc == null, cancellationToken);
+
+    public Task<Sprint?> FindActiveSprintAsync(Guid squadId, CancellationToken cancellationToken) =>
+        db.Sprints.Include(p => p.Tasks).FirstOrDefaultAsync(p => p.SquadId == squadId && p.Status == SprintStatus.Active, cancellationToken);
+
+    public Task<ProjectUseCase?> FindUseCaseAsync(Guid useCaseId, CancellationToken cancellationToken) =>
+        db.ProjectUseCases.SingleOrDefaultAsync(u => u.Id == useCaseId, cancellationToken);
+
+    public async Task<IReadOnlyList<ProjectUseCase>> GetUseCasesAsync(Guid squadId, CancellationToken cancellationToken) =>
+        await db.ProjectUseCases.AsNoTracking().Where(u => u.SquadId == squadId)
+            .OrderBy(u => u.SortOrder).ThenBy(u => u.CreatedUtc).ToListAsync(cancellationToken);
+
+    public Task<Guid?> FindStudentSchoolAsync(Guid studentId, CancellationToken cancellationToken) =>
+        db.Students.Where(s => s.Id == studentId).Select(s => s.SchoolId).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> StudentExistsAsync(Guid studentId, CancellationToken cancellationToken) =>
+        db.Students.AnyAsync(s => s.Id == studentId, cancellationToken);
+
+    public void Add(object entity) => db.Add(entity);
+
+    public void Remove(object entity) => db.Remove(entity);
+}

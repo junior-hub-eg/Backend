@@ -178,6 +178,29 @@ public static class DependencyInjection
         services.AddScoped<UpdateMonitorSessionHandler>();
         services.AddScoped<UpdateMonitorProfileHandler>();
         services.AddScoped<GetMonitorProfileHandler>();
+
+        // Review notes of 25 Oct 2026
+        services.AddScoped<Admin.GetMentorChangeRequestsHandler>();
+        services.AddScoped<Admin.ApproveMentorChangeHandler>();
+        services.AddScoped<Admin.RejectMentorChangeHandler>();
+        services.AddScoped<GetStudentsWithoutMentorHandler>();
+        services.AddScoped<GetUnassignedForMentorHandler>();
+        services.AddScoped<ClaimStudentHandler>();
+        services.AddScoped<Admin.GetAdminSquadDetailHandler>();
+        services.AddScoped<Admin.UpdateSquadProjectHandler>();
+        services.AddScoped<Admin.AddUseCaseHandler>();
+        services.AddScoped<Admin.UpdateUseCaseHandler>();
+        services.AddScoped<Admin.DeleteUseCaseHandler>();
+        services.AddScoped<Admin.AddSquadTaskHandler>();
+        services.AddScoped<Admin.MoveStudentSquadHandler>();
+        services.AddScoped<Admin.GetMyUseCasesHandler>();
+        services.AddScoped<Platform.GetAnnouncementsForAdminHandler>();
+        services.AddScoped<Platform.GetMyAnnouncementsHandler>();
+        services.AddScoped<Platform.SaveAnnouncementHandler>();
+        services.AddScoped<Platform.DeleteAnnouncementHandler>();
+        services.AddScoped<GetMentorSubmissionsHandler>();
+        services.AddScoped<GetSubmissionsByTrackHandler>();
+        services.AddScoped<Admin.GetSystemReportHandler>();
         services.AddScoped<GetMonitorStudentsHandler>();
         services.AddScoped<GetMonitorStudentHandler>();
         services.AddScoped<GetMonitorFeedbackHandler>();

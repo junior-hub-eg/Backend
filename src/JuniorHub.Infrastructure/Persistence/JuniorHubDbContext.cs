@@ -74,6 +74,8 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M4 Mentorship
     public DbSet<Mentor> Mentors => Set<Mentor>();
     public DbSet<MentorAssignment> MentorAssignments => Set<MentorAssignment>();
+    public DbSet<MentorChangeRequest> MentorChangeRequests => Set<MentorChangeRequest>();
+    public DbSet<JuniorHub.Domain.Platform.Announcement> Announcements => Set<JuniorHub.Domain.Platform.Announcement>();
     public DbSet<MentorSlot> MentorSlots => Set<MentorSlot>();
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
     public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
@@ -81,6 +83,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // M5 Interns
     public DbSet<Squad> Squads => Set<Squad>();
     public DbSet<SquadMember> SquadMembers => Set<SquadMember>();
+    public DbSet<ProjectUseCase> ProjectUseCases => Set<ProjectUseCase>();
     public DbSet<SquadWorkLink> SquadWorkLinks => Set<SquadWorkLink>();
     public DbSet<MentorSession> MentorSessions => Set<MentorSession>();
     public DbSet<SquadReview> SquadReviews => Set<SquadReview>();

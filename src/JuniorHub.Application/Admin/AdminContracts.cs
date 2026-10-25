@@ -59,10 +59,17 @@ public sealed record AdminStudentDetailDto(
     DateOnly? LastActiveDate,
     DateTime? LastLoginUtc,
     string? SquadName,
-    IReadOnlyList<AdminStudentTrackDto> Tracks);
+    IReadOnlyList<AdminStudentTrackDto> Tracks,
+    Guid? SquadId = null,
+    IReadOnlyList<AdminStudentActivityDto>? RecentActivity = null);
+
+/// <summary>One of the student's last events (lesson passed, task done, squad joined...).</summary>
+public sealed record AdminStudentActivityDto(ActivityType Type, string Text, DateTime CreatedUtc);
 
 /// <summary>A track the student is learning now, with their mentor in it.</summary>
-public sealed record AdminStudentTrackDto(Guid TrackId, string TrackCode, string TrackName, TrackLevel Level, AdminPersonDto? Mentor);
+/// <param name="Progress">Lessons of the track the student passed, 0 to 100.</param>
+public sealed record AdminStudentTrackDto(
+    Guid TrackId, string TrackCode, string TrackName, TrackLevel Level, AdminPersonDto? Mentor, int LessonsDone = 0, int LessonsTotal = 0, decimal Progress = 0);
 
 public sealed record ChangeStudentMentorRequest(Guid? MentorId);
 

@@ -32,6 +32,13 @@ public interface IMentorshipRepository
     /// <summary>One of the student's sessions, tracked, or null.</summary>
     Task<MentorSession?> GetStudentSessionAsync(Guid sessionId, Guid studentId, CancellationToken cancellationToken);
 
+    /// <summary>Pending mentor change requests, oldest first: one student's, or everyone's when null.</summary>
+    Task<IReadOnlyList<MentorChangeRequest>> GetPendingChangeRequestsAsync(Guid? studentId, CancellationToken cancellationToken);
+
+    /// <summary>One request, tracked.</summary>
+    Task<MentorChangeRequest?> FindChangeRequestAsync(Guid requestId, CancellationToken cancellationToken);
+
+    void Add(MentorChangeRequest request);
     void Add(MentorAssignment assignment);
     void Add(MentorSession session);
     void Add(ActivityEvent activity);
@@ -130,9 +137,9 @@ public sealed class GetMyMentorHandler(ICurrentStudent currentStudent, IMentorsh
 }
 
 /// <summary>
-/// FR-MEN-03 with a mentor per track: the mentor must teach one of the student's tracks. Their open assignment in that
-/// track is closed and a new one opened in one transaction, and MentorChosen is recorded. Choosing the current mentor
-/// of the track again is a conflict.
+/// FR-MEN-03 with a mentor per track: the mentor must teach one of the student's tracks. Without a mentor in that track
+/// the choice applies at once (MentorChosen is recorded); with one, it becomes a request the admin approves (review notes
+/// of 25 Oct 2026). Choosing the current mentor of the track again is a conflict.
 /// </summary>
 public sealed class ChooseMentorHandler(
     ICurrentStudent currentStudent,
@@ -154,10 +161,24 @@ public sealed class ChooseMentorHandler(
         if (open?.MentorId == mentor.Id) return MentorshipErrors.AlreadyYourMentor;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        open?.End(now);
-        mentorship.Add(new MentorAssignment(student.Id, mentor.Id, mentor.TrackId, now));
-        mentorship.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.MentorChosen, $"Chose {mentor.FullName} as mentor", mentor.Id, now));
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (open is null)
+        {
+            // No mentor in this track yet: the choice applies at once.
+            mentorship.Add(new MentorAssignment(student.Id, mentor.Id, mentor.TrackId, now));
+            mentorship.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.MentorChosen, $"Chose {mentor.FullName} as mentor", mentor.Id, now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            // Changing the mentor is a request the admin decides on (review notes of 25 Oct 2026); a new one replaces the pending one.
+            foreach (var old in await mentorship.GetPendingChangeRequestsAsync(student.Id, cancellationToken))
+            {
+                if (old.TrackId != mentor.TrackId) continue;
+                (await mentorship.FindChangeRequestAsync(old.Id, cancellationToken))?.Replace(now);
+            }
+            mentorship.Add(new MentorChangeRequest(student.Id, mentor.TrackId, open.MentorId, mentor.Id, now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
         return await MyMentor.LoadAsync(mentorship, student.Id, student.ActiveTrackId,
             await MyTracks.IdsAsync(learning, student.Id, cancellationToken), cancellationToken);
@@ -189,7 +210,14 @@ internal static class MyMentor
 
         var current = history.Where(h => h.Dto.EndedUtc is null && myTrackIds.Contains(h.TrackId)).ToList();
         var focus = current.FirstOrDefault(h => h.TrackId == focusTrackId).Dto ?? current.FirstOrDefault().Dto;
-        return new MyMentorDto(focus, current.Select(h => h.Dto).ToList(), history.Select(h => h.Dto).ToList());
+
+        var pending = new List<PendingMentorRequestDto>();
+        foreach (var r in await mentorship.GetPendingChangeRequestsAsync(studentId, cancellationToken))
+        {
+            var mentor = await mentorship.GetMentorAsync(r.RequestedMentorId, cancellationToken);
+            if (mentor is not null) pending.Add(new PendingMentorRequestDto(r.Id, mentor.TrackCode, MentorDto.From(mentor, false), r.CreatedUtc));
+        }
+        return new MyMentorDto(focus, current.Select(h => h.Dto).ToList(), history.Select(h => h.Dto).ToList(), pending);
     }
 }
 
@@ -232,7 +260,14 @@ public sealed record MentorProfileDto(
 /// <param name="Current">The mentor of the track in focus (or another current one), or null.</param>
 /// <param name="Currents">The student's mentor in each track they learn.</param>
 /// <param name="History">Every assignment, newest first.</param>
-public sealed record MyMentorDto(MentorAssignmentDto? Current, IReadOnlyList<MentorAssignmentDto> Currents, IReadOnlyList<MentorAssignmentDto> History);
+/// <param name="PendingRequests">Mentor changes the student asked for, waiting for the admin.</param>
+public sealed record MyMentorDto(
+    MentorAssignmentDto? Current,
+    IReadOnlyList<MentorAssignmentDto> Currents,
+    IReadOnlyList<MentorAssignmentDto> History,
+    IReadOnlyList<PendingMentorRequestDto> PendingRequests);
+
+public sealed record PendingMentorRequestDto(Guid Id, string TrackCode, MentorDto RequestedMentor, DateTime CreatedUtc);
 public sealed record MentorAssignmentDto(MentorDto Mentor, DateTime StartedUtc, DateTime? EndedUtc);
 
 public sealed record ChooseMentorRequest(Guid MentorId);

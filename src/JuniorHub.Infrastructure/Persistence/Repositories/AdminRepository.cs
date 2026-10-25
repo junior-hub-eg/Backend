@@ -218,6 +218,24 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
             .Where(a => a.StudentId == studentId && a.EndedUtc == null)
             .Select(a => new { a.TrackId, a.Mentor.Id, a.Mentor.FullName, a.Mentor.PhotoUrl })
             .ToListAsync(cancellationToken);
+        var trackIds = tracks.Select(t => t.TrackId).ToList();
+        var lessonTotals = await db.Lessons.AsNoTracking()
+            .Join(db.Modules, l => l.ModuleId, m => m.Id, (l, m) => new { m.TrackId })
+            .Where(x => trackIds.Contains(x.TrackId))
+            .GroupBy(x => x.TrackId).Select(g => new { TrackId = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var lessonsDone = await db.LessonProgress.AsNoTracking()
+            .Where(p => p.StudentId == studentId && p.CompletedUtc != null)
+            .Join(db.Lessons, p => p.LessonId, l => l.Id, (p, l) => new { l.ModuleId })
+            .Join(db.Modules, x => x.ModuleId, m => m.Id, (x, m) => new { m.TrackId })
+            .GroupBy(x => x.TrackId).Select(g => new { TrackId = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var squadId = await db.SquadMembers.AsNoTracking().Where(m => m.StudentId == studentId && m.LeftUtc == null)
+            .Select(m => (Guid?)m.SquadId).FirstOrDefaultAsync(cancellationToken);
+        var recent = await db.ActivityEvents.AsNoTracking().Where(e => e.StudentId == studentId)
+            .OrderByDescending(e => e.CreatedUtc).Take(10)
+            .Select(e => new AdminStudentActivityDto(e.Type, e.Text, e.CreatedUtc))
+            .ToListAsync(cancellationToken);
 
         return new AdminStudentDetailDto(
             student.Id, student.FullName, student.Email, student.PhotoUrl, student.Gender, student.SchoolName, student.Grade, student.ClassName,
@@ -226,9 +244,14 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
             tracks.Select(t =>
             {
                 var mentor = mentors.FirstOrDefault(m => m.TrackId == t.TrackId);
+                var total = lessonTotals.FirstOrDefault(x => x.TrackId == t.TrackId)?.Count ?? 0;
+                var done = lessonsDone.FirstOrDefault(x => x.TrackId == t.TrackId)?.Count ?? 0;
                 return new AdminStudentTrackDto(t.TrackId, t.Code, t.Name, t.Level,
-                    mentor is null ? null : new AdminPersonDto(mentor.Id, mentor.FullName, mentor.PhotoUrl));
-            }).ToList());
+                    mentor is null ? null : new AdminPersonDto(mentor.Id, mentor.FullName, mentor.PhotoUrl),
+                    done, total, total == 0 ? 0 : Math.Round(Math.Min(done, total) * 100m / total, 1));
+            }).ToList(),
+            squadId,
+            recent);
     }
 
     // ---------- Squads ----------

@@ -25,4 +25,14 @@ public enum NotificationType
     SignupApproved,
     SignupRejected,
     SystemMessage,
+
+    // Requests the admin decides on (review notes of 25 Oct 2026)
+    MentorChangeRequested,
+    MentorChangeApproved,
+    MentorChangeRejected,
+    MentorTrackRequested,
+    MentorTrackApproved,
+    MentorTrackRejected,
+    StudentAssigned,
+    AnnouncementPublished,
 }

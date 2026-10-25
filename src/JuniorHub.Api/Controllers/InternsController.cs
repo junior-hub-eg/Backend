@@ -30,6 +30,12 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Project([FromServices] GetProjectStatusHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>The use cases of the squad's project, written by the admin; empty until the project is revealed.</summary>
+    [HttpGet("project/use-cases")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Admin.UseCaseDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UseCases([FromServices] JuniorHub.Application.Admin.GetMyUseCasesHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>"I submitted my work" (a link shared, every own task Done). The last member sends the project to the monitor.</summary>
     [HttpPost("project/submit")]
     [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]

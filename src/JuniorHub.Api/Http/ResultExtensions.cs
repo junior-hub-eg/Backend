@@ -9,6 +9,10 @@ internal static class ResultExtensions
     public static IActionResult ToActionResult<T>(this Result<T> result, ControllerBase controller) =>
         result.IsSuccess ? controller.Ok(result.Value) : result.Error!.ToProblem(controller.HttpContext);
 
+    /// <summary>204 on success, for commands that return nothing to show.</summary>
+    public static IActionResult ToNoContent<T>(this Result<T> result, ControllerBase controller) =>
+        result.IsSuccess ? controller.NoContent() : result.Error!.ToProblem(controller.HttpContext);
+
     public static IActionResult ToAcceptedResult<T>(this Result<T> result, ControllerBase controller) =>
         result.IsSuccess ? controller.Accepted(result.Value) : result.Error!.ToProblem(controller.HttpContext);
 

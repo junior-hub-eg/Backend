@@ -39,6 +39,20 @@ internal sealed class MentorAssignmentConfiguration : IEntityTypeConfiguration<M
     }
 }
 
+internal sealed class MentorChangeRequestConfiguration : IEntityTypeConfiguration<MentorChangeRequest>
+{
+    public void Configure(EntityTypeBuilder<MentorChangeRequest> builder)
+    {
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasOne<Track>().WithMany().HasForeignKey(x => x.TrackId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.CurrentMentorId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.RequestedMentorId).OnDelete(DeleteBehavior.NoAction);
+        builder.Property(x => x.Reason).HasMaxLength(500);
+        builder.HasIndex(x => new { x.Status, x.CreatedUtc });
+        builder.HasIndex(x => new { x.StudentId, x.Status });
+    }
+}
+
 internal sealed class MentorSessionConfiguration : IEntityTypeConfiguration<MentorSession>
 {
     public void Configure(EntityTypeBuilder<MentorSession> builder)

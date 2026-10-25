@@ -32,6 +32,32 @@ public sealed class MonitorController : ControllerBase
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>
+    /// The submissions of the squads the mentor monitors, newest first, with counts (review notes of 25 Oct 2026: the
+    /// Assignments page moves to the mentor). Filter by status: Submitted, InReview or Approved. Review with squads/{id}/review.
+    /// </summary>
+    [HttpGet("submissions")]
+    [ProducesResponseType<MentorSubmissionsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submissions(
+        [FromQuery] string? status, [FromServices] GetMentorSubmissionsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(status, cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// Students of the mentor's track who have no mentor yet, oldest first (review notes of 25 Oct 2026). The screen after
+    /// sign-up asks for two with limit=2.
+    /// </summary>
+    [HttpGet("unassigned-students")]
+    [ProducesResponseType<IReadOnlyList<UnassignedStudentDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UnassignedStudents(
+        [FromQuery] int? limit, [FromServices] GetUnassignedForMentorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(limit, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The mentor takes on a student of their track who has no mentor.</summary>
+    [HttpPost("unassigned-students/{studentId:guid}/claim")]
+    [ProducesResponseType<UnassignedStudentDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ClaimStudent(Guid studentId, [FromServices] ClaimStudentHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(studentId, cancellationToken)).ToActionResult(this);
+
     /// <summary>Mentor dashboard home screen summary.</summary>
     [HttpGet("home")]
     [ProducesResponseType<MonitorHomeDto>(StatusCodes.Status200OK)]

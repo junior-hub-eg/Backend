@@ -195,7 +195,8 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
         var needsHelp = students.Skip(p == Mona ? 3 : 2).FirstOrDefault();
         var first = classes[0];
         Add(TeacherEventKinds.OfficeHour, p == Mona ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, 1, 12, 60, p == Mona ? "مكتب المعلمات" : "Teachers' room");
-        Add(TeacherEventKinds.OfficeHour, p == Mona ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, 3, 12, 60, p == Mona ? "مكتب المعلمات" : "Teachers' room");
+        foreach (var day in new[] { 3, 8, 10 })
+            Add(TeacherEventKinds.OfficeHour, p == Mona ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, day, 12, 60, p == Mona ? "مكتب المعلمات" : "Teachers' room");
         if (needsHelp is not null)
             Add(TeacherEventKinds.OneOnOne, p == Mona ? $"جلسة فردية: {needsHelp.Name}" : $"1-on-1: {needsHelp.Name}",
                 classes.FirstOrDefault(c => c.Name == needsHelp.ClassName)?.Id, needsHelp.Id, 2, 13, 30, p == Mona ? "Google Meet" : "Room 204");

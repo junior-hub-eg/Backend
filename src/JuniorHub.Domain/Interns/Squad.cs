@@ -37,6 +37,12 @@ public sealed class Squad : Entity
     /// <summary>When the last seat was taken and the cube revealed the project to the squad; null while it waits for members.</summary>
     public DateTime? ProjectRevealedUtc { get; set; }
 
+    /// <summary>The project's goals, one per line (design M3 "Project", 26 Oct 2026).</summary>
+    public string Goals { get; set; } = "";
+
+    /// <summary>Comma separated, for example "Next.js,PostgreSQL,Figma".</summary>
+    public string TechStack { get; set; } = "";
+
     public bool IsProjectRevealed => ProjectRevealedUtc is not null;
 
     /// <summary>The seats as role and count, in the order they were written.</summary>

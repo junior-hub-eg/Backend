@@ -122,6 +122,11 @@ public sealed class User : Entity
         new("NOT_WAITING_FOR_APPROVAL", "This account is not waiting for approval.");
 
     /// <summary>A new password after "Forgot password". It also lifts any lockout.</summary>
+    /// <summary>When the password was last changed (26 Oct 2026, "Last changed 2 months ago"); null before that.</summary>
+    public DateTime? PasswordChangedUtc { get; private set; }
+
+    public void MarkPasswordChanged(DateTime nowUtc) => PasswordChangedUtc = nowUtc;
+
     public void ChangePassword(string passwordHash)
     {
         if (!IsActive) throw new DomainException("ACCOUNT_NOT_ACTIVE", "This account is not active yet.");

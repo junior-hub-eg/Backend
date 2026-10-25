@@ -14,4 +14,11 @@ public static class SchoolCalendar
     /// <summary>A school day and time (Cairo) as UTC.</summary>
     public static DateTime ToUtc(DateOnly day, TimeOnly time) =>
         TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time, DateTimeKind.Unspecified), Cairo);
+
+    /// <summary>A UTC time as the school day and time (Cairo).</summary>
+    public static (DateOnly Day, TimeOnly Time) FromUtc(DateTime utc)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Cairo);
+        return (DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local));
+    }
 }

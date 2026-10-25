@@ -112,6 +112,9 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configuration[$"{OneTimeCodeOptions.SectionName}:DemoCode"]))
     throw new InvalidOperationException($"{OneTimeCodeOptions.SectionName}:DemoCode is set in Production. Remove it.");
 
+// The mentors' scheduled announcements (26 Oct 2026); tests send them themselves.
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.AnnouncementDispatchService>();
+
 var app = builder.Build();
 
 // IIS and other reverse proxies terminate TLS before the request reaches the app.

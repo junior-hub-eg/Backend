@@ -79,6 +79,7 @@ public sealed class ResetPasswordHandler(
         if (user is not { IsActive: true }) return PasswordResetErrors.TicketInvalid;
 
         user.ChangePassword(passwordHasher.Hash(request.Password!));
+        user.MarkPasswordChanged(now);
         await refreshTokens.RevokeAllAsync(user.Id, now, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new CodeSentResponse(user.Email);

@@ -25,4 +25,13 @@ public sealed class SquadReview : Entity
     public ReviewDecision Decision { get; private set; }
     public string Feedback { get; private set; } = "";
     public DateTime CreatedUtc { get; private set; }
+
+    /// <summary>1 for the first review of the project, 2 after changes were requested once, and so on (26 Oct 2026).</summary>
+    public int Round { get; init; } = 1;
+
+    /// <summary>The average of the students' overall scores in this round, when they were scored.</summary>
+    public decimal? AverageScore { get; init; }
+
+    /// <summary>When the last member submitted the work this round reviews, for the review turnaround.</summary>
+    public DateTime? SubmittedUtc { get; init; }
 }

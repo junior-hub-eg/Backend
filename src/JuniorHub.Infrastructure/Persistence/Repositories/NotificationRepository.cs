@@ -1,4 +1,5 @@
 using JuniorHub.Application.Platform;
+using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Platform;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,4 +26,8 @@ internal sealed class NotificationRepository(JuniorHubDbContext db) : INotificat
         db.Notifications.SingleOrDefaultAsync(n => n.Id == notificationId && n.RecipientId == recipientId, cancellationToken);
 
     public void Add(Notification notification) => db.Notifications.Add(notification);
+
+    public Task<Notification?> GetLatestAsync(Guid recipientId, NotificationType type, CancellationToken cancellationToken) =>
+        db.Notifications.AsNoTracking().Where(n => n.RecipientId == recipientId && n.Type == type)
+            .OrderByDescending(n => n.CreatedUtc).FirstOrDefaultAsync(cancellationToken);
 }

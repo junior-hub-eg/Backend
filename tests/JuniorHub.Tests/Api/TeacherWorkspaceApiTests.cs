@@ -366,4 +366,27 @@ public sealed class TeacherWorkspaceApiTests
         var after = await OkAsync(await client.GetAsync("/api/v1/student/grammar/passages", student));
         Assert.DoesNotContain(after.EnumerateArray(), p => p.GetProperty("id").GetGuid() == mine.GetProperty("id").GetGuid());
     }
+
+    [Fact]
+    public async Task A_teacher_adds_a_class_students_join_it_and_an_empty_class_can_be_removed()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        var mona = await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail);
+
+        var created = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/classes", mona, new { grade = 9, name = "9e" }));
+        Assert.Equal("9E", created.GetProperty("name").GetString());
+        var code = created.GetProperty("joinCode").GetString();
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/classes", mona, new { grade = 9, name = "9E" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/classes", mona, new { grade = 11, name = "11A" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/classes", mona, new { grade = 9, name = "" })).StatusCode);
+        Assert.Contains((await OkAsync(await client.GetAsync("/api/v1/teacher/classes", mona))).EnumerateArray(), c => c.GetProperty("name").GetString() == "9E");
+
+        // An empty class goes away; a class with someone waiting to join does not.
+        var empty = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/classes", mona, new { grade = 9, name = "9F" }));
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/teacher/classes/{empty.GetProperty("id").GetGuid()}", mona)).StatusCode);
+        var student = await client.LoginForTokenAsync();
+        await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/student/classes/join", student, new { code }));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/teacher/classes/{created.GetProperty("id").GetGuid()}", mona)).StatusCode);
+    }
 }

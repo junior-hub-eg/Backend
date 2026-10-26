@@ -63,6 +63,7 @@ public interface ITeachingRepository
     Task<IReadOnlyList<LessonPlanItem>> GetPlanAsync(IReadOnlyCollection<Guid> classIds, CancellationToken cancellationToken);
     Task<LessonPlanItem?> FindPlanItemAsync(Guid itemId, CancellationToken cancellationToken);
     void Remove(LessonPlanItem item);
+    void RemoveClass(SchoolClass schoolClass);
 
     Task<IReadOnlyList<QuestionRow>> GetQuestionsAsync(IReadOnlyCollection<Guid> classIds, bool openOnly, CancellationToken cancellationToken);
     Task<IReadOnlyList<QuestionRow>> GetStudentQuestionsAsync(Guid studentId, CancellationToken cancellationToken);

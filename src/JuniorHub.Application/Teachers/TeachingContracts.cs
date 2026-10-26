@@ -69,6 +69,10 @@ public sealed record TeacherClassDetailDto(
 
 public sealed record UpdateClassRequest(bool? AutoAccept);
 
+/// <param name="Grade">One of the teacher's grades; the first when null.</param>
+/// <param name="Name">For example "9E": up to 10 letters, digits, spaces or dashes; unique in the grade at the school.</param>
+public sealed record AddClassRequest(int? Grade, string? Name, bool? AutoAccept);
+
 public sealed record AddPlanItemRequest(DateOnly? WeekStart, SchoolSubject? Subject, string? Title, string? Notes);
 
 // ---------- Assignments ----------

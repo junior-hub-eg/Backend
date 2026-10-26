@@ -4447,6 +4447,214 @@ BEGIN
     VALUES (N'20261026221311_AddProjectCatalog', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE TABLE [jh].[Conversations] (
+        [Id] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [Title] nvarchar(120) NULL,
+        [DirectKey] nvarchar(80) NULL,
+        [SquadId] uniqueidentifier NULL,
+        [ClassId] uniqueidentifier NULL,
+        [Audience] nvarchar(30) NULL,
+        [SupportUserId] uniqueidentifier NULL,
+        [CreatedById] uniqueidentifier NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [LastMessageUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Conversations] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE TABLE [jh].[ChatMessages] (
+        [Id] uniqueidentifier NOT NULL,
+        [ConversationId] uniqueidentifier NOT NULL,
+        [SenderId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [Text] nvarchar(4000) NULL,
+        [StickerCode] nvarchar(60) NULL,
+        [ReplyToId] uniqueidentifier NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [DeletedUtc] datetime2 NULL,
+        CONSTRAINT [PK_ChatMessages] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ChatMessages_Conversations_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [jh].[Conversations] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE TABLE [jh].[ConversationMembers] (
+        [Id] uniqueidentifier NOT NULL,
+        [ConversationId] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [JoinedUtc] datetime2 NOT NULL,
+        [LastReadUtc] datetime2 NULL,
+        [LeftUtc] datetime2 NULL,
+        CONSTRAINT [PK_ConversationMembers] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ConversationMembers_Conversations_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [jh].[Conversations] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE TABLE [jh].[ChatAttachments] (
+        [Id] uniqueidentifier NOT NULL,
+        [MessageId] uniqueidentifier NOT NULL,
+        [FileName] nvarchar(200) NOT NULL,
+        [ContentType] nvarchar(120) NOT NULL,
+        [SizeBytes] bigint NOT NULL,
+        [StoragePath] nvarchar(300) NOT NULL,
+        [IsImage] bit NOT NULL,
+        CONSTRAINT [PK_ChatAttachments] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ChatAttachments_ChatMessages_MessageId] FOREIGN KEY ([MessageId]) REFERENCES [jh].[ChatMessages] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE TABLE [jh].[ChatReports] (
+        [Id] uniqueidentifier NOT NULL,
+        [MessageId] uniqueidentifier NOT NULL,
+        [ConversationId] uniqueidentifier NOT NULL,
+        [ReporterId] uniqueidentifier NOT NULL,
+        [Reason] nvarchar(500) NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [ResolvedUtc] datetime2 NULL,
+        [ResolvedById] uniqueidentifier NULL,
+        CONSTRAINT [PK_ChatReports] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ChatReports_ChatMessages_MessageId] FOREIGN KEY ([MessageId]) REFERENCES [jh].[ChatMessages] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_ChatAttachments_MessageId] ON [jh].[ChatAttachments] ([MessageId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_ChatMessages_ConversationId_CreatedUtc] ON [jh].[ChatMessages] ([ConversationId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_ChatMessages_SenderId_CreatedUtc] ON [jh].[ChatMessages] ([SenderId], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_ChatReports_MessageId] ON [jh].[ChatReports] ([MessageId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_ChatReports_ResolvedUtc_CreatedUtc] ON [jh].[ChatReports] ([ResolvedUtc], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ConversationMembers_ConversationId_UserId] ON [jh].[ConversationMembers] ([ConversationId], [UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_ConversationMembers_UserId_LeftUtc] ON [jh].[ConversationMembers] ([UserId], [LeftUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Conversations_Audience] ON [jh].[Conversations] ([Audience]) WHERE [Audience] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Conversations_ClassId] ON [jh].[Conversations] ([ClassId]) WHERE [ClassId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Conversations_DirectKey] ON [jh].[Conversations] ([DirectKey]) WHERE [DirectKey] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    CREATE INDEX [IX_Conversations_Kind_LastMessageUtc] ON [jh].[Conversations] ([Kind], [LastMessageUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Conversations_SquadId] ON [jh].[Conversations] ([SquadId]) WHERE [SquadId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Conversations_SupportUserId] ON [jh].[Conversations] ([SupportUserId]) WHERE [SupportUserId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026231236_AddUnifiedChat', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

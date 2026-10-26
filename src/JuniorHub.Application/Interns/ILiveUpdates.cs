@@ -23,6 +23,9 @@ public interface ILiveUpdates
 
     /// <summary>"NotificationReceived" to a specific user (student, mentor, admin).</summary>
     Task NotificationReceivedAsync(Guid recipientId, NotificationEvent notification, CancellationToken cancellationToken);
+
+    /// <summary>"ConversationMessage" to everyone in a conversation of the one chat (27 Oct 2026): a new or deleted message.</summary>
+    Task ConversationMessageAsync(IReadOnlyCollection<Guid> userIds, Chat.ConversationMessageEvent message, CancellationToken cancellationToken);
 }
 
 public sealed record NotificationEvent(

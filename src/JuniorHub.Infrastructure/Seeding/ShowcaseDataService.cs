@@ -49,6 +49,8 @@ public sealed class ShowcaseDataService(
         await TryAsync("demo certificates", c => new TrackCertificateSeed(db, clock,
             DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, "not-saved", clock.GetUtcNow().UtcDateTime).Students.Select(x => x.Id).ToList())
             .FillAsync(c), cancellationToken);
+        // The seeds write the chats the one chat replaced; their messages are copied in (27 Oct 2026).
+        await TryAsync("chat history", c => ChatHistoryImport.EnsureAsync(db, c), cancellationToken);
     }
 
     private async Task TryAsync(string part, Func<CancellationToken, Task> fill, CancellationToken cancellationToken)

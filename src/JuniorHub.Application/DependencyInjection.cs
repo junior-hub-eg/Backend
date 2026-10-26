@@ -389,6 +389,27 @@ public static class DependencyInjection
         services.AddScoped<Reports.ReportMailer>();
         services.AddScoped<Reports.DueReportSender>();
 
+        // The one chat of every dashboard (27 Oct 2026)
+        services.AddScoped<Chat.ChatMembership>();
+        services.AddScoped<Chat.ChatMapper>();
+        services.AddScoped<Chat.GetConversationsHandler>();
+        services.AddScoped<Chat.GetConversationHandler>();
+        services.AddScoped<Chat.SearchChatPeopleHandler>();
+        services.AddScoped<Chat.StartDirectHandler>();
+        services.AddScoped<Chat.CreateGroupHandler>();
+        services.AddScoped<Chat.GetSupportHandler>();
+        services.AddScoped<Chat.GetChatMessagesHandler>();
+        services.AddScoped<Chat.SendChatMessageHandler>();
+        services.AddScoped<Chat.MarkConversationReadHandler>();
+        services.AddScoped<Chat.GetChatUnreadHandler>();
+        services.AddScoped<Chat.DeleteChatMessageHandler>();
+        services.AddScoped<Chat.ReportChatMessageHandler>();
+        services.AddScoped<Chat.OpenChatAttachmentHandler>();
+        services.AddScoped<Chat.GetBroadcastHandler>();
+        services.AddScoped<Chat.GetChatReportsHandler>();
+        services.AddScoped<Chat.ResolveChatReportHandler>();
+        services.AddScoped<Chat.GetAdminChatMessagesHandler>();
+
         return services;
     }
 }

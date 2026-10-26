@@ -128,12 +128,15 @@ internal sealed class AdminMentorSessionsRepository(JuniorHubDbContext db) : IAd
     private async Task<double?> AverageReplyHoursAsync(Guid mentorId, DateTime nowUtc, CancellationToken cancellationToken)
     {
         var since = nowUtc.AddDays(-90);
-        var messages = await db.DirectMessages.AsNoTracking()
-            .Where(m => (m.RecipientId == mentorId || m.SenderId == mentorId) && m.CreatedUtc >= since)
-            .Select(m => new { m.SenderId, m.RecipientId, m.CreatedUtc })
+        // The mentor's direct conversations of the one chat (27 Oct 2026).
+        var mine = db.ConversationMembers.Where(m => m.UserId == mentorId).Select(m => m.ConversationId);
+        var messages = await db.ChatMessages.AsNoTracking()
+            .Where(m => mine.Contains(m.ConversationId) && m.CreatedUtc >= since)
+            .Join(db.Conversations.Where(c => c.Kind == Domain.Chat.ConversationKind.Direct), m => m.ConversationId, c => c.Id,
+                (m, _) => new { m.SenderId, m.ConversationId, m.CreatedUtc })
             .ToListAsync(cancellationToken);
         var waits = new List<double>();
-        foreach (var thread in messages.GroupBy(m => m.SenderId == mentorId ? m.RecipientId : m.SenderId))
+        foreach (var thread in messages.GroupBy(m => m.ConversationId))
         {
             DateTime? waitingSince = null;
             foreach (var m in thread.OrderBy(m => m.CreatedUtc))

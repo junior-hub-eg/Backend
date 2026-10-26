@@ -30,7 +30,10 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
         string[] Answers, string[] Feedback, string[] Questions, string QuestionAnswer,
         (SchoolSubject Subject, string Title, string Notes)[] Plan,
         (string Title, string Kind, string Location, string? Notes)[] Lessons,
-        string[] Broadcasts, string[] ChannelReplies, (string Student, string Teacher, string Reply)[] Threads);
+        string[] Broadcasts, string[] ChannelReplies, (string Student, string Teacher, string Reply)[] Threads)
+    {
+        public bool Arabic => Subjects.Contains(SchoolSubject.Language);
+    }
 
     private static readonly Profile Nour = new(
         "nour-adel", TeacherEmail, "Nour Adel", "01000000009", [SchoolSubject.Math, SchoolSubject.Science, SchoolSubject.Physics],
@@ -119,8 +122,62 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
             await FillClassworkAsync(profile, teacherId.Value, classes, students, now, cancellationToken);
             await FillWorkspaceAsync(profile, teacherId.Value, classes, students, now, cancellationToken);
             await FillCurriculumAsync(profile, teacherId.Value, now, cancellationToken);
+            await FillPracticeAsync(profile, teacherId.Value, students, now, cancellationToken);
+        }
+
+        // Real teachers of the demo school's Grade 9 (signed up and approved) get the same kind of workspace, in their subjects.
+        var demoIds = new[] { SeedIds.For("teacher", Nour.Key), SeedIds.For("teacher", Mona.Key) };
+        var real = await db.Teachers.AsNoTracking().Include(t => t.User)
+            .Where(t => t.SchoolId == school.Id && !demoIds.Contains(t.Id) && t.User.Status == UserStatus.Active)
+            .ToListAsync(cancellationToken);
+        foreach (var teacher in real.Where(t => t.GradeList().Contains(Grade)))
+        {
+            var profile = ProfileFor(teacher);
+            await FillClassworkAsync(profile, teacher.Id, classes, students, now, cancellationToken);
+            await FillWorkspaceAsync(profile, teacher.Id, classes, students, now, cancellationToken);
+            await FillCurriculumAsync(profile, teacher.Id, now, cancellationToken);
+            await FillPracticeAsync(profile, teacher.Id, students, now, cancellationToken);
         }
         await FillGrammarAsync(school.Id, students, now, cancellationToken);
+    }
+
+    /// <summary>A real teacher's profile: the Arabic or the science one, with the assignments and plan of their own subjects.</summary>
+    private static Profile ProfileFor(Teacher teacher)
+    {
+        var subjects = teacher.SubjectList();
+        var basis = subjects.Contains(SchoolSubject.Language) ? Mona : Nour;
+        var first = subjects[0];
+        var key = new string(teacher.User.Email.Split('@')[0].ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+        return basis with
+        {
+            Key = key.Length >= 3 ? key[..Math.Min(30, key.Length)].Trim('-') : $"teacher-{teacher.Id.ToString()[..6]}",
+            Subjects = subjects.ToArray(),
+            Assignments = basis.Assignments.Select(a => subjects.Contains(a.Subject) ? a : a with { Subject = first }).ToArray(),
+            Plan = basis.Plan.Select(x => subjects.Contains(x.Subject) ? x : x with { Subject = first }).ToArray(),
+        };
+    }
+
+    /// <summary>The students' practice on the teacher's curriculum problems: tries, scores and time, over the last two weeks.</summary>
+    private async Task FillPracticeAsync(Profile p, Guid teacherId, List<Pupil> students, DateTime now, CancellationToken ct)
+    {
+        var problems = await db.CurriculumProblems.AsNoTracking()
+            .Where(x => db.CurriculumLessons.Any(l => l.Id == x.LessonId && db.CurriculumUnits.Any(u => u.Id == l.UnitId && u.TeacherId == teacherId)))
+            .OrderBy(x => x.CreatedUtc).ThenBy(x => x.OrderIndex).Select(x => x.Id).ToListAsync(ct);
+        if (problems.Count == 0 || await db.StudentProblemAttempts.AnyAsync(a => problems.Contains(a.ProblemId), ct)) return;
+        for (var i = 0; i < students.Count; i++)
+        {
+            var level = (i * 5 + (p.Arabic ? 3 : 0)) % 10; // a few struggling, most on track, some ahead
+            var reach = Math.Max(1, problems.Count * (level + 2) / 11);
+            for (var q = 0; q < reach; q++)
+            {
+                var day = now.AddDays(-((i + q) % 13) - 1).AddHours(-(i % 5));
+                var first = level < 3 ? 40 + level * 10 : 60 + level * 4;
+                db.StudentProblemAttempts.Add(new StudentProblemAttempt(students[i].Id, problems[q], "[]", first < 70 ? 2 : null, Math.Min(100, first), 240 + (i * 37 + q * 53) % 480, day));
+                if (first < 70 && level > 0)
+                    db.StudentProblemAttempts.Add(new StudentProblemAttempt(students[i].Id, problems[q], "[]", null, 75 + level * 2, 180 + (i * 29) % 300, day.AddHours(3)));
+            }
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     private sealed record Pupil(Guid Id, string ClassName, string Name);
@@ -158,7 +215,7 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
 
             for (var q = 0; q < p.Questions.Length && q < inClass.Count; q++)
             {
-                var asker = inClass[(q + (p == Mona ? 2 : 0)) % inClass.Count];
+                var asker = inClass[(q + (p.Arabic ? 2 : 0)) % inClass.Count];
                 var question = new StudentQuestion(schoolClass.Id, asker, p.Questions[q], now.AddDays(-q - 1));
                 if (q == 0) question.AnswerWith(teacherId, p.QuestionAnswer, now.AddDays(-q - 1).AddHours(2));
                 db.StudentQuestions.Add(question);
@@ -176,7 +233,7 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
         if (await db.TeacherEvents.AnyAsync(e => e.TeacherId == teacherId, ct)) return;
         var today = DateOnly.FromDateTime(now);
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var shift = p == Mona ? 2 : 0; // the two teachers' days do not overlap
+        var shift = p.Arabic ? 2 : 0; // the two teachers' days do not overlap
 
         // Two weeks of lessons: each class one lesson a day (Mon-Thu), rotating the subjects.
         for (var week = 0; week < 2; week++)
@@ -192,17 +249,17 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
                     });
                 }
 
-        var needsHelp = students.Skip(p == Mona ? 3 : 2).FirstOrDefault();
+        var needsHelp = students.Skip(p.Arabic ? 3 : 2).FirstOrDefault();
         var first = classes[0];
-        Add(TeacherEventKinds.OfficeHour, p == Mona ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, 1, 12, 60, p == Mona ? "مكتب المعلمات" : "Teachers' room");
+        Add(TeacherEventKinds.OfficeHour, p.Arabic ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, 1, 12, 60, p.Arabic ? "مكتب المعلمات" : "Teachers' room");
         foreach (var day in new[] { 3, 8, 10 })
-            Add(TeacherEventKinds.OfficeHour, p == Mona ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, day, 12, 60, p == Mona ? "مكتب المعلمات" : "Teachers' room");
+            Add(TeacherEventKinds.OfficeHour, p.Arabic ? "ساعات مكتبية: أسئلة النحو" : "Office hours: homework help", null, null, day, 12, 60, p.Arabic ? "مكتب المعلمات" : "Teachers' room");
         if (needsHelp is not null)
-            Add(TeacherEventKinds.OneOnOne, p == Mona ? $"جلسة فردية: {needsHelp.Name}" : $"1-on-1: {needsHelp.Name}",
-                classes.FirstOrDefault(c => c.Name == needsHelp.ClassName)?.Id, needsHelp.Id, 2, 13, 30, p == Mona ? "Google Meet" : "Room 204");
-        Add(TeacherEventKinds.Review, p == Mona ? "مراجعة إعراب القطع قبل النشر" : "Review: worksheet mistakes", first.Id, null, 4, 11, 60, p == Mona ? "فصل ٢٠٤" : "Room 204");
-        Add(TeacherEventKinds.Meeting, p == Mona ? "اجتماع قسم اللغة العربية" : "Science department meeting", null, null, 1, 14, 60, "Zoom");
-        Add(TeacherEventKinds.Review, p == Mona ? "Quick Check: المبتدأ والخبر" : "Quiz review: linear equations", first.Id, null, 9, 10, 45, p == Mona ? "فصل ٢٠٨" : "Room 208");
+            Add(TeacherEventKinds.OneOnOne, p.Arabic ? $"جلسة فردية: {needsHelp.Name}" : $"1-on-1: {needsHelp.Name}",
+                classes.FirstOrDefault(c => c.Name == needsHelp.ClassName)?.Id, needsHelp.Id, 2, 13, 30, p.Arabic ? "Google Meet" : "Room 204");
+        Add(TeacherEventKinds.Review, p.Arabic ? "مراجعة إعراب القطع قبل النشر" : "Review: worksheet mistakes", first.Id, null, 4, 11, 60, p.Arabic ? "فصل ٢٠٤" : "Room 204");
+        Add(TeacherEventKinds.Meeting, p.Arabic ? "اجتماع قسم اللغة العربية" : "Science department meeting", null, null, 1, 14, 60, "Zoom");
+        Add(TeacherEventKinds.Review, p.Arabic ? "Quick Check: المبتدأ والخبر" : "Quiz review: linear equations", first.Id, null, 9, 10, 45, p.Arabic ? "فصل ٢٠٨" : "Room 208");
 
         void Add(string kind, string title, Guid? classId, Guid? studentId, int dayOffset, int hour, int minutes, string location)
         {
@@ -252,12 +309,14 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
         // Reminders sent this week.
         if (needsHelp is not null)
         {
-            db.StudentNudges.Add(new StudentNudge { TeacherId = teacherId, StudentId = needsHelp.Id, Kind = "Reminder", Text = p == Mona ? "تذكير بتسليم الواجب" : "Reminder to submit the worksheet", CreatedUtc = now.AddDays(-2) });
-            db.StudentNudges.Add(new StudentNudge { TeacherId = teacherId, StudentId = needsHelp.Id, Kind = "Hint", Text = p == Mona ? "ابدأ بتحديد الفعل الناسخ" : "Start by moving the numbers to one side", CreatedUtc = now.AddDays(-1) });
+            db.StudentNudges.Add(new StudentNudge { TeacherId = teacherId, StudentId = needsHelp.Id, Kind = "Reminder", Text = p.Arabic ? "تذكير بتسليم الواجب" : "Reminder to submit the worksheet", CreatedUtc = now.AddDays(-2) });
+            db.StudentNudges.Add(new StudentNudge { TeacherId = teacherId, StudentId = needsHelp.Id, Kind = "Hint", Text = p.Arabic ? "ابدأ بتحديد الفعل الناسخ" : "Start by moving the numbers to one side", CreatedUtc = now.AddDays(-1) });
         }
 
+        var slug = p.Key;
+        for (var n = 2; await db.TeacherSettings.AnyAsync(x => x.BookingSlug == slug && x.Id != teacherId, ct); n++) slug = $"{p.Key}-{n}";
         if (!await db.TeacherSettings.AnyAsync(s => s.Id == teacherId, ct))
-            db.TeacherSettings.Add(new TeacherSettings { Id = teacherId, BookingSlug = p.Key, OfficeLocation = p == Mona ? "مكتب المعلمات، الدور الثاني" : "Teachers' room, 2nd floor", UpdatedUtc = now });
+            db.TeacherSettings.Add(new TeacherSettings { Id = teacherId, BookingSlug = slug, OfficeLocation = p.Arabic ? "مكتب المعلمات، الدور الثاني" : "Teachers' room, 2nd floor", UpdatedUtc = now });
         await db.SaveChangesAsync(ct);
     }
 
@@ -267,7 +326,7 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
         if (await db.CurriculumUnits.AnyAsync(u => u.TeacherId == teacherId, ct)) return;
         (string Ar, string En, string? Summary, (string Ar, string En, string Statement, string Difficulty, string Answer)[] Problems)[] lessons;
         string subject, unitAr, unitEn, descAr, descEn;
-        if (p == Mona)
+        if (p.Arabic)
         {
             (subject, unitAr, unitEn, descAr, descEn) = ("Language", "النواسخ: كان وإنّ وأخواتهما", "Kana, Inna and their sisters",
                 "كيف تغيّر النواسخ إعراب الجملة الاسمية", "How the abrogating words change the nominal sentence");

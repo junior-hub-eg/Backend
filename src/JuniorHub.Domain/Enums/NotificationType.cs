@@ -56,6 +56,8 @@ public enum NotificationType
     ClassBroadcast,
     ClassEventScheduled,
     CertificateIssued,
+    /// <summary>To the admins: certificates found for finished levels, tracks or projects wait for their signature.</summary>
+    CertificatesPending,
     AssignmentPublished,
     SubmissionReceived,
     StudentQuestionAsked,

@@ -116,6 +116,7 @@ if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configur
 
 // The mentors' scheduled announcements (26 Oct 2026); tests send them themselves.
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.AnnouncementDispatchService>();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.CertificateScanService>();
 
 var app = builder.Build();
 

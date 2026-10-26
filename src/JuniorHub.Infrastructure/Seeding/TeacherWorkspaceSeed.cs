@@ -101,7 +101,14 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
             ("نسيت أسلّم واجب كان وأخواتها.", "سلّمه النهارده وهيتسجّل متأخر، وراجع الملاحظات.", ""),
         ]);
 
+    /// <summary>Fills the workspace, then copies its messages into the one chat (27 Oct 2026).</summary>
     public async Task FillAsync(CancellationToken cancellationToken)
+    {
+        await FillRowsAsync(cancellationToken);
+        await ChatHistoryImport.EnsureAsync(db, cancellationToken);
+    }
+
+    private async Task FillRowsAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var school = await db.Schools.OrderBy(s => s.CreatedUtc).FirstOrDefaultAsync(cancellationToken);

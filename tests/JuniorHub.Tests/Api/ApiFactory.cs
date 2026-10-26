@@ -69,6 +69,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         var seed = DemoSeedBuilder.Build(SeedContent.Load(), new XpOptions(), hasher.Hash(Password), DateTime.UtcNow);
         db.AddRange(seed.All());
         db.SaveChanges();
+        ChatHistoryImport.EnsureAsync(db).GetAwaiter().GetResult();
         scope.ServiceProvider.GetRequiredService<IDemoDataService>().EnsureAdminAsync().GetAwaiter().GetResult();
 
         return host;

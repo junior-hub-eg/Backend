@@ -234,15 +234,15 @@ public sealed class MentorAreaApiTests
         Assert.Contains(overview.GetProperty("needsAction").EnumerateArray(),
             a => a.GetProperty("kind").GetString() == "Unanswered" && a.GetProperty("squadId").GetGuid() == DataWizards);
 
-        // Two pages marking the chat read at the same time must not break the next reads.
-        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{DataWizards}/chat/read", token)));
+        // The squad's conversation of the one chat (27 Oct 2026). Two pages marking it read at once must not break the next reads.
+        var conversation = (await OkAsync(await client.GetAsync("/api/v1/chat/conversations", token))).EnumerateArray()
+            .Single(c => c.GetProperty("kind").GetString() == "squad" && c.GetProperty("title").GetString() == "Data Wizards").GetProperty("id").GetGuid();
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => SendAsync(client, HttpMethod.Post, $"/api/v1/chat/conversations/{conversation}/read", token)));
         await OkAsync(await client.GetAsync("/api/v1/monitor/badges", token));
-        await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{DataWizards}/chat/read", token);
 
-        var chat = await OkAsync(await client.GetAsync($"/api/v1/monitor/squads/{DataWizards}/chat", token));
+        var chat = await OkAsync(await client.GetAsync($"/api/v1/chat/conversations/{conversation}/messages", token));
         Assert.Equal(5, chat.GetProperty("messages").GetArrayLength());
-        var sent = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{DataWizards}/chat", token, new { body = "Thanks, post the new link when ready." }));
-        Assert.True(sent.GetProperty("isMine").GetBoolean());
+        await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/chat/conversations/{conversation}/messages", token, new { text = "Thanks, post the new link when ready." }));
 
         var later = await OkAsync(await client.GetAsync("/api/v1/monitor/overview", token));
         Assert.DoesNotContain(later.GetProperty("needsAction").EnumerateArray(),

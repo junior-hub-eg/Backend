@@ -61,18 +61,24 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
 
         // The group chat: what students wrote after the monitor last read or wrote, and each student's last message.
         // Two pages marking the chat read at once can leave two rows: the latest counts.
-        var reads = (await db.SquadChatReads.AsNoTracking()
-                .Where(r => ids.Contains(r.SquadId) && r.ReaderId == mentorId && r.PartnerId == Guid.Empty)
-                .Select(r => new { r.SquadId, r.LastReadUtc }).ToListAsync(cancellationToken))
-            .GroupBy(r => r.SquadId).ToDictionary(g => g.Key, g => g.Max(r => r.LastReadUtc));
-        var chat = await db.SquadChatMessages.AsNoTracking().Where(m => ids.Contains(m.SquadId) && m.RecipientId == null)
-            .GroupBy(m => new { m.SquadId, m.SenderId })
-            .Select(g => new { g.Key.SquadId, g.Key.SenderId, Last = g.Max(m => m.SentUtc) })
-            .ToListAsync(cancellationToken);
-        var recent = await db.SquadChatMessages.AsNoTracking()
-            .Where(m => ids.Contains(m.SquadId) && m.RecipientId == null && m.SenderId != mentorId)
-            .Select(m => new { m.SquadId, m.SentUtc })
-            .ToListAsync(cancellationToken);
+        // The squads' conversations of the one chat (27 Oct 2026).
+        var squadOf = await db.Conversations.AsNoTracking().Where(c => c.SquadId != null && ids.Contains(c.SquadId.Value))
+            .ToDictionaryAsync(c => c.Id, c => c.SquadId!.Value, cancellationToken);
+        var conversationIds = squadOf.Keys.ToList();
+        var reads = (await db.ConversationMembers.AsNoTracking()
+                .Where(m => conversationIds.Contains(m.ConversationId) && m.UserId == mentorId && m.LastReadUtc != null)
+                .Select(m => new { m.ConversationId, m.LastReadUtc }).ToListAsync(cancellationToken))
+            .ToDictionary(r => squadOf[r.ConversationId], r => r.LastReadUtc!.Value);
+        var chat = (await db.ChatMessages.AsNoTracking().Where(m => conversationIds.Contains(m.ConversationId) && m.DeletedUtc == null)
+                .GroupBy(m => new { m.ConversationId, m.SenderId })
+                .Select(g => new { g.Key.ConversationId, g.Key.SenderId, Last = g.Max(m => m.CreatedUtc) })
+                .ToListAsync(cancellationToken))
+            .Select(g => new { SquadId = squadOf[g.ConversationId], g.SenderId, g.Last }).ToList();
+        var recent = (await db.ChatMessages.AsNoTracking()
+                .Where(m => conversationIds.Contains(m.ConversationId) && m.SenderId != mentorId && m.DeletedUtc == null)
+                .Select(m => new { m.ConversationId, m.CreatedUtc })
+                .ToListAsync(cancellationToken))
+            .Select(m => new { SquadId = squadOf[m.ConversationId], SentUtc = m.CreatedUtc }).ToList();
 
         return squads.Select(s =>
         {

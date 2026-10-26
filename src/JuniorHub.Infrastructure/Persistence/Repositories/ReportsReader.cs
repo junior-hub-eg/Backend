@@ -107,10 +107,12 @@ internal sealed class ReportsReader(JuniorHubDbContext db) : IReportsReader
             .Select(s => new { s.StartsUtc, s.StudentId }).ToListAsync(ct);
         events.AddRange(sessions.Select(s => new MetricEvent("sessionsCompleted", s.StartsUtc, s.StudentId)));
 
-        var chat = await db.SquadChatMessages.AsNoTracking()
-            .Where(m => ids.Contains(m.SquadId) && m.SentUtc >= fromUtc && m.SentUtc < toUtc)
-            .Select(m => new { m.SentUtc, m.SenderId }).ToListAsync(ct);
-        events.AddRange(chat.Select(m => new MetricEvent("chatMessages", m.SentUtc, m.SenderId)));
+        // The squads' conversations of the one chat (27 Oct 2026).
+        var squadConversations = db.Conversations.Where(c => c.SquadId != null && ids.Contains(c.SquadId.Value)).Select(c => c.Id);
+        var chat = await db.ChatMessages.AsNoTracking()
+            .Where(m => squadConversations.Contains(m.ConversationId) && m.CreatedUtc >= fromUtc && m.CreatedUtc < toUtc)
+            .Select(m => new { m.CreatedUtc, m.SenderId }).ToListAsync(ct);
+        events.AddRange(chat.Select(m => new MetricEvent("chatMessages", m.CreatedUtc, m.SenderId)));
 
         return events;
     }

@@ -43,11 +43,6 @@ public sealed class CurriculumLesson : Entity
 
     public void SetVideo(string? videoUrl) => VideoUrl = string.IsNullOrWhiteSpace(videoUrl) ? null : videoUrl.Trim();
 
-    /// <summary>A short vertical video of the lesson (a YouTube Short or a TikTok), shown next to the lesson video.</summary>
-    public string? ShortVideoUrl { get; private set; }
-
-    public void SetShortVideo(string? url) => ShortVideoUrl = string.IsNullOrWhiteSpace(url) ? null : url.Trim();
-
     public void Update(string titleAr, string titleEn, string? summaryAr, string? summaryEn, int orderIndex, string status)
     {
         TitleAr = titleAr.Trim();

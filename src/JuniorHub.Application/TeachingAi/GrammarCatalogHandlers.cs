@@ -45,10 +45,10 @@ public static class GrammarCatalog
         ["tawabi"] = "https://www.youtube.com/watch?v=iRLcZX_zj9E",
     };
 
-    /// <summary>A short vertical video for each default topic (YouTube Shorts, checked as embeddable on 26 Oct 2026).</summary>
+    /// <summary>A short vertical video for each default topic (YouTube Shorts and a TikTok, checked as embeddable on 26 Oct 2026).</summary>
     private static readonly Dictionary<string, string> DefaultShorts = new()
     {
-        ["mubtada"] = "https://www.youtube.com/shorts/ku1aWZTqUuA",
+        ["mubtada"] = "https://www.tiktok.com/@mervatmahmoud3/video/7677361894063148309",
         ["kana"] = "https://www.youtube.com/shorts/3FlV-TJbFmw",
         ["inna"] = "https://www.youtube.com/shorts/--RaHqUDWcM",
         ["fail"] = "https://www.youtube.com/shorts/jbbHGqXQzA8",
@@ -57,9 +57,6 @@ public static class GrammarCatalog
         ["idafa"] = "https://www.youtube.com/shorts/ACkQhW5awf8",
         ["tawabi"] = "https://www.youtube.com/shorts/GOxlzxVer_4",
     };
-
-    /// <summary>Shorts given before and taken back (the TikTok of المبتدأ والخبر, removed on 26 Oct 2026): replaced by the default.</summary>
-    private static readonly HashSet<string> RetiredShorts = ["https://www.tiktok.com/@mervatmahmoud3/video/7677361894063148309"];
 
     public static GrammarTopic Topic(GrammarTopicEntry e) => new(e.Key, e.TitleAr, e.TitleEn, e.RoleList());
 
@@ -103,8 +100,7 @@ public static class GrammarCatalog
             topics = await repo.GetTopicsAsync(ct);
         }
         bool Bare(GrammarTopicEntry t) =>
-            (t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key))
-            || ((t.ShortVideoUrl is null || RetiredShorts.Contains(t.ShortVideoUrl)) && DefaultShorts.ContainsKey(t.Key));
+            (t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key)) || (t.ShortVideoUrl is null && DefaultShorts.ContainsKey(t.Key));
         if (topics.Any(Bare))
         {
             // Topics added before the videos get theirs; a video the admin set is kept.
@@ -112,8 +108,7 @@ public static class GrammarCatalog
                 if (await repo.FindTopicAsync(bare.Id, ct) is { } tracked)
                 {
                     tracked.VideoUrl ??= DefaultVideos.GetValueOrDefault(bare.Key);
-                    if (tracked.ShortVideoUrl is null || RetiredShorts.Contains(tracked.ShortVideoUrl))
-                        tracked.ShortVideoUrl = DefaultShorts.GetValueOrDefault(bare.Key);
+                    tracked.ShortVideoUrl ??= DefaultShorts.GetValueOrDefault(bare.Key);
                     tracked.UpdatedUtc = now;
                 }
             await repo.SaveAsync(ct);

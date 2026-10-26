@@ -71,11 +71,10 @@ internal sealed class TeachingRepository(JuniorHubDbContext db) : ITeachingRepos
             .Where(m => classIds.Contains(m.ClassId))
             .Select(m => new { m.ClassId, m.StudentId, m.Status })
             .ToListAsync(cancellationToken);
-        var schoolStudents = await StudentRows()
-            .Where(s => s.SchoolId != null && schoolIds.Contains(s.SchoolId.Value) && s.Grade != null && grades.Contains(s.Grade.Value))
+        var schoolStudents = await StudentRows(s => s.SchoolId != null && schoolIds.Contains(s.SchoolId.Value) && s.Grade != null && grades.Contains(s.Grade.Value))
             .ToListAsync(cancellationToken);
         var joinedIds = memberships.Where(m => m.Status == ClassMembershipStatus.Active).Select(m => m.StudentId).Distinct().ToList();
-        var joined = await StudentRows().Where(s => joinedIds.Contains(s.Id)).ToListAsync(cancellationToken);
+        var joined = await StudentRows(s => joinedIds.Contains(s.Id)).ToListAsync(cancellationToken);
 
         var rows = new List<RosterRow>();
         foreach (var c in classes)
@@ -94,8 +93,13 @@ internal sealed class TeachingRepository(JuniorHubDbContext db) : ITeachingRepos
 
     private sealed record StudentRow(Guid Id, string FullName, string Email, string? PhotoUrl, Gender? Gender, Guid? SchoolId, int? Grade, string? ClassName);
 
-    private IQueryable<StudentRow> StudentRows() => db.Students.AsNoTracking()
+    /// <summary>
+    /// Active students matching the filter. The filter runs on the entity, before the projection: SQL Server cannot
+    /// translate a Where on the projected record (the in-memory test database can, which hid it).
+    /// </summary>
+    private IQueryable<StudentRow> StudentRows(System.Linq.Expressions.Expression<Func<Domain.People.Student, bool>> filter) => db.Students.AsNoTracking()
         .Where(s => s.User.Status == UserStatus.Active || s.User.Status == UserStatus.PendingActivation)
+        .Where(filter)
         .Select(s => new StudentRow(s.Id, s.User.FullName, s.User.Email, s.PhotoUrl, s.Gender, s.SchoolId, s.Grade, s.ClassName));
 
     public async Task<IReadOnlyList<JoinRequestRow>> GetJoinRequestsAsync(IReadOnlyCollection<Guid> classIds, CancellationToken cancellationToken) =>

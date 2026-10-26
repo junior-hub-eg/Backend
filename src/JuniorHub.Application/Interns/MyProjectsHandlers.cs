@@ -16,11 +16,15 @@ public sealed record StudentProjectsData(
     IReadOnlyList<ProjectSprintRow> Sprints,
     IReadOnlyList<ProjectTaskRow> Tasks,
     IReadOnlyList<ProjectMonitorRow> Monitors,
-    IReadOnlyList<ProjectLinkRow> MyLinks);
+    IReadOnlyList<ProjectLinkRow> MyLinks,
+    IReadOnlyList<CatalogLinkRow>? ProjectLinks = null);
+
+public sealed record CatalogLinkRow(Guid ProjectId, ProjectLinkDto Link);
 
 public sealed record ProjectMembershipRow(
     Guid SquadId, string SquadName, string ProjectTitle, string ProjectDescription, ProjectStatus Status, TrackLevel Level,
-    SquadRole Role, DateTime JoinedUtc, DateTime? LeftUtc, DateTime? CompletedUtc, Guid? MonitorId);
+    SquadRole Role, DateTime JoinedUtc, DateTime? LeftUtc, DateTime? CompletedUtc, Guid? MonitorId,
+    string? LogoUrl = null, int? DurationWeeks = null, Guid? ProjectId = null);
 
 public sealed record ProjectSprintRow(Guid Id, Guid SquadId, string Name, DateOnly StartDate, DateOnly EndDate, SprintStatus Status);
 
@@ -95,7 +99,9 @@ internal static class StudentProjects
             progress, done, tasks.Count, tasks.Count(t => t.AssigneeStudentId == studentId && t.Status == SquadTaskStatus.Done),
             data.MyLinks.Where(l => l.SquadId == m.SquadId).Select(l => new WorkLinkDto(l.Kind.ToString(), l.Url)).ToList(),
             monitor is null ? null : new ProjectMonitorDto(monitor.Id, monitor.FullName, monitor.Title, monitor.TrackCode, monitor.PhotoUrl,
-                monitor.Skills.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+                monitor.Skills.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+            m.LogoUrl, m.DurationWeeks,
+            (data.ProjectLinks ?? []).Where(l => l.ProjectId == m.ProjectId).Select(l => l.Link).ToList());
     }
 }
 
@@ -110,10 +116,14 @@ public sealed record MyProjectsDto(ProjectSummaryDto? Current, IReadOnlyList<Pro
 /// <param name="MyTasksDone">Done tasks assigned to the student.</param>
 /// <param name="Links">The student's own work links in this project.</param>
 /// <param name="Monitor">The mentor who supervises the project, not the student's own mentor.</param>
+/// <param name="LogoUrl">The catalog project's logo, or null.</param>
+/// <param name="DurationWeeks">The catalog project's duration; null for squads formed before the catalog.</param>
+/// <param name="ProjectLinks">The links the admin prepared with the project: chat, meeting, Figma, ...</param>
 public sealed record ProjectSummaryDto(
     Guid Id, string Title, string Description, string SquadName, string Status, string Role, string Level,
     DateTime StartedUtc, DateTime? EndedUtc, bool IsCurrent, int ProgressPercent, int TasksDone, int TasksTotal, int MyTasksDone,
-    IReadOnlyList<WorkLinkDto> Links, ProjectMonitorDto? Monitor);
+    IReadOnlyList<WorkLinkDto> Links, ProjectMonitorDto? Monitor, string? LogoUrl = null, int? DurationWeeks = null,
+    IReadOnlyList<ProjectLinkDto>? ProjectLinks = null);
 
 public sealed record ProjectMonitorDto(Guid Id, string FullName, string Title, string TrackCode, string PhotoUrl, IReadOnlyList<string> Skills);
 

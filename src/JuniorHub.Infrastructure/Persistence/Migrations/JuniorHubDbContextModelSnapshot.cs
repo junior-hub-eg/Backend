@@ -278,6 +278,48 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("DiscoveryRecommendations", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Interns.Project", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("DurationWeeks")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(150000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Seats")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Level");
+
+                    b.ToTable("Projects", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectDeliverable", b =>
                 {
                     b.Property<Guid>("Id")
@@ -304,6 +346,39 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasIndex("SquadId", "SortOrder");
 
                     b.ToTable("ProjectDeliverables", "jh");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "SortOrder");
+
+                    b.ToTable("ProjectLinks", "jh");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectUseCase", b =>
@@ -481,6 +556,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("ProjectRevealedUtc")
                         .HasColumnType("datetime2");
 
@@ -510,6 +588,8 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MonitorId");
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("SchoolId");
 
@@ -4113,6 +4193,15 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectLink", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Interns.Project", null)
+                        .WithMany("Links")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectUseCase", b =>
                 {
                     b.HasOne("JuniorHub.Domain.Interns.Squad", null)
@@ -4157,6 +4246,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasOne("JuniorHub.Domain.Mentorship.Mentor", null)
                         .WithMany()
                         .HasForeignKey("MonitorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("JuniorHub.Domain.Interns.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("JuniorHub.Domain.People.School", "School")
@@ -5079,6 +5173,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Answers");
 
                     b.Navigation("Recommendations");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.Project", b =>
+                {
+                    b.Navigation("Links");
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.Sprint", b =>

@@ -39,7 +39,7 @@ public static class AdminPermissions
         new("Tracks", ["tracks"]),
         new("Notifications", ["announcements"]),
         new("Roles & Permissions", ["roles", "users"]),
-        new("Projects", ["submissions"]),
+        new("Projects", ["submissions", "projects"]),
         new("Certificates", ["certificates"]),
         new("Analytics", ["reports"]),
         new("Pending Requests", ["approvals", "mentor-requests", "mentor-track-requests", "track-change-requests", "date-change-requests"]),

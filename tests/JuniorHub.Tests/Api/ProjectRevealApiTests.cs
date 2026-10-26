@@ -2,10 +2,13 @@ using System.Net;
 using System.Text.Json;
 using JuniorHub.Application.Interns;
 using JuniorHub.Domain.Enums;
+using JuniorHub.Domain.Interns;
+using JuniorHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using static JuniorHub.Tests.Api.MatchmakingApiTests;
 using static JuniorHub.Tests.Api.TracksApiTests;
 
@@ -15,16 +18,39 @@ namespace JuniorHub.Tests.Api;
 public sealed class CatalogApiFactory(params (SquadRole Role, int Count)[] seats) : ApiFactory
 {
     public const string Title = "Class Recycling Tracker";
+    public const string LogoUrl = "/images/projects/recycling.webp";
+    public const int DurationWeeks = 6;
 
     protected override void ConfigureTestServices(IServiceCollection services)
     {
         services.RemoveAll<IProjectCatalog>();
-        services.AddSingleton<IProjectCatalog>(new SmallCatalog(seats.ToDictionary(s => s.Role, s => s.Count)));
+        services.AddSingleton<IProjectCatalog>(new SmallCatalog());
     }
 
-    private sealed class SmallCatalog(IReadOnlyDictionary<SquadRole, int> seats) : IProjectCatalog
+    /// <summary>The catalog (27 Oct 2026) has only this project, one per level; the seeded squads keep their titles.</summary>
+    protected override IHost CreateHost(IHostBuilder builder)
     {
-        public IReadOnlyList<ProjectIdea> For(TrackLevel level) => [new ProjectIdea(Title, "Track what the class recycles each week.", seats)];
+        var host = base.CreateHost(builder);
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        foreach (var squad in db.Squads) squad.ProjectId = null;
+        db.Projects.RemoveRange(db.Projects);
+        db.Projects.AddRange(Enum.GetValues<TrackLevel>().Select(level => new Project
+        {
+            Title = Title,
+            Description = "Track what the class recycles each week.",
+            LogoUrl = LogoUrl,
+            Level = level,
+            Seats = Squad.FormatSeats(seats.ToDictionary(s => s.Role, s => s.Count)),
+            DurationWeeks = DurationWeeks,
+        }));
+        db.SaveChanges();
+        return host;
+    }
+
+    private sealed class SmallCatalog : IProjectCatalog
+    {
+        public IReadOnlyList<ProjectIdea> For(TrackLevel level) => [];
         public IReadOnlyList<string> SquadNames => ["Green Coders"];
     }
 }
@@ -74,6 +100,8 @@ public sealed class ProjectRevealApiTests
         Assert.False(waiting.GetProperty("projectRevealed").GetBoolean());
         Assert.Equal(JsonValueKind.Null, waiting.GetProperty("projectTitle").ValueKind);
         Assert.Equal(JsonValueKind.Null, waiting.GetProperty("projectDescription").ValueKind);
+        Assert.Equal(JsonValueKind.Null, waiting.GetProperty("projectLogoUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, waiting.GetProperty("projectDurationWeeks").ValueKind);
         Assert.Equal(2, waiting.GetProperty("seatsTotal").GetInt32());
         var seats = waiting.GetProperty("seats").EnumerateArray().ToDictionary(s => s.GetProperty("role").GetString()!);
         Assert.Equal(1, seats["UIUX"].GetProperty("filled").GetInt32());
@@ -102,6 +130,9 @@ public sealed class ProjectRevealApiTests
         Assert.True(mine.GetProperty("projectRevealed").GetBoolean());
         Assert.Equal(CatalogApiFactory.Title, mine.GetProperty("projectTitle").GetString());
         Assert.Equal(JsonValueKind.String, mine.GetProperty("projectRevealedUtc").ValueKind);
+        // The catalog project's logo and duration come with it (27 Oct 2026).
+        Assert.Equal(CatalogApiFactory.LogoUrl, mine.GetProperty("projectLogoUrl").GetString());
+        Assert.Equal(CatalogApiFactory.DurationWeeks, mine.GetProperty("projectDurationWeeks").GetInt32());
         Assert.True((await (await client.GetAsync("/api/v1/interns/access", designer)).JsonAsync()).GetProperty("projectRevealed").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/interns/sprint", designer)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/interns/sprint", builder)).StatusCode);

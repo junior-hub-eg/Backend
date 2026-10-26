@@ -128,7 +128,7 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     {
         var squad = await db.Squads.AsNoTracking()
             .Where(s => s.Id == squadId)
-            .Select(s => new { s.Id, s.SchoolId, s.Name, s.ProjectTitle, s.ProjectDescription, s.MonitorId, s.Level, s.ProjectStatus, s.ProjectRevealedUtc, s.Seats })
+            .Select(s => new { s.Id, s.SchoolId, s.Name, s.ProjectTitle, s.ProjectDescription, s.MonitorId, s.Level, s.ProjectStatus, s.ProjectRevealedUtc, s.Seats, s.ProjectId })
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
 
@@ -146,8 +146,15 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
 
+        var catalogProject = squad.ProjectId is { } projectId
+            ? await db.Projects.AsNoTracking().Include(p => p.Links).SingleOrDefaultAsync(p => p.Id == projectId, cancellationToken)
+            : null;
+        var project = catalogProject is null
+            ? null
+            : new SquadProjectInfo(catalogProject.Id, catalogProject.LogoUrl, catalogProject.DurationWeeks, ProjectLinkDto.From(catalogProject.Links));
+
         return new SquadInfo(squad.Id, squad.SchoolId, squad.Name, squad.ProjectTitle, squad.ProjectDescription, members, monitor,
-            squad.Level, squad.ProjectStatus, squad.ProjectRevealedUtc, squad.Seats);
+            squad.Level, squad.ProjectStatus, squad.ProjectRevealedUtc, squad.Seats, project);
     }
 
     public async Task<SprintInfo?> GetActiveSprintAsync(Guid squadId, CancellationToken cancellationToken)

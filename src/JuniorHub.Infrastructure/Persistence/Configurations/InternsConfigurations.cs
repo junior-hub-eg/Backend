@@ -24,6 +24,32 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.HasMany(x => x.Members).WithOne(x => x.Squad).HasForeignKey(x => x.SquadId);
         builder.HasMany(x => x.Sprints).WithOne().HasForeignKey(x => x.SquadId);
         builder.HasOne<Mentor>().WithMany().HasForeignKey(x => x.MonitorId);
+        // A project in use cannot be deleted (the admin is told so).
+        builder.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId);
+    }
+}
+
+internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
+{
+    public void Configure(EntityTypeBuilder<Project> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(Project.TitleMaxLength);
+        builder.Property(x => x.Description).HasMaxLength(Project.DescriptionMaxLength);
+        builder.Property(x => x.LogoUrl).HasMaxLength(Project.LogoMaxLength);
+        builder.Property(x => x.Seats).HasMaxLength(200);
+        builder.Ignore(x => x.TeamSize);
+        builder.HasIndex(x => x.Level);
+        builder.HasMany(x => x.Links).WithOne().HasForeignKey(x => x.ProjectId);
+    }
+}
+
+internal sealed class ProjectLinkConfiguration : IEntityTypeConfiguration<ProjectLink>
+{
+    public void Configure(EntityTypeBuilder<ProjectLink> builder)
+    {
+        builder.Property(x => x.Label).HasMaxLength(ProjectLink.LabelMaxLength);
+        builder.Property(x => x.Url).HasMaxLength(ProjectLink.UrlMaxLength);
+        builder.HasIndex(x => new { x.ProjectId, x.SortOrder });
     }
 }
 

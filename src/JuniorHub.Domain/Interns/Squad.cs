@@ -12,6 +12,11 @@ public sealed class Squad : Entity
 
     /// <summary>For example "Code Hunters".</summary>
     public required string Name { get; set; }
+
+    /// <summary>The catalog project the squad builds (27 Oct 2026); null for squads formed before the catalog.</summary>
+    public Guid? ProjectId { get; set; }
+
+    /// <summary>Copied from the project; an edit of the project reaches its squads still in progress, completed ones keep theirs.</summary>
     public required string ProjectTitle { get; set; }
     public required string ProjectDescription { get; set; }
 

@@ -48,7 +48,9 @@ public sealed record ConversationDto(
     int Unread,
     ConversationMessageDto? LastMessage,
     DateTime LastMessageUtc,
-    bool CanWrite);
+    bool CanWrite,
+    Guid? SquadId,
+    Guid? ClassId);
 
 public sealed record ConversationDetailDto(ConversationDto Conversation, IReadOnlyList<ChatContactDto> Members);
 

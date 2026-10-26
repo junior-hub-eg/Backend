@@ -185,6 +185,7 @@ public sealed class UnifiedChatApiTests
         var omar = await client.LoginForTokenAsync(Omar);
         var squad = (await ConversationsAsync(client, omar)).Single(c => c.GetProperty("kind").GetString() == "squad");
         var id = squad.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.String, squad.GetProperty("squadId").ValueKind);
         await PostAsync(client, omar, id, new { text = "Stand-up at 5?" });
 
         // Nour never opened the chat and still has the message waiting.

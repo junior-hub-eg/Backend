@@ -88,7 +88,9 @@ public sealed class ChatMapper(IChatRepository chat, IChatLinkSigner signer, Tim
                 unread.GetValueOrDefault(c.Id),
                 last.GetValueOrDefault(c.Id),
                 last.TryGetValue(c.Id, out var lm) ? lm.CreatedUtc : c.LastMessageUtc,
-                c.Kind != ConversationKind.Broadcast || role == UserRole.Admin);
+                c.Kind != ConversationKind.Broadcast || role == UserRole.Admin,
+                c.SquadId,
+                c.ClassId);
         }).OrderByDescending(c => c.LastMessageUtc).ToList();
     }
 }

@@ -187,6 +187,12 @@ public static class DependencyInjection
     {
         services.Configure<AssistantOptions>(configuration.GetSection(AssistantOptions.SectionName));
         services.AddScoped<IAssistantRepository, AssistantRepository>();
+
+        // The one chat of every dashboard (27 Oct 2026)
+        services.Configure<Chat.ChatOptions>(configuration.GetSection(Chat.ChatOptions.SectionName));
+        services.AddScoped<JuniorHub.Application.Chat.IChatRepository, ChatRepository>();
+        services.AddSingleton<JuniorHub.Application.Chat.IChatFileStore, Chat.DiskChatFileStore>();
+        services.AddSingleton<JuniorHub.Application.Chat.IChatLinkSigner, Chat.HmacChatLinkSigner>();
         services.AddScoped<IAssistantContextReader, AssistantContextReader>();
 
         services.AddOptions<AssistantAiOptions>().Bind(configuration.GetSection(AssistantAiOptions.SectionName)).ValidateDataAnnotations();

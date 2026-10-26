@@ -42,7 +42,14 @@ internal sealed class MentorWorkspaceSeed(
         (true, "Done, thank you! Can we talk about it in our next session?"),
     ];
 
+    /// <summary>Fills the workspace, then copies its messages into the one chat (27 Oct 2026).</summary>
     public async Task FillAsync(CancellationToken cancellationToken)
+    {
+        await FillRowsAsync(cancellationToken);
+        await ChatHistoryImport.EnsureAsync(db, cancellationToken);
+    }
+
+    private async Task FillRowsAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var schedules = new MentorSchedules();

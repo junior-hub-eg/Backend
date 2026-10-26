@@ -28,6 +28,7 @@ builder.Services.AddScoped<ICurrentMentor, HttpCurrentMentor>();
 builder.Services.AddScoped<ICurrentAdmin, HttpCurrentAdmin>();
 builder.Services.AddScoped<IRequestInfo, HttpRequestInfo>();
 builder.Services.AddScoped<JuniorHub.Application.Teachers.ICurrentTeacher, HttpCurrentTeacher>();
+builder.Services.AddScoped<JuniorHub.Application.Chat.ICurrentUser, HttpCurrentUser>();
 
 // Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -263,6 +264,19 @@ try
 catch (Exception exception)
 {
     app.Logger.LogError(exception, "Could not fill the project catalog.");
+}
+
+// The one chat (27 Oct 2026): the messages of the chats it replaced are copied in, only those not copied yet. A failure is
+// logged and the site still starts.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var copied = await ChatHistoryImport.EnsureAsync(scope.ServiceProvider.GetRequiredService<JuniorHub.Infrastructure.Persistence.JuniorHubDbContext>());
+    if (copied > 0) app.Logger.LogInformation("Copied {Count} messages into the chat.", copied);
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not copy the old messages into the chat.");
 }
 
 // Showcase data (26 Oct 2026): with Showcase:Enabled the live server gets the demo school, its history and full workspaces

@@ -75,7 +75,7 @@ internal sealed class SystemReportReader(JuniorHubDbContext db) : ISystemReportR
             await db.MentorSessions.CountAsync(s => s.CancelledUtc == null && s.IsNoShow, ct),
             await db.MentorSessions.CountAsync(s => s.CancelledUtc != null, ct),
             await db.SessionFeedbacks.CountAsync(ct),
-            await db.DirectMessages.CountAsync(ct));
+            await db.ChatMessages.CountAsync(ct));
 
         // Squads
         var squadStatus = await db.Squads.AsNoTracking().GroupBy(s => s.ProjectStatus).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);

@@ -37,7 +37,7 @@ public static class AdminPermissions
         new("Squads", ["squads", "use-cases", "tasks"]),
         new("Mentors", ["mentors", "sessions", "mentor-reports"]),
         new("Tracks", ["tracks"]),
-        new("Notifications", ["announcements"]),
+        new("Notifications", ["announcements", "chat"]),
         new("Roles & Permissions", ["roles", "users"]),
         new("Projects", ["submissions", "projects"]),
         new("Certificates", ["certificates"]),

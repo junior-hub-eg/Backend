@@ -462,6 +462,10 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
                 cancellationToken))
             return true;
 
+        if (await db.Conversations.Where(c => c.SquadId == squadId)
+                .AnyAsync(c => db.ChatMessages.Any(m => m.ConversationId == c.Id), cancellationToken))
+            return true;
+
         if (await db.SquadChatReads.AnyAsync(
                 r => r.SquadId == squadId,
                 cancellationToken))

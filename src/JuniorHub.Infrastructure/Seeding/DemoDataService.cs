@@ -26,10 +26,12 @@ internal sealed class DemoDataService(
         {
             await UpdateExistingAsync(cancellationToken);
             await EnsureAdminAsync(cancellationToken);
+            await ChatHistoryImport.EnsureAsync(db, cancellationToken);
             return false;
         }
 
         await LoadAsync(cancellationToken);
+        await ChatHistoryImport.EnsureAsync(db, cancellationToken);
         return true;
     }
 
@@ -516,6 +518,7 @@ internal sealed class DemoDataService(
 
         db.ChangeTracker.Clear();
         await LoadAsync(cancellationToken);
+        await ChatHistoryImport.EnsureAsync(db, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

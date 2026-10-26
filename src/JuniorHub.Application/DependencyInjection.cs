@@ -253,6 +253,7 @@ public static class DependencyInjection
         services.AddScoped<TeachingAi.UpdateTeacherPassageHandler>();
         services.AddScoped<TeachingAi.PublishTeacherPassageHandler>();
         services.AddScoped<TeachingAi.DeletePassageHandler>();
+        services.AddScoped<TeachingAi.DeleteStudentPassageHandler>();
         // Teacher design (26 Oct 2026) and the grammar coach's topics, questions and corrections
         services.AddScoped<Teachers.GetTeacherMessagesHandler>();
         services.AddScoped<Teachers.GetStudentThreadHandler>();

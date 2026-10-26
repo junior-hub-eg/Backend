@@ -249,7 +249,8 @@ public sealed record AdminTrackDto(Guid Id, string Code, string Name, int Studen
 // ---------- Admins ----------
 
 /// <param name="IsOwner">The admin from the server settings, who adds the other admins.</param>
-public sealed record AdminAccountDto(Guid Id, string FullName, string Email, bool IsOwner, DateTime CreatedUtc, DateTime? LastLoginUtc);
+/// <param name="CustomRoleId">The admin's role in the Roles &amp; Permissions matrix; null = System Admin (full access).</param>
+public sealed record AdminAccountDto(Guid Id, string FullName, string Email, bool IsOwner, DateTime CreatedUtc, DateTime? LastLoginUtc, Guid? CustomRoleId = null);
 
 public sealed record CreateAdminRequest(string? FullName, string? Email, string? Password);
 

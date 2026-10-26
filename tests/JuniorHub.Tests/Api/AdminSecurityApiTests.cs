@@ -106,7 +106,7 @@ public sealed class AdminSecurityApiTests
         var before = overview.GetProperty("criticalEvents7d").GetInt32();
         var roles = (await OkAsync(await client.GetAsync("/api/v1/admin/roles", admin))).EnumerateArray().ToList();
         await SendAsync(client, HttpMethod.Delete, $"/api/v1/admin/announcements/{Guid.NewGuid()}", admin);
-        var role = roles.First();
+        var role = roles.First(r => r.GetProperty("name").GetString() != "System Admin");
         var permissions = role.GetProperty("permissions").EnumerateArray()
             .Select(p => new { area = p.GetProperty("area").GetString(), canView = true, canEdit = false, canDelete = false }).ToList();
         await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/roles/{role.GetProperty("id").GetGuid()}", admin,

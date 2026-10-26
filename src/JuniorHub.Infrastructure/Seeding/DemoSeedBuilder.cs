@@ -57,6 +57,7 @@ internal sealed partial class DemoSeedBuilder
         builder.MarkTracksWithCourses();
         builder.AddMentors();
         builder.AddSquads();
+        builder.AddProjects();
         builder.AddJobs();
         builder.AddOtherStudentsHistory();
         builder.AddProjectHistory();
@@ -413,6 +414,15 @@ internal sealed partial class DemoSeedBuilder
     /// Completed projects of earlier squads, so My Projects has a history: the members left when the monitor approved the
     /// project, every task is Done in one closed sprint. No XP is added, so the demo students' totals stay as planned.
     /// </summary>
+    /// <summary>The project catalog (27 Oct 2026), with every squad linked to its project; the demo squad's has its links.</summary>
+    private void AddProjects()
+    {
+        _seed.Projects.AddRange(ProjectSeed.Build(_seed.Squads,
+            squad => _seed.SquadMembers.Where(m => m.SquadId == squad.Id).Select(m => m.Role), _now));
+        var demo = _seed.Squads.SingleOrDefault(s => s.Id == _seed.DemoSquadId);
+        if (demo?.ProjectId is { } projectId) ProjectSeed.AddDemoLinks(_seed.Projects.Single(p => p.Id == projectId));
+    }
+
     private void AddPastProjects(Random monitorPicker, List<Mentor> monitors)
     {
         var content = _content.Squads;

@@ -250,6 +250,21 @@ catch (Exception exception)
     app.Logger.LogError(exception, "Could not add the XP rules.");
 }
 
+// The project catalog (27 Oct 2026): the first time, the projects of seed/projects.json and of the squads, every squad
+// linked to its project. After that the admin keeps the catalog on the Projects page.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var added = await ProjectSeed.EnsureAsync(
+        scope.ServiceProvider.GetRequiredService<JuniorHub.Infrastructure.Persistence.JuniorHubDbContext>(),
+        TimeProvider.System.GetUtcNow().UtcDateTime);
+    if (added > 0) app.Logger.LogInformation("Added {Count} projects to the catalog.", added);
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not fill the project catalog.");
+}
+
 // Showcase data (26 Oct 2026): with Showcase:Enabled the live server gets the demo school, its history and full workspaces
 // for the mentors in Showcase:MentorEmails, only where missing. It runs after start-up so the site does not wait for it.
 if (app.Configuration.GetValue<bool>($"{ShowcaseOptions.SectionName}:{nameof(ShowcaseOptions.Enabled)}"))

@@ -128,6 +128,7 @@ public static class DependencyInjection
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IStudentProjectsReader, StudentProjectsReader>();
         services.AddScoped<IInternsRepository, InternsRepository>();
+        services.AddScoped<IProjectsRepository, ProjectsRepository>();
         services.AddSingleton<IPlacementQuestions, PlacementQuestions>();
         services.AddSingleton<ILevelExams, LevelExams>();
         services.AddSingleton<IMentorSchedules, MentorSchedules>();

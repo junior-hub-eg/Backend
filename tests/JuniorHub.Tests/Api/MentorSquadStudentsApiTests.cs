@@ -64,4 +64,35 @@ public sealed class MentorSquadStudentsApiTests
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/students", other,
             new { studentId, role })).StatusCode);
     }
+
+    [Fact]
+    public async Task An_independent_student_can_join_any_squad()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var admin = await client.AdminTokenAsync();
+        const string password = "Strong-Pass-123!";
+
+        // A student who signed up alone (no school), added by the admin.
+        var student = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/admin/students", admin,
+            new { fullName = "Solo Student", email = "solo.student@example.com", password, gender = "Male" }));
+        var studentId = student.GetProperty("id").GetGuid();
+
+        Guid squadId;
+        string monitorEmail;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var row = await db.Squads.Where(s => s.MonitorId != null && s.ProjectStatus == ProjectStatus.InProgress && s.Seats == "")
+                .Select(s => new { s.Id, s.MonitorId }).OrderBy(s => s.Id).FirstAsync();
+            squadId = row.Id;
+            monitorEmail = await db.Users.Where(u => u.Id == row.MonitorId).Select(u => u.Email).SingleAsync();
+        }
+
+        var mentor = await client.LoginForTokenAsync(monitorEmail);
+        var candidates = await OkAsync(await client.GetAsync($"/api/v1/monitor/squads/{squadId}/candidates", mentor));
+        Assert.Contains(candidates.GetProperty("students").EnumerateArray(), s => s.GetProperty("id").GetGuid() == studentId);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/students", mentor, new { studentId, role = "Frontend" })).StatusCode);
+    }
 }

@@ -378,8 +378,9 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
 
         var students = await db.Students
             .AsNoTracking()
+            // Students of the squad's school, and independent students (no school), whom matchmaking also puts in any school's squads.
             .Where(s =>
-                s.SchoolId == schoolId.Value &&
+                (s.SchoolId == schoolId.Value || s.SchoolId == null) &&
                 s.User.Status == UserStatus.Active &&
                 !db.SquadMembers.Any(m =>
                     m.StudentId == s.Id &&

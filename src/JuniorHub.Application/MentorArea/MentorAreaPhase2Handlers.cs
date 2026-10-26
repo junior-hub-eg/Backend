@@ -16,7 +16,8 @@ public static class MentorAreaErrors2
     public static readonly Error OutsideAvailability = new(
         "OUTSIDE_AVAILABILITY", "Sessions only happen inside your availability slots. Pick one of your weekly times.", ErrorType.Conflict);
     public static readonly Error OnTimeOff = new("ON_TIME_OFF", "You are away that day.", ErrorType.Conflict);
-    public static readonly Error SlotTaken = new("SLOT_TAKEN", "You already have a one-to-one session at that time.", ErrorType.Conflict);
+    public static readonly Error SlotTaken = new("SLOT_TAKEN", "You already have a session at that time.", ErrorType.Conflict);
+    public static readonly Error TimeInPast = new("TIME_IN_PAST", "Pick a time in the future.", ErrorType.Validation);
     public static readonly Error TimeOffNotFound = new("TIME_OFF_NOT_FOUND", "There is no such time off.", ErrorType.NotFound);
     public static readonly Error AnnouncementNotFound = new("ANNOUNCEMENT_NOT_FOUND", "There is no such announcement.", ErrorType.NotFound);
     public static readonly Error NoRecipients = new("NO_RECIPIENTS", "Choose at least one squad or your mentees.", ErrorType.Validation);
@@ -145,14 +146,16 @@ public sealed class MoveMentorSessionHandler(
         if (await repo2.GetSessionAsync(sessionId, cancellationToken) is not { } session || session.MentorId != currentMentor.Id)
             return MentorAreaErrors2.SessionNotFound;
 
-        var (day, time) = SchoolCalendar.FromUtc(when);
-        var slots = await repo2.GetSlotsAsync(currentMentor.Id, cancellationToken);
-        if (!slots.Any(s => s.DayOfWeek == day.DayOfWeek && s.StartTime == time.ToString("HH:mm"))) return MentorAreaErrors2.OutsideAvailability;
-        if ((await repo2.GetTimeOffAsync(currentMentor.Id, cancellationToken)).Any(t => t.Covers(day))) return MentorAreaErrors2.OnTimeOff;
-        var others = await repo2.GetCalendarSessionsAsync(currentMentor.Id, when.AddMinutes(-1), when.AddMinutes(1), cancellationToken);
-        if (session.Type == MentorSessionType.OneToOne && others.Any(o => o.Id != session.Id && o.StartsUtc == when)) return MentorAreaErrors2.SlotTaken;
-
+        // The mentor picks any time they like (26 Oct 2026), not only their weekly slots: it must be ahead, outside
+        // their time off, and must not overlap another of their sessions.
         var now = clock.GetUtcNow().UtcDateTime;
+        if (when <= now) return MentorAreaErrors2.TimeInPast;
+        var (day, time) = SchoolCalendar.FromUtc(when);
+        if ((await repo2.GetTimeOffAsync(currentMentor.Id, cancellationToken)).Any(t => t.Covers(day))) return MentorAreaErrors2.OnTimeOff;
+        var length = TimeSpan.FromMinutes(MentorSession.DurationMinutes);
+        var others = await repo2.GetCalendarSessionsAsync(currentMentor.Id, when - length, when + length, cancellationToken);
+        if (others.Any(o => o.Id != session.Id && o.StartsUtc > when - length && o.StartsUtc < when + length)) return MentorAreaErrors2.SlotTaken;
+
         session.Reschedule(when, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var at = $"{day:yyyy-MM-dd} {time:HH:mm}";

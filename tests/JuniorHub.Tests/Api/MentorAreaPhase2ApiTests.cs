@@ -85,8 +85,19 @@ public sealed class MentorAreaPhase2ApiTests
         if (upcoming.ValueKind == JsonValueKind.Object)
         {
             var id = upcoming.GetProperty("id").GetGuid();
+            // Any time the mentor picks (26 Oct 2026), not only a weekly slot; never in the past.
             await AssertErrorAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/move", token,
-                new { startsUtc = DateTime.UtcNow.AddDays(3).Date.AddHours(3).AddMinutes(17) }), HttpStatusCode.Conflict, "OUTSIDE_AVAILABILITY");
+                new { startsUtc = DateTime.UtcNow.AddHours(-2) }), HttpStatusCode.BadRequest, "TIME_IN_PAST");
+            var odd = DateTime.UtcNow.AddDays(30).Date.AddHours(3).AddMinutes(17);
+            Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/move", token,
+                new { startsUtc = odd })).StatusCode);
+            var moved = await OkAsync(await client.GetAsync($"/api/v1/monitor/calendar?from={odd.AddHours(-1):O}&to={odd.AddHours(1):O}", token));
+            Assert.Contains(moved.GetProperty("sessions").EnumerateArray(), x => x.GetProperty("id").GetGuid() == id);
+            // Another session can not take the same time.
+            var other = sessions.FirstOrDefault(x => x.GetProperty("id").GetGuid() != id && x.GetProperty("startsUtc").GetDateTime() > DateTime.UtcNow);
+            if (other.ValueKind == JsonValueKind.Object)
+                await AssertErrorAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{other.GetProperty("id").GetGuid()}/move", token,
+                    new { startsUtc = odd.AddMinutes(20) }), HttpStatusCode.Conflict, "SLOT_TAKEN");
             Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/cancel", token)).StatusCode);
         }
         Assert.True(availability.GetProperty("days").GetArrayLength() > 0);

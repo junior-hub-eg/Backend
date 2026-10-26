@@ -137,7 +137,8 @@ public sealed class ReviewProjectHandler(
     IStudentRepository students,
     IUnitOfWork unitOfWork,
     IXpRules xpRules,
-    TimeProvider clock)
+    TimeProvider clock,
+    Certificates.TrackCertificateScanner? certificates = null)
 {
     /// <param name="round">The review round (the mentor area's review sheet); by default the next one.</param>
     /// <param name="averageScore">The average of the students' scores of the round, when they were scored.</param>
@@ -191,6 +192,9 @@ public sealed class ReviewProjectHandler(
             }
         }
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        // An approved project makes a capstone certificate wait for the admin's approval, for each member.
+        if (decision == ReviewDecision.Approved && certificates is not null)
+            foreach (var member in members) await certificates.TryScanAsync(member.StudentId, cancellationToken);
 
         return await ProjectViews.StatusAsync(interns, (await interns.GetSquadByIdAsync(squad.Id, cancellationToken))!, null, cancellationToken);
     }

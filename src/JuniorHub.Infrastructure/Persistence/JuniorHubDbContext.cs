@@ -67,6 +67,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<TrackVideoView> TrackVideoViews => Set<TrackVideoView>();
     public DbSet<TrackQuizQuestion> TrackQuizQuestions => Set<TrackQuizQuestion>();
     public DbSet<TrackQuizAttempt> TrackQuizAttempts => Set<TrackQuizAttempt>();
+    public DbSet<TrackCertificate> TrackCertificates => Set<TrackCertificate>();
     public DbSet<DiscoveryInterview> DiscoveryInterviews => Set<DiscoveryInterview>();
     public DbSet<DiscoveryAnswer> DiscoveryAnswers => Set<DiscoveryAnswer>();
     public DbSet<DiscoveryRecommendation> DiscoveryRecommendations => Set<DiscoveryRecommendation>();

@@ -49,7 +49,11 @@ internal sealed class CurriculumLibrarySeed(JuniorHubDbContext db, TimeProvider 
         ["Kana and its sisters"] = "aXe1iRaVUYY", ["Inna and its sisters"] = "6exrOOT9chw", ["The simile"] = "Uk3cVd66fnE", ["Main idea"] = "XFeLqZgA1TI",
         ["Solving Quadratic Equations by Factoring"] = "Z5MnP9da4EM", ["Quadratic Formula & Discriminant"] = "i7idZfS8t8w",
         ["Pythagorean Theorem"] = "pbf4lcJhIfI",
+        ["One-step equations"] = "l3XzepN03KQ", ["Two-step equations"] = "_y_Q3_B2Vh8", ["Subject and predicate: review"] = "sc4OP-q0lwM",
     };
+
+    /// <summary>The units the teacher workspace seed adds to a teacher's own plan (TeacherWorkspaceSeed): their lessons get videos too.</summary>
+    private static readonly string[] WorkspaceUnits = ["Linear equations", "Kana, Inna and their sisters"];
 
     private static string? VideoOf(string titleEn) =>
         Videos.TryGetValue(titleEn.Trim(), out var id) ? $"https://www.youtube.com/watch?v={id}" : null;
@@ -75,13 +79,16 @@ internal sealed class CurriculumLibrarySeed(JuniorHubDbContext db, TimeProvider 
         if (added) await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Shared lessons added before the videos get theirs; a lesson with a video keeps it.</summary>
+    /// <summary>
+    /// Shared and workspace-seeded lessons added before the videos get theirs; a lesson with a video keeps it, and a
+    /// teacher's own lessons are never touched.
+    /// </summary>
     private async Task AddVideosAsync(CancellationToken cancellationToken)
     {
         var titles = Videos.Keys.ToList();
         var lessons = await db.CurriculumLessons
             .Where(l => l.VideoUrl == null && titles.Contains(l.TitleEn)
-                && db.CurriculumUnits.Any(u => u.Id == l.UnitId && u.TeacherId == null))
+                && db.CurriculumUnits.Any(u => u.Id == l.UnitId && (u.TeacherId == null || WorkspaceUnits.Contains(u.TitleEn))))
             .ToListAsync(cancellationToken);
         foreach (var lesson in lessons) lesson.SetVideo(VideoOf(lesson.TitleEn));
         if (lessons.Count > 0) await db.SaveChangesAsync(cancellationToken);

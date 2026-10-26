@@ -55,6 +55,23 @@ public sealed class CurriculumLibrarySeedTests
     }
 
     [Fact]
+    public async Task The_demo_teachers_seeded_lessons_get_videos_too()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        using (var fill = factory.Services.CreateScope())
+        {
+            var db = fill.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            await new TeacherWorkspaceSeed(db, TimeProvider.System).FillAsync(CancellationToken.None);
+            await new CurriculumLibrarySeed(db, TimeProvider.System).FillAsync(CancellationToken.None);
+        }
+
+        var units = await CurriculumAsync(client, await client.LoginForTokenAsync(TeacherWorkspaceSeed.TeacherEmail), "Math", 9);
+        var lessons = units.EnumerateArray().Single(u => u.GetProperty("titleEn").GetString() == "Linear equations").GetProperty("lessons");
+        Assert.All(lessons.EnumerateArray(), l => Assert.StartsWith("https://www.youtube.com/watch?v=", l.GetProperty("videoUrl").GetString()));
+    }
+
+    [Fact]
     public async Task A_teacher_adds_changes_and_removes_a_lesson_video()
     {
         await using var factory = new ApiFactory();

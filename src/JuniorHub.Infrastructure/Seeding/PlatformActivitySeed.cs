@@ -380,7 +380,10 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     {
         var admin = await AdminIdAsync(cancellationToken);
         var squads = await DemoSquadsAsync(cancellationToken);
-        var monitored = squads.Where(q => q.MonitorId is not null && _mentors.Contains(q.MonitorId.Value) && q.ProjectStatus != ProjectStatus.Completed).Take(12).ToList();
+        var running = squads.Where(q => q.MonitorId is not null && q.ProjectStatus != ProjectStatus.Completed).ToList();
+        // Twelve squads of demo mentors, then up to three of each real mentor.
+        var monitored = running.Where(q => _demoMentors.Contains(q.MonitorId!.Value)).Take(12)
+            .Concat(_mentors.Except(_demoMentors).SelectMany(m => running.Where(q => q.MonitorId == m).Take(3))).ToList();
         var members = (await db.SquadMembers.Where(m => m.LeftUtc == null).Select(m => new { m.SquadId, m.StudentId }).ToListAsync(cancellationToken))
             .ToLookup(m => m.SquadId, m => m.StudentId);
         var rows = new List<MentorReport>();
@@ -407,8 +410,13 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         var squads = (await DemoSquadsAsync(cancellationToken))
             .Where(q => q.MonitorId is not null && q.ProjectStatus == ProjectStatus.InProgress).ToDictionary(q => q.Id);
         var ids = squads.Keys.ToList();
-        var sprints = await db.Sprints.Where(s => ids.Contains(s.SquadId) && s.Status == SprintStatus.Active)
+        var active = await db.Sprints.Where(s => ids.Contains(s.SquadId) && s.Status == SprintStatus.Active)
             .OrderBy(s => s.SquadId).ToListAsync(cancellationToken);
+        // Six of all the monitors, then two of each real mentor; theirs wait for the admin.
+        var real = _mentors.Except(_demoMentors).ToHashSet();
+        var first = active.Take(6).ToList();
+        var sprints = first.Concat(active.Except(first).Where(s => real.Contains(squads[s.SquadId].MonitorId!.Value))
+            .GroupBy(s => squads[s.SquadId].MonitorId).SelectMany(g => g.Take(2))).ToList();
         string[] reasons =
         [
             "The squad has school exams next week and asked for three more days.",
@@ -416,7 +424,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
             "The design changed after the client feedback, so the screens need to be rebuilt.",
         ];
         var rows = new List<SprintDateChangeRequest>();
-        foreach (var (sprint, i) in sprints.Take(6).Select((s, i) => (s, i)))
+        foreach (var (sprint, i) in sprints.Select((s, i) => (s, i)))
         {
             var asked = _now.AddDays(-i % 3 - 1);
             var request = new SprintDateChangeRequest(sprint.SquadId, sprint.Id, squads[sprint.SquadId].MonitorId!.Value, sprint.EndDate,
@@ -424,7 +432,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
             {
                 Id = SeedIds.For("sprint-date-change", sprint.Id.ToString()),
             };
-            if (i >= 4) request.Reject("Please finish the planned tasks first; the demo date cannot move.", asked.AddHours(10));
+            if (i is >= 4 and < 6) request.Reject("Please finish the planned tasks first; the demo date cannot move.", asked.AddHours(10));
             rows.Add(request);
         }
         await AddMissingAsync(rows, cancellationToken);

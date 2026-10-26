@@ -191,6 +191,7 @@ public sealed class ShowcaseDataService(
             db.MentorSlots.AddRange(DefaultSlots.Select(s => new MentorSlot(mentor.Id, s.Day, s.Time)));
 
         var students = await AssignStudentsAsync(mentor, schoolId, demoMentors, now, cancellationToken);
+        students = await BackdateDemoStudentsAsync(mentor.Id, students, now, cancellationToken);
         await AddSessionsAsync(mentor.Id, students, now, cancellationToken);
         await MonitorSquadsAsync(mentor.Id, schoolId, demoMentors, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -231,6 +232,25 @@ public sealed class ShowcaseDataService(
             result.Add((candidate.Id, started));
         }
         return result;
+    }
+
+    /// <summary>
+    /// Demo students the mentor got in the last three weeks (by auto-assign, say) start a month ago instead, so they can have
+    /// past sessions and feedback with the mentor. Only demo-school students are changed.
+    /// </summary>
+    private async Task<List<(Guid StudentId, DateTime StartedUtc)>> BackdateDemoStudentsAsync(
+        Guid mentorId, List<(Guid StudentId, DateTime StartedUtc)> students, DateTime now, CancellationToken cancellationToken)
+    {
+        var schools = new[] { SeedContent.Load().School.School.Key }.Concat(ExtraSchools.Schools.Select(s => s.Key))
+            .Select(k => SeedIds.For("school", k)).ToList();
+        var recent = await db.MentorAssignments
+            .Where(a => a.MentorId == mentorId && a.EndedUtc == null && a.StartedUtc > now.AddDays(-21)
+                && db.Students.Any(s => s.Id == a.StudentId && s.SchoolId != null && schools.Contains(s.SchoolId.Value)))
+            .OrderBy(a => a.StudentId).ToListAsync(cancellationToken);
+        foreach (var (assignment, i) in recent.Select((a, i) => (a, i)))
+            db.Entry(assignment).Property(a => a.StartedUtc).CurrentValue = now.AddDays(-30 + i % 7).AddHours(-i);
+        var started = recent.ToDictionary(a => a.StudentId, a => a.StartedUtc);
+        return students.Select(s => (s.StudentId, started.GetValueOrDefault(s.StudentId, s.StartedUtc))).ToList();
     }
 
     /// <summary>

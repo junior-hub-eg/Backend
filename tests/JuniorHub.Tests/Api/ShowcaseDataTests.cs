@@ -84,6 +84,8 @@ public sealed class ShowcaseDataTests
         Assert.True(await db.MentorAnnouncements.AnyAsync(a => a.MentorId == mentorId && a.SentUtc != null));
         Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == mentorId));
         Assert.True(await db.SquadReviewDrafts.AnyAsync(d => d.MentorId == mentorId));
+        Assert.True(await db.MentorReports.AnyAsync(r => r.MentorId == mentorId));
+        Assert.True(await db.SprintDateChangeRequests.AnyAsync(r => r.MentorId == mentorId && r.Status == RequestStatus.Pending));
         Assert.False(await db.MentorTimeOffs.AnyAsync(t => t.MentorId == mentorId));
         Assert.False(await db.MentorTrackRequests.AnyAsync(r => r.MentorId == mentorId));
         var demo = await db.Users.Where(u => u.Email.EndsWith("@" + DemoSeedBuilder.EmailDomain)).Select(u => u.Id).ToListAsync();

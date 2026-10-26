@@ -230,7 +230,8 @@ internal sealed class TeacherWorkspaceSeed(JuniorHubDbContext db, TimeProvider c
     /// <summary>Calendar events around this week, class channels, direct messages, reminders sent and the settings.</summary>
     private async Task FillWorkspaceAsync(Profile p, Guid teacherId, List<SchoolClass> classes, List<Pupil> students, DateTime now, CancellationToken ct)
     {
-        if (await db.TeacherEvents.AnyAsync(e => e.TeacherId == teacherId, ct)) return;
+        // A teacher's own event or two does not count: only a class broadcast shows this was filled (or that they use the channels).
+        if (await db.ClassChannelMessages.AnyAsync(m => m.SenderId == teacherId && m.IsBroadcast, ct)) return;
         var today = DateOnly.FromDateTime(now);
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var shift = p.Arabic ? 2 : 0; // the two teachers' days do not overlap

@@ -4205,6 +4205,69 @@ BEGIN
     VALUES (N'20261026132850_AddCourseLevelCertificates', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026140936_AddTrackChangeRequests'
+)
+BEGIN
+    CREATE TABLE [jh].[TrackChangeRequests] (
+        [Id] uniqueidentifier NOT NULL,
+        [StudentId] uniqueidentifier NOT NULL,
+        [CurrentTrackId] uniqueidentifier NULL,
+        [RequestedTrackId] uniqueidentifier NOT NULL,
+        [Level] nvarchar(30) NULL,
+        [Status] nvarchar(30) NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [DecidedUtc] datetime2 NULL,
+        [Reason] nvarchar(500) NULL,
+        CONSTRAINT [PK_TrackChangeRequests] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TrackChangeRequests_Students_StudentId] FOREIGN KEY ([StudentId]) REFERENCES [jh].[Students] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TrackChangeRequests_Tracks_CurrentTrackId] FOREIGN KEY ([CurrentTrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TrackChangeRequests_Tracks_RequestedTrackId] FOREIGN KEY ([RequestedTrackId]) REFERENCES [jh].[Tracks] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026140936_AddTrackChangeRequests'
+)
+BEGIN
+    CREATE INDEX [IX_TrackChangeRequests_CurrentTrackId] ON [jh].[TrackChangeRequests] ([CurrentTrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026140936_AddTrackChangeRequests'
+)
+BEGIN
+    CREATE INDEX [IX_TrackChangeRequests_RequestedTrackId] ON [jh].[TrackChangeRequests] ([RequestedTrackId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026140936_AddTrackChangeRequests'
+)
+BEGIN
+    CREATE INDEX [IX_TrackChangeRequests_Status_CreatedUtc] ON [jh].[TrackChangeRequests] ([Status], [CreatedUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026140936_AddTrackChangeRequests'
+)
+BEGIN
+    CREATE INDEX [IX_TrackChangeRequests_StudentId_Status] ON [jh].[TrackChangeRequests] ([StudentId], [Status]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026140936_AddTrackChangeRequests'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026140936_AddTrackChangeRequests', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

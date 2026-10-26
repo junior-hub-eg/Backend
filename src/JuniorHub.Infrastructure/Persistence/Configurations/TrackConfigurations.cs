@@ -119,6 +119,19 @@ internal sealed class StudentTrackConfiguration : IEntityTypeConfiguration<Stude
 }
 
 /// <summary>Track completion and capstone certificates the admin signs (26 Oct 2026).</summary>
+internal sealed class TrackChangeRequestConfiguration : IEntityTypeConfiguration<TrackChangeRequest>
+{
+    public void Configure(EntityTypeBuilder<TrackChangeRequest> builder)
+    {
+        builder.HasOne<JuniorHub.Domain.People.Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasOne<Track>().WithMany().HasForeignKey(x => x.CurrentTrackId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Track>().WithMany().HasForeignKey(x => x.RequestedTrackId).OnDelete(DeleteBehavior.NoAction);
+        builder.Property(x => x.Reason).HasMaxLength(500);
+        builder.HasIndex(x => new { x.Status, x.CreatedUtc });
+        builder.HasIndex(x => new { x.StudentId, x.Status });
+    }
+}
+
 internal sealed class TrackCertificateConfiguration : IEntityTypeConfiguration<TrackCertificate>
 {
     public void Configure(EntityTypeBuilder<TrackCertificate> builder)

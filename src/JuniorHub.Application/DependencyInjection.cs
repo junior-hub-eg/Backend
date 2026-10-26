@@ -215,6 +215,9 @@ public static class DependencyInjection
         // Review notes of 25 Oct 2026
         services.AddScoped<Admin.GetMentorChangeRequestsHandler>();
         services.AddScoped<Admin.ApproveMentorChangeHandler>();
+        services.AddScoped<Learning.GetTrackChangeRequestsHandler>();
+        services.AddScoped<Learning.ApproveTrackChangeHandler>();
+        services.AddScoped<Learning.RejectTrackChangeHandler>();
         services.AddScoped<Admin.RejectMentorChangeHandler>();
         services.AddScoped<GetStudentsWithoutMentorHandler>();
         services.AddScoped<GetUnassignedForMentorHandler>();

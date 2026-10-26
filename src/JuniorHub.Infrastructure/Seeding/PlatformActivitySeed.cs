@@ -4,6 +4,7 @@ using JuniorHub.Domain.Common;
 using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Interns;
 using JuniorHub.Domain.Mentorship;
+using JuniorHub.Domain.Tracks;
 using JuniorHub.Domain.People;
 using JuniorHub.Domain.Platform;
 using JuniorHub.Domain.Teaching;
@@ -51,6 +52,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         await AddClassMembershipsAsync(cancellationToken);
         await AddMentorTracksAsync(cancellationToken);
         await AddMentorChangeRequestsAsync(cancellationToken);
+        await AddTrackChangeRequestsAsync(cancellationToken);
         await AddTimeOffAsync(cancellationToken);
         await AddStudentNotesAsync(cancellationToken);
         await AddMentorAnnouncementsAsync(cancellationToken);
@@ -254,6 +256,27 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
             var asked = _now.AddDays(-rows.Count - 1);
             var request = new MentorChangeRequest(a.StudentId, a.TrackId, a.MentorId, other, asked) { Id = SeedIds.For("mentor-change", a.StudentId.ToString()) };
             if (rows.Count >= 5) request.Reject("Your mentor has free times that fit your timetable. Talk to them first.", asked.AddHours(20));
+            rows.Add(request);
+        }
+        await AddMissingAsync(rows, cancellationToken);
+    }
+
+    /// <summary>Students asking to change track (26 Oct 2026): four wait for the admin and two were turned down.</summary>
+    private async Task AddTrackChangeRequestsAsync(CancellationToken cancellationToken)
+    {
+        var tracks = await db.Tracks.OrderBy(t => t.Code).Select(t => t.Id).ToListAsync(cancellationToken);
+        var students = await db.Students
+            .Where(s => s.ActiveTrackId != null && s.SchoolId != null && _schools.Contains(s.SchoolId.Value))
+            .OrderBy(s => s.Id).Take(6).Select(s => new { s.Id, Focus = s.ActiveTrackId!.Value })
+            .ToListAsync(cancellationToken);
+        var rows = new List<TrackChangeRequest>();
+        foreach (var (s, i) in students.Select((s, i) => (s, i)))
+        {
+            var other = tracks.Where(t => t != s.Focus).Skip(i % 3).FirstOrDefault();
+            if (other == Guid.Empty) continue;
+            var asked = _now.AddDays(-i - 1);
+            var request = new TrackChangeRequest(s.Id, s.Focus, other, null, asked) { Id = SeedIds.For("track-change", s.Id.ToString()) };
+            if (i >= 4) request.Reject("Finish the level you are in first, then ask again.", asked.AddHours(20));
             rows.Add(request);
         }
         await AddMissingAsync(rows, cancellationToken);

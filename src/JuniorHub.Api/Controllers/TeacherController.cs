@@ -46,6 +46,18 @@ public sealed class TeacherController : ControllerBase
     public async Task<IActionResult> Classes([FromServices] GetTeacherClassesHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(ct)).ToActionResult(this);
 
+    /// <summary>Adds a class in one of the teacher's grades; students join it with its code. 409 CLASS_EXISTS.</summary>
+    [HttpPost("classes")]
+    [ProducesResponseType<TeacherClassDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddClass([FromBody] AddClassRequest request, [FromServices] AddClassHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>Removes an empty class (no students, assignments, lessons or requests). 409 CLASS_NOT_EMPTY.</summary>
+    [HttpDelete("classes/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveClass(Guid id, [FromServices] RemoveClassHandler handler, CancellationToken ct) =>
+        NoContentOr(await handler.HandleAsync(id, ct));
+
     /// <summary>One class: students, join requests, the weekly plan and assignments.</summary>
     [HttpGet("classes/{id:guid}")]
     [ProducesResponseType<TeacherClassDetailDto>(StatusCodes.Status200OK)]

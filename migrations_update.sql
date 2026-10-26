@@ -4164,6 +4164,47 @@ BEGIN
     VALUES (N'20261026125352_RemoveShortVideos', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026132850_AddCourseLevelCertificates'
+)
+BEGIN
+    ALTER TABLE [jh].[TrackCertificates] ADD [Level] nvarchar(30) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026132850_AddCourseLevelCertificates'
+)
+BEGIN
+    ALTER TABLE [jh].[TrackCertificates] ADD [ModuleId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026132850_AddCourseLevelCertificates'
+)
+BEGIN
+    CREATE INDEX [IX_TrackCertificates_ModuleId] ON [jh].[TrackCertificates] ([ModuleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026132850_AddCourseLevelCertificates'
+)
+BEGIN
+    ALTER TABLE [jh].[TrackCertificates] ADD CONSTRAINT [FK_TrackCertificates_Modules_ModuleId] FOREIGN KEY ([ModuleId]) REFERENCES [jh].[Modules] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026132850_AddCourseLevelCertificates'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026132850_AddCourseLevelCertificates', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

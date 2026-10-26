@@ -37,6 +37,12 @@ public interface ITrackCertificateRepository
     /// <summary>The track by its code (any case), or null.</summary>
     Task<CertificateTrackRef?> GetTrackAsync(string code, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Each course level a student has started (or every student's when null): its lessons and how many are done,
+    /// its best passed exam score, and whether a course level certificate exists for it already.
+    /// </summary>
+    Task<IReadOnlyList<CourseLevelProgress>> GetCourseLevelProgressAsync(Guid? studentId, CancellationToken cancellationToken);
+
     /// <summary>Lessons done in the track, in percent (0 to 100).</summary>
     Task<decimal> GetTrackProgressAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken);
 
@@ -55,7 +61,13 @@ public interface ITrackCertificateRepository
 public sealed record AdminCertificateFilter(TrackCertificateStatus? Status, string? TrackCode, TrackCertificateKind? Kind, string? Search);
 
 public sealed record CertificateCandidate(
-    Guid StudentId, Guid TrackId, string TrackName, TrackCertificateKind Kind, Guid? SquadId, string? ProjectTitle, decimal? Score);
+    Guid StudentId, Guid TrackId, string TrackName, TrackCertificateKind Kind, Guid? SquadId, string? ProjectTitle, decimal? Score,
+    Guid? ModuleId = null, string? ModuleTitle = null, TrackLevel? Level = null);
+
+/// <param name="ExamScore">The best passed exam score in percent; null when the exam is not passed.</param>
+public sealed record CourseLevelProgress(
+    Guid StudentId, Guid TrackId, string TrackName, Guid ModuleId, string ModuleTitle, TrackLevel Level, int Lessons, int LessonsDone,
+    decimal? ExamScore, bool HasCertificate);
 
 public sealed record CertificateTrackRef(Guid Id, string Code, string Name);
 
@@ -65,13 +77,15 @@ public sealed record PublicTrackCertificate(
     string CredentialId, string StudentName, string Title, string TrackCode, string TrackName, TrackCertificateKind Kind,
     TrackCertificateStatus Status, decimal? Score, DateTime IssuedUtc, DateTime? RevokedUtc, string? SignerName, string? SignerTitle);
 
-/// <param name="Kind">TrackCompletion or Capstone.</param>
+/// <param name="Kind">TrackCompletion, Capstone or CourseLevel.</param>
 /// <param name="Status">Pending, Issued or Revoked.</param>
-/// <param name="Score">Track progress or the project's score, in percent, when known.</param>
+/// <param name="Score">Track progress, the project's score or the level exam's score, in percent, when known.</param>
+/// <param name="CourseTitle">The course of a CourseLevel certificate, for example "HTML".</param>
+/// <param name="Level">The finished level of a CourseLevel certificate: Beginner, Intermediate or Advanced.</param>
 public sealed record AdminCertificateDto(
     Guid Id, Guid StudentId, string StudentName, string? PhotoUrl, Guid TrackId, string TrackCode, string TrackName, string Kind,
     string Title, string CredentialId, string Status, DateTime RequestedUtc, DateTime? IssuedUtc, DateTime? RevokedUtc, string? RevokeReason,
-    decimal? Score, Guid? SquadId, string? SquadName, string? SignerName, string? SignerTitle);
+    decimal? Score, Guid? SquadId, string? SquadName, string? SignerName, string? SignerTitle, string? CourseTitle = null, string? Level = null);
 
 /// <summary>Counts per status for the tabs, with the same track, kind and search filters.</summary>
 public sealed record AdminCertificateCountsDto(int All, int Pending, int Issued, int Revoked);
@@ -109,6 +123,9 @@ internal static class CertificateTitles
         ? string.IsNullOrWhiteSpace(projectTitle) ? $"{trackName} Capstone Project" : $"Capstone Project: {projectTitle}"
         : $"{trackName} Track Completion";
 
+    /// <summary>For example "HTML · Beginner Level".</summary>
+    public static string ForLevel(string courseTitle, TrackLevel level) => $"{courseTitle} · {level} Level";
+
     public static AdminCertificateFilter? ParseFilter(string? status, string? trackCode, string? kind, string? search, out Error? error)
     {
         error = null;
@@ -123,7 +140,7 @@ internal static class CertificateTitles
         if (!string.IsNullOrWhiteSpace(kind) && !kind.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
             if (Enum.TryParse<TrackCertificateKind>(kind, true, out var parsed) && Enum.IsDefined(parsed)) k = parsed;
-            else errors["kind"] = ["Kind must be TrackCompletion or Capstone."];
+            else errors["kind"] = ["Kind must be TrackCompletion, Capstone or CourseLevel."];
         }
         if (errors.Count > 0)
         {
@@ -153,23 +170,38 @@ public sealed class CredentialIds(ITrackCertificateRepository certificates)
 
 /// <summary>
 /// Finds the students who earned a certificate and adds a pending one for each (idempotent). Runs from the admin's
-/// "Find eligible students" and at the moment a track is completed or a squad project is approved.
+/// "Find eligible students" and at the moment a lesson or a level exam is passed or a squad project is approved.
 /// </summary>
-public sealed class TrackCertificateScanner(ITrackCertificateRepository certificates, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class TrackCertificateScanner(
+    ITrackCertificateRepository certificates, IUnitOfWork unitOfWork, TimeProvider clock, Learning.ILevelExams? exams = null)
 {
     public async Task<int> ScanAsync(Guid? studentId, CancellationToken cancellationToken)
     {
-        var eligible = await certificates.GetEligibleAsync(studentId, cancellationToken);
+        var eligible = (await certificates.GetEligibleAsync(studentId, cancellationToken)).ToList();
+        eligible.AddRange(await FinishedLevelsAsync(studentId, cancellationToken));
         if (eligible.Count == 0) return 0;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var ids = new CredentialIds(certificates);
         foreach (var c in eligible)
-            certificates.Add(new TrackCertificate(c.StudentId, c.TrackId, c.Kind, CertificateTitles.For(c.Kind, c.TrackName, c.ProjectTitle),
-                await ids.NewAsync(cancellationToken), now, c.SquadId, c.Score));
+            certificates.Add(new TrackCertificate(c.StudentId, c.TrackId, c.Kind,
+                c.Kind == TrackCertificateKind.CourseLevel ? CertificateTitles.ForLevel(c.ModuleTitle!, c.Level!.Value) : CertificateTitles.For(c.Kind, c.TrackName, c.ProjectTitle),
+                await ids.NewAsync(cancellationToken), now, c.SquadId, c.Score, c.ModuleId, c.Level));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return eligible.Count;
     }
+
+    /// <summary>
+    /// Course levels finished with no certificate yet: every lesson done and the exam passed (a level with no exam
+    /// needs its lessons only). A level skipped by the placement test has no lessons done, so it gets none.
+    /// </summary>
+    private async Task<IReadOnlyList<CertificateCandidate>> FinishedLevelsAsync(Guid? studentId, CancellationToken cancellationToken) =>
+        (await certificates.GetCourseLevelProgressAsync(studentId, cancellationToken))
+            .Where(p => !p.HasCertificate && p.Lessons > 0 && p.LessonsDone >= p.Lessons
+                && (p.ExamScore is not null || (exams is not null && exams.For(p.ModuleId, p.Level).Count == 0)))
+            .Select(p => new CertificateCandidate(p.StudentId, p.TrackId, p.TrackName, TrackCertificateKind.CourseLevel, null, null,
+                p.ExamScore ?? 100m, p.ModuleId, p.ModuleTitle, p.Level))
+            .ToList();
 
     /// <summary>For the learning and project hooks: never fails the action that triggered it.</summary>
     public async Task TryScanAsync(Guid studentId, CancellationToken cancellationToken)
@@ -287,7 +319,9 @@ internal sealed class IssueCertificateRequestValidator : AbstractValidator<Issue
         RuleFor(x => x.TrackCode).Must(c => !string.IsNullOrWhiteSpace(c)).WithMessage("Choose a track.");
         RuleFor(x => x.Kind)
             .Must(k => string.IsNullOrWhiteSpace(k) || (Enum.TryParse<TrackCertificateKind>(k, true, out var parsed) && Enum.IsDefined(parsed)))
-            .WithMessage("Kind must be TrackCompletion or Capstone.");
+            .WithMessage("Kind must be TrackCompletion or Capstone.")
+            .Must(k => !string.Equals(k?.Trim(), nameof(TrackCertificateKind.CourseLevel), StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Kind must be TrackCompletion or Capstone: course level certificates come from the student's finished levels.");
         RuleFor(x => x.Title).MaximumLength(TrackCertificate.TitleMaxLength);
     }
 }

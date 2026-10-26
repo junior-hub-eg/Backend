@@ -20,17 +20,31 @@ public sealed record GrammarTopic(string Key, string TitleAr, string TitleEn, IR
 /// </summary>
 public static class GrammarTopics
 {
+    /// <summary>
+    /// The default topics; the roles are the role names of the Nahw Coach engine (AI service teaching/nahw/catalog.py),
+    /// so the choices a student sees match what the AI answers.
+    /// </summary>
     public static readonly IReadOnlyList<GrammarTopic> All =
     [
         new("mubtada", "المبتدأ والخبر", "Subject and predicate", ["مبتدأ", "خبر"]),
-        new("kana", "كان وأخواتها", "Kana and its sisters", ["فعل ماض ناقص", "اسم كان", "خبر كان"]),
-        new("inna", "إنّ وأخواتها", "Inna and its sisters", ["حرف توكيد ونصب", "اسم إنّ", "خبر إنّ"]),
-        new("fail", "الفاعل ونائب الفاعل", "The doer and its deputy", ["فعل", "فاعل", "نائب فاعل"]),
-        new("mafool", "المفعول به", "The direct object", ["فعل", "فاعل", "مفعول به"]),
+        new("kana", "كان وأخواتها", "Kana and its sisters", ["فعل ناسخ", "اسم كان", "خبر كان"]),
+        new("inna", "إنّ وأخواتها", "Inna and its sisters", ["حرف ناسخ", "اسم إنّ", "خبر إنّ"]),
+        new("fail", "الفاعل ونائب الفاعل", "The doer and its deputy", ["فعل ماضٍ", "فاعل", "نائب فاعل"]),
+        new("mafool", "المفعول به", "The direct object", ["فعل ماضٍ", "فاعل", "مفعول به"]),
         new("jar", "الجار والمجرور", "Prepositions", ["حرف جر", "اسم مجرور"]),
-        new("idafa", "المضاف إليه", "The possessive", ["مضاف", "مضاف إليه"]),
+        new("idafa", "المضاف إليه", "The possessive", ["مضاف إليه", "مبتدأ", "خبر", "فاعل"]),
         new("tawabi", "النعت والتوكيد والبدل", "Adjective, emphasis and apposition", ["نعت", "توكيد", "بدل"]),
     ];
+
+    /// <summary>The roles the first topics were saved with (25 Oct 2026), before the Nahw Coach names.</summary>
+    public static readonly IReadOnlyDictionary<string, string> OldRoles = new Dictionary<string, string>
+    {
+        ["kana"] = "فعل ماض ناقص,اسم كان,خبر كان",
+        ["inna"] = "حرف توكيد ونصب,اسم إنّ,خبر إنّ",
+        ["fail"] = "فعل,فاعل,نائب فاعل",
+        ["mafool"] = "فعل,فاعل,مفعول به",
+        ["idafa"] = "مضاف,مضاف إليه",
+    };
 
     public static GrammarTopic? Find(string key) => All.FirstOrDefault(t => t.Key == key.Trim().ToLowerInvariant());
 }

@@ -38,6 +38,14 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(x => x.LogoUrl).HasMaxLength(Project.LogoMaxLength);
         builder.Property(x => x.Seats).HasMaxLength(200);
         builder.Ignore(x => x.TeamSize);
+        builder.Property(x => x.Problem).HasMaxLength(Project.TextMaxLength);
+        builder.Property(x => x.Goals).HasMaxLength(Project.TextMaxLength);
+        builder.Property(x => x.TargetUsers).HasMaxLength(Project.TextMaxLength);
+        builder.Property(x => x.UseCases).HasMaxLength(Project.ListMaxLength);
+        builder.Property(x => x.Requirements).HasMaxLength(Project.ListMaxLength);
+        builder.Property(x => x.Deliverables).HasMaxLength(Project.TextMaxLength);
+        builder.Property(x => x.AcceptanceCriteria).HasMaxLength(Project.TextMaxLength);
+        builder.Property(x => x.RequiredLinks).HasMaxLength(500);
         builder.HasIndex(x => x.Level);
         builder.HasMany(x => x.Links).WithOne().HasForeignKey(x => x.ProjectId);
     }

@@ -136,8 +136,9 @@ public sealed class ReviewProjectHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
-    TimeProvider clock)
+    IXpRules xpRules,
+    TimeProvider clock,
+    Certificates.TrackCertificateScanner? certificates = null)
 {
     /// <param name="round">The review round (the mentor area's review sheet); by default the next one.</param>
     /// <param name="averageScore">The average of the students' scores of the round, when they were scored.</param>
@@ -183,13 +184,17 @@ public sealed class ReviewProjectHandler(
 
                 var trackId = trackIds.GetValueOrDefault(member.Role.ToString().ToUpperInvariant());
                 (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken)).FirstOrDefault(t => t.TrackId == trackId)?.LevelUp();
-                if (!await interns.HasXpAsync(student.Id, XpReason.ProjectCompleted, squad.Id, cancellationToken))
-                    interns.AddXp(student.AwardXp(XpReason.ProjectCompleted, squad.Id, xp.Value.ProjectCompleted, now));
+                if (!await interns.HasXpAsync(student.Id, XpReason.ProjectCompleted, squad.Id, cancellationToken)
+                    && await xpRules.PointsAsync(student.Id, XpReason.ProjectCompleted, cancellationToken) is > 0 and var projectXp)
+                    interns.AddXp(student.AwardXp(XpReason.ProjectCompleted, squad.Id, projectXp, now));
                 interns.AddActivity(new ActivityEvent(student.Id, student.SchoolId, ActivityType.ProjectCompleted,
                     $"Completed the project {squad.ProjectTitle}", squad.Id, now));
             }
         }
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        // An approved project makes a capstone certificate wait for the admin's approval, for each member.
+        if (decision == ReviewDecision.Approved && certificates is not null)
+            foreach (var member in members) await certificates.TryScanAsync(member.StudentId, cancellationToken);
 
         return await ProjectViews.StatusAsync(interns, (await interns.GetSquadByIdAsync(squad.Id, cancellationToken))!, null, cancellationToken);
     }

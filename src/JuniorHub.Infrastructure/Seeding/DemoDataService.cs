@@ -52,6 +52,16 @@ internal sealed class DemoDataService(
         await FixGendersAndAvatarsAsync(cancellationToken);
         await new MentorWorkspaceSeed(db, clock).FillAsync(cancellationToken);
         await new TeacherWorkspaceSeed(db, clock).FillAsync(cancellationToken);
+        await FillDemoCertificatesAsync(cancellationToken);
+    }
+
+    /// <summary>Demo track / capstone certificates while there are none yet (26 Oct 2026).</summary>
+    internal async Task FillDemoCertificatesAsync(CancellationToken cancellationToken)
+    {
+        if (await db.TrackCertificates.AnyAsync(cancellationToken)) return;
+        var demoStudents = DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, passwordHash: "not-saved", clock.GetUtcNow().UtcDateTime)
+            .Students.Select(s => s.Id).ToList();
+        await new TrackCertificateSeed(db, clock, demoStudents).FillAsync(cancellationToken);
     }
 
     /// <summary>
@@ -519,6 +529,7 @@ internal sealed class DemoDataService(
         await new MentorWorkspaceSeed(db, clock).FillAsync(cancellationToken);
         await new TeacherWorkspaceSeed(db, clock).FillAsync(cancellationToken);
         await EnsureAdminAsync(cancellationToken);
+        await new TrackCertificateSeed(db, clock, seed.Students.Select(s => s.Id).ToList()).FillAsync(cancellationToken);
     }
 
     private Task<int> DeleteAllAsync<TEntity>(CancellationToken cancellationToken) where TEntity : class =>

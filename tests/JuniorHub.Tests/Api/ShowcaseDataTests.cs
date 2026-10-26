@@ -183,7 +183,9 @@ public sealed class ShowcaseDataTests
         string[] madeByPeople =
         [
             "Role", "RolePermission", "StoredRefreshToken", "StoredOneTimeCode", "SquadChatRead", "AssistantConversation", "AssistantMessage", "ReportExport",
-            "MentorNotificationSettings", "GrammarExercise",
+            "MentorNotificationSettings", "GrammarExercise", "AdminAuditEntry", "LoginAttempt",
+            // The XP rulebook is added at start-up (XpRuleSeed), not by the showcase.
+            "XpRule",
         ];
         Assert.Empty(empty.Except(madeByPeople));
 

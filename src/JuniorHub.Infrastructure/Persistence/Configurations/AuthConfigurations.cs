@@ -15,6 +15,9 @@ internal sealed class StoredRefreshTokenConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TokenHash).HasMaxLength(64);
         builder.HasIndex(x => x.TokenHash).IsUnique();
+        builder.HasIndex(x => new { x.UserId, x.RevokedUtc, x.ExpiresUtc });
+        builder.Property(x => x.CreatedByIp).HasMaxLength(64);
+        builder.Property(x => x.UserAgent).HasMaxLength(400);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
     }
 }

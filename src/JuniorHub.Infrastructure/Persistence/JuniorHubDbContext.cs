@@ -67,6 +67,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<TrackVideoView> TrackVideoViews => Set<TrackVideoView>();
     public DbSet<TrackQuizQuestion> TrackQuizQuestions => Set<TrackQuizQuestion>();
     public DbSet<TrackQuizAttempt> TrackQuizAttempts => Set<TrackQuizAttempt>();
+    public DbSet<TrackCertificate> TrackCertificates => Set<TrackCertificate>();
     public DbSet<DiscoveryInterview> DiscoveryInterviews => Set<DiscoveryInterview>();
     public DbSet<DiscoveryAnswer> DiscoveryAnswers => Set<DiscoveryAnswer>();
     public DbSet<DiscoveryRecommendation> DiscoveryRecommendations => Set<DiscoveryRecommendation>();
@@ -83,6 +84,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Badge> Badges => Set<Badge>();
     public DbSet<StudentBadge> StudentBadges => Set<StudentBadge>();
     public DbSet<XpTransaction> XpTransactions => Set<XpTransaction>();
+    public DbSet<XpRule> XpRules => Set<XpRule>();
 
     // M4 Mentorship
     public DbSet<Mentor> Mentors => Set<Mentor>();
@@ -134,6 +136,10 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // Student assistant (docs/assistant-ai-contract.md), not in JH-DCS v0.1
     public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
     public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
+
+    // Security and audit log of the admin pages (26 Oct 2026)
+    public DbSet<Domain.Platform.AdminAuditEntry> AdminAuditEntries => Set<Domain.Platform.AdminAuditEntry>();
+    public DbSet<Domain.Platform.LoginAttempt> LoginAttempts => Set<Domain.Platform.LoginAttempt>();
 
     // Technical tables, not in JH-DCS
     internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();

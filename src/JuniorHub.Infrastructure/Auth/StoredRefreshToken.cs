@@ -13,5 +13,9 @@ internal sealed class StoredRefreshToken
     public DateTime ExpiresUtc { get; init; }
     public DateTime? RevokedUtc { get; set; }
 
+    /// <summary>Where the session was signed in (security log, 26 Oct 2026); empty for older tokens.</summary>
+    public string? CreatedByIp { get; init; }
+    public string? UserAgent { get; init; }
+
     public bool IsActive(DateTime nowUtc) => RevokedUtc is null && ExpiresUtc > nowUtc;
 }

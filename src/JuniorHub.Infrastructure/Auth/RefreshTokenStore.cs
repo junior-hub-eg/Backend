@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace JuniorHub.Infrastructure.Auth;
 
-internal sealed class RefreshTokenStore(JuniorHubDbContext db, IOptions<JwtOptions> options) : IRefreshTokenStore
+internal sealed class RefreshTokenStore(JuniorHubDbContext db, IOptions<JwtOptions> options, IRequestInfo? requestInfo = null) : IRefreshTokenStore
 {
     public RefreshToken Issue(Guid userId, DateTime nowUtc)
     {
@@ -21,6 +21,8 @@ internal sealed class RefreshTokenStore(JuniorHubDbContext db, IOptions<JwtOptio
             TokenHash = Hash(token),
             CreatedUtc = nowUtc,
             ExpiresUtc = expires,
+            CreatedByIp = Persistence.Repositories.AdminSecurityRepository.Clip(requestInfo?.Ip, 64),
+            UserAgent = Persistence.Repositories.AdminSecurityRepository.Clip(requestInfo?.UserAgent, 400),
         });
         return new RefreshToken(token, expires);
     }
@@ -51,5 +53,5 @@ internal sealed class RefreshTokenStore(JuniorHubDbContext db, IOptions<JwtOptio
         return db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
     }
 
-    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    internal static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

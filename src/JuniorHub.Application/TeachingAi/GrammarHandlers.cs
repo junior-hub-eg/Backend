@@ -214,7 +214,7 @@ public sealed class StartGrammarLessonHandler(ICurrentStudent current, ITeaching
 
 /// <summary>Step 5: right → XP and a harder sentence; wrong → what, why, guiding questions and a similar sentence.</summary>
 public sealed class AnswerGrammarSentenceHandler(
-    ICurrentStudent current, ITeachingAiRepository repo, ITeachingAiClient ai, IUnitOfWork unitOfWork, IOptions<XpOptions> xp, TimeProvider clock)
+    ICurrentStudent current, ITeachingAiRepository repo, ITeachingAiClient ai, IUnitOfWork unitOfWork, IXpRules xpRules, TimeProvider clock)
 {
     public async Task<Result<SentenceResultDto>> HandleAsync(Guid exerciseId, AnswerSentenceRequest request, CancellationToken cancellationToken)
     {
@@ -249,8 +249,8 @@ public sealed class AnswerGrammarSentenceHandler(
             var student = await repo.FindStudentAsync(current.Id, cancellationToken);
             if (student is not null && !await repo.HasXpAsync(student.Id, XpReason.GrammarSentenceRight, exercise.Id, cancellationToken))
             {
-                points = xp.Value.GrammarSentence;
-                repo.Add(student.AwardXp(XpReason.GrammarSentenceRight, exercise.Id, points, now));
+                points = await xpRules.PointsAsync(student.Id, XpReason.GrammarSentenceRight, cancellationToken);
+                if (points > 0) repo.Add(student.AwardXp(XpReason.GrammarSentenceRight, exercise.Id, points, now));
             }
             var harder = await ai.LessonAsync(topic.TitleAr, topic.Roles, progress.Difficulty, cancellationToken);
             next = harder.Succeeded ? harder.Value!.Practice : null;
@@ -298,7 +298,7 @@ public sealed class StartGrammarQuizHandler(ICurrentStudent current, ITeachingAi
 }
 
 /// <summary>The Quick Check's result sets the topic's status: 4 of 5 or more is Mastered.</summary>
-public sealed class AnswerGrammarQuizHandler(ICurrentStudent current, ITeachingAiRepository repo, IUnitOfWork unitOfWork, IOptions<XpOptions> xp, TimeProvider clock)
+public sealed class AnswerGrammarQuizHandler(ICurrentStudent current, ITeachingAiRepository repo, IUnitOfWork unitOfWork, IXpRules xpRules, TimeProvider clock)
 {
     public async Task<Result<GrammarQuizResultDto>> HandleAsync(Guid exerciseId, AnswerQuizRequest request, CancellationToken cancellationToken)
     {
@@ -322,11 +322,13 @@ public sealed class AnswerGrammarQuizHandler(ICurrentStudent current, ITeachingA
         progress.Status = correct >= Math.Min(GrammarStatus.MasteredFrom, questions.Count) ? GrammarStatus.Mastered : GrammarStatus.Practicing;
         progress.UpdatedUtc = now;
 
-        var points = correct * xp.Value.GrammarQuickCheckAnswer;
+        var points = 0;
         var student = await repo.FindStudentAsync(current.Id, cancellationToken);
-        if (points > 0 && student is not null && !await repo.HasXpAsync(student.Id, XpReason.GrammarQuickCheck, exercise.Id, cancellationToken))
-            repo.Add(student.AwardXp(XpReason.GrammarQuickCheck, exercise.Id, points, now));
-        else points = 0;
+        if (correct > 0 && student is not null && !await repo.HasXpAsync(student.Id, XpReason.GrammarQuickCheck, exercise.Id, cancellationToken))
+        {
+            points = correct * await xpRules.PointsAsync(student.Id, XpReason.GrammarQuickCheck, cancellationToken);
+            if (points > 0) repo.Add(student.AwardXp(XpReason.GrammarQuickCheck, exercise.Id, points, now));
+        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new GrammarQuizResultDto(correct, questions.Count, questions.Select(q => q.AnswerIndex).ToList(),
             questions.Select(q => q.Explanation).ToList(), points, progress.Status);

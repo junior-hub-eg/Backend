@@ -25,6 +25,24 @@ public static class DependencyInjection
 
         services.AddScoped<LoginHandler>();
         services.AddScoped<Admin.GetAdminOverviewHandler>();
+        // Rewards & gamification managed by the admin (26 Oct 2026).
+        services.AddScoped<Admin.GetRewardsOverviewHandler>();
+        services.AddScoped<Admin.GetRewardsLeaderboardHandler>();
+        services.AddScoped<Admin.GetXpLedgerHandler>();
+        services.AddScoped<Admin.GetAdminBadgesHandler>();
+        services.AddScoped<Admin.SaveBadgeHandler>();
+        services.AddScoped<Admin.DeleteBadgeHandler>();
+        services.AddScoped<Admin.AwardBadgeHandler>();
+        services.AddScoped<Admin.XpRulesHandler>();
+        services.AddScoped<Certificates.TrackCertificateScanner>();
+        services.AddScoped<Certificates.CertificateSigner>();
+        services.AddScoped<Certificates.GetAdminCertificatesHandler>();
+        services.AddScoped<Certificates.GetAdminCertificateStatsHandler>();
+        services.AddScoped<Certificates.GetAdminCertificateHandler>();
+        services.AddScoped<Certificates.IssueCertificateHandler>();
+        services.AddScoped<Certificates.ApproveCertificateHandler>();
+        services.AddScoped<Certificates.RevokeCertificateHandler>();
+        services.AddScoped<Certificates.ScanCertificatesHandler>();
         services.AddScoped<Admin.GetAdminStudentsHandler>();
         services.AddScoped<Admin.GetAdminStudentHandler>();
         services.AddScoped<Admin.ChangeStudentMentorHandler>();
@@ -32,11 +50,21 @@ public static class DependencyInjection
         services.AddScoped<Admin.SetSquadMonitorHandler>();
         services.AddScoped<Admin.GetAdminMentorsHandler>();
         services.AddScoped<Admin.GetAdminMentorHandler>();
+        services.AddScoped<Admin.GetAdminSessionsHandler>();
+        services.AddScoped<Admin.GetAdminMentorProfileHandler>();
+        services.AddScoped<Admin.GetAdminMentorFeedbackHandler>();
+        services.AddScoped<Admin.CancelSessionByAdminHandler>();
         services.AddScoped<Admin.CreateMentorHandler>();
         services.AddScoped<Admin.UpdateMentorHandler>();
         services.AddScoped<Admin.GetAdminTracksHandler>();
         services.AddScoped<Admin.GetAdminsHandler>();
         services.AddScoped<Admin.CreateAdminHandler>();
+        services.AddScoped<Admin.Security.GetSecurityOverviewHandler>();
+        services.AddScoped<Admin.Security.GetAuditLogHandler>();
+        services.AddScoped<Admin.Security.ExportAuditLogHandler>();
+        services.AddScoped<Admin.Security.GetLoginAttemptsHandler>();
+        services.AddScoped<Admin.Security.GetAdminSessionsHandler>();
+        services.AddScoped<Admin.Security.RevokeAdminSessionHandler>();
         services.AddScoped<Admin.GetApprovalsHandler>();
         services.AddScoped<Admin.ApproveSignupHandler>();
         services.AddScoped<Admin.RejectSignupHandler>();
@@ -202,6 +230,7 @@ public static class DependencyInjection
         services.AddScoped<GetMentorSubmissionsHandler>();
         services.AddScoped<GetSubmissionsByTrackHandler>();
         services.AddScoped<Admin.GetSystemReportHandler>();
+        services.AddScoped<Admin.AddStudentHandler>();
         services.AddScoped<Admin.GetPlatformActivityHandler>();
         services.AddScoped<Admin.AdminNotifier>();
         services.AddScoped<Teachers.GetTeacherStudentsHandler>();

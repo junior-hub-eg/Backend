@@ -52,6 +52,7 @@ internal sealed class DemoDataService(
         await FixGendersAndAvatarsAsync(cancellationToken);
         await new MentorWorkspaceSeed(db, clock).FillAsync(cancellationToken);
         await new TeacherWorkspaceSeed(db, clock).FillAsync(cancellationToken);
+        await new CurriculumLibrarySeed(db, clock).FillAsync(cancellationToken);
         await FillDemoCertificatesAsync(cancellationToken);
     }
 
@@ -528,6 +529,7 @@ internal sealed class DemoDataService(
         db.ChangeTracker.Clear();
         await new MentorWorkspaceSeed(db, clock).FillAsync(cancellationToken);
         await new TeacherWorkspaceSeed(db, clock).FillAsync(cancellationToken);
+        await new CurriculumLibrarySeed(db, clock).FillAsync(cancellationToken);
         await EnsureAdminAsync(cancellationToken);
         await new TrackCertificateSeed(db, clock, seed.Students.Select(s => s.Id).ToList()).FillAsync(cancellationToken);
     }

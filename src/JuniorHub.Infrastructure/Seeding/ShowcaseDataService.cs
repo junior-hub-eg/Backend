@@ -42,6 +42,7 @@ public sealed class ShowcaseDataService(
         await TryAsync("demo mentors' workspace",
             c => new MentorWorkspaceSeed(db, clock, DemoMentorIds()).FillAsync(c), cancellationToken);
         await TryAsync("demo teacher", c => new TeacherWorkspaceSeed(db, clock).FillAsync(c), cancellationToken);
+        await TryAsync("curriculum library", c => new CurriculumLibrarySeed(db, clock).FillAsync(c), cancellationToken);
         foreach (var email in showcaseOptions.Value.MentorEmails.Where(e => !string.IsNullOrWhiteSpace(e)))
             await TryAsync($"workspace of {email}", c => FillMentorAsync(email, c), cancellationToken);
         await TryAsync("platform activity", c => new PlatformActivitySeed(db, clock, showcaseOptions.Value.MentorEmails).FillAsync(c), cancellationToken);

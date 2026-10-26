@@ -63,3 +63,14 @@ internal sealed class LoginAttemptConfiguration : IEntityTypeConfiguration<Login
         builder.HasIndex(x => new { x.UserId, x.CreatedUtc });
     }
 }
+
+internal sealed class ReportScheduleConfiguration : IEntityTypeConfiguration<ReportSchedule>
+{
+    public void Configure(EntityTypeBuilder<ReportSchedule> builder)
+    {
+        builder.Property(x => x.Language).HasMaxLength(2);
+        builder.HasOne<JuniorHub.Domain.People.User>().WithMany().HasForeignKey(x => x.UserId);
+        builder.HasIndex(x => x.UserId).IsUnique();
+        builder.HasIndex(x => x.Enabled);
+    }
+}

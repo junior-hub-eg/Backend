@@ -103,7 +103,7 @@ public sealed class TeachingAiApiTests
         // Wrong: what, why, guiding questions, and a similar sentence to try.
         var exercise = practice.GetProperty("exerciseId").GetGuid();
         var wrong = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/student/grammar/exercises/{exercise}/answer", student,
-            new { answers = new[] { "حرف توكيد ونصب", "فاعل", "خبر إنّ" } }));
+            new { answers = new[] { "حرف ناسخ", "فاعل", "خبر إنّ" } }));
         Assert.False(wrong.GetProperty("correct").GetBoolean());
         Assert.Equal(practice.GetProperty("words")[1].GetProperty("word").GetString(),
             Assert.Single(wrong.GetProperty("feedback").EnumerateArray()).GetProperty("word").GetString());
@@ -115,7 +115,7 @@ public sealed class TeachingAiApiTests
         // Right (without diacritics or the shadda): XP and a harder sentence.
         var next = wrong.GetProperty("next").GetProperty("exerciseId").GetGuid();
         var right = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/student/grammar/exercises/{next}/answer", student,
-            new { answers = new[] { "حرف توكيد ونصب", "اسم ان", "خبر إن" } }));
+            new { answers = new[] { "حرف ناسخ", "اسم ان", "خبر إن" } }));
         Assert.True(right.GetProperty("correct").GetBoolean());
         Assert.Equal(10, right.GetProperty("xpAwarded").GetInt32());
         Assert.Equal(JsonValueKind.Null, right.GetProperty("feedback").ValueKind);

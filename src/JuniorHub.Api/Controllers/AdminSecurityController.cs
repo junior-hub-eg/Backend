@@ -58,7 +58,7 @@ public sealed class AdminSecurityController : ControllerBase
 
     /// <summary>Admin sessions that stay signed in, newest first; isCurrent marks this browser's.</summary>
     [HttpGet("security/sessions")]
-    [ProducesResponseType<IReadOnlyList<AdminSessionDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<AdminSignInSessionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Sessions([FromServices] GetAdminSessionsHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(RefreshCookie.Read(Request), cancellationToken)).ToActionResult(this);
 

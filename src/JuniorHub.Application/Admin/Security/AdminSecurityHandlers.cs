@@ -62,7 +62,7 @@ public sealed class GetLoginAttemptsHandler(IAdminSecurityRepository repository)
 /// <summary>Admin sessions that stay signed in: refresh tokens of admin accounts that are not revoked or expired.</summary>
 public sealed class GetAdminSessionsHandler(IAdminSecurityRepository repository, TimeProvider clock)
 {
-    public async Task<Result<IReadOnlyList<AdminSessionDto>>> HandleAsync(string? currentRefreshToken, CancellationToken cancellationToken) =>
+    public async Task<Result<IReadOnlyList<AdminSignInSessionDto>>> HandleAsync(string? currentRefreshToken, CancellationToken cancellationToken) =>
         (await repository.GetSessionsAsync(clock.GetUtcNow().UtcDateTime, currentRefreshToken, cancellationToken)).ToList();
 }
 

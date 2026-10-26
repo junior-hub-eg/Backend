@@ -29,7 +29,7 @@ public sealed record LoginAttemptDto(
     string? UserAgent, DateTime CreatedUtc);
 
 /// <param name="IsCurrent">The session of this browser (its refresh cookie).</param>
-public sealed record AdminSessionDto(
+public sealed record AdminSignInSessionDto(
     Guid Id, Guid UserId, string FullName, string Email, string? Ip, string? UserAgent, DateTime CreatedUtc, DateTime ExpiresUtc, bool IsCurrent);
 
 public sealed record PagedDto<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
@@ -62,7 +62,7 @@ public interface IAdminSecurityRepository
     Task<PagedDto<LoginAttemptDto>> GetLoginsAsync(bool? succeeded, int page, int pageSize, CancellationToken cancellationToken);
 
     /// <param name="currentRefreshToken">The refresh cookie of this browser, to mark its session.</param>
-    Task<IReadOnlyList<AdminSessionDto>> GetSessionsAsync(DateTime nowUtc, string? currentRefreshToken, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AdminSignInSessionDto>> GetSessionsAsync(DateTime nowUtc, string? currentRefreshToken, CancellationToken cancellationToken);
 
     /// <summary>Revokes an active admin session; false when there is no such session.</summary>
     Task<bool> RevokeSessionAsync(Guid id, DateTime nowUtc, CancellationToken cancellationToken);

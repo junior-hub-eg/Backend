@@ -60,7 +60,7 @@ internal sealed class AdminSecurityRepository(JuniorHubDbContext db, IOptions<Jw
         return new PagedDto<LoginAttemptDto>(items, total, page, pageSize);
     }
 
-    public async Task<IReadOnlyList<AdminSessionDto>> GetSessionsAsync(DateTime nowUtc, string? currentRefreshToken, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AdminSignInSessionDto>> GetSessionsAsync(DateTime nowUtc, string? currentRefreshToken, CancellationToken cancellationToken)
     {
         var currentHash = string.IsNullOrEmpty(currentRefreshToken) ? null : RefreshTokenStore.Hash(currentRefreshToken);
         var rows = await (
@@ -71,7 +71,7 @@ internal sealed class AdminSecurityRepository(JuniorHubDbContext db, IOptions<Jw
             orderby t.CreatedUtc descending
             select new { t.Id, t.UserId, u.FullName, u.Email, t.CreatedByIp, t.UserAgent, t.CreatedUtc, t.ExpiresUtc, t.TokenHash })
             .ToListAsync(cancellationToken);
-        return rows.Select(r => new AdminSessionDto(
+        return rows.Select(r => new AdminSignInSessionDto(
             r.Id, r.UserId, r.FullName, r.Email, r.CreatedByIp, r.UserAgent, r.CreatedUtc, r.ExpiresUtc, r.TokenHash == currentHash)).ToList();
     }
 

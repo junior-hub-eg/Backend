@@ -210,7 +210,8 @@ public static class DependencyInjection
         var configured = !string.IsNullOrWhiteSpace(ai.BaseUrl) && !string.IsNullOrWhiteSpace(ai.SigningKeyPem);
         var http = ai.Mode == JuniorHub.Infrastructure.TeachingAi.TeachingAiMode.Http;
 
-        if (configured && (http || isProduction))
+        // A configured service is always used, whatever the environment (the live server runs as Demo, 26 Oct 2026).
+        if (configured)
         {
             services.AddSingleton<JuniorHub.Infrastructure.TeachingAi.TeachingTokenSigner>();
             services.AddHttpClient<JuniorHub.Application.TeachingAi.ITeachingAiClient, JuniorHub.Infrastructure.TeachingAi.HttpTeachingAiClient>(client =>

@@ -100,6 +100,15 @@ public sealed class InternsController : ControllerBase
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
     /// <summary>
+    /// The squad competition: a squad of the school's leaderboard in detail (rank, project, members' finished work,
+    /// sprint progress and tasks). 404 SQUAD_NOT_ON_BOARD for a squad that is not on the student's board.
+    /// </summary>
+    [HttpGet("leaderboard/{squadId:guid}")]
+    [ProducesResponseType<CompetitorResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Competitor(Guid squadId, [FromServices] GetCompetitorHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(squadId, cancellationToken)).ToActionResult(this);
+
+    /// <summary>
     /// The team page's chats: the squad group (with the monitor), the monitor and each teammate, with unread counts and
     /// last messages. 409 PROJECT_NOT_READY before the project is revealed.
     /// </summary>

@@ -191,6 +191,59 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         Assert.True(mine.GetProperty("isMine").GetBoolean());
     }
 
+    private async Task<Guid> SquadIdOnBoardAsync(string name)
+    {
+        var board = await GetOkAsync("/api/v1/interns/leaderboard");
+        return board.GetProperty("top").EnumerateArray().Single(s => s.GetProperty("name").GetString() == name)
+            .GetProperty("squadId").GetGuid();
+    }
+
+    [Fact]
+    public async Task A_rival_squad_shows_its_rank_project_members_work_and_tasks()
+    {
+        // Squad competition: Pixel Pirates, third with 7 of 8 tasks done.
+        var squad = await GetOkAsync($"/api/v1/interns/leaderboard/{await SquadIdOnBoardAsync("Pixel Pirates")}");
+
+        var entry = squad.GetProperty("entry");
+        Assert.Equal(3, entry.GetProperty("rank").GetInt32());
+        Assert.Equal("Pixel Pirates", entry.GetProperty("name").GetString());
+        Assert.Equal(140, entry.GetProperty("xp").GetInt32());
+        Assert.False(entry.GetProperty("isMine").GetBoolean());
+        Assert.Equal("Library Book Finder", squad.GetProperty("projectTitle").GetString());
+
+        var sprint = squad.GetProperty("sprint");
+        Assert.Equal(7, sprint.GetProperty("tasksDone").GetInt32());
+        Assert.Equal(8, sprint.GetProperty("tasksTotal").GetInt32());
+
+        var members = squad.GetProperty("members").EnumerateArray().ToList();
+        Assert.Equal(["Ahmed", "Karim", "Mariam", "Salma"], members.Select(m => m.GetProperty("firstName").GetString()));
+        Assert.Equal(7, members.Sum(m => m.GetProperty("tasksDone").GetInt32()));
+        Assert.DoesNotContain(members, m => m.GetProperty("isMe").GetBoolean());
+
+        var columns = squad.GetProperty("columns").EnumerateArray().ToList();
+        Assert.Equal(["ToDo", "InProgress", "Review", "Done"], columns.Select(c => c.GetProperty("status").GetString()));
+        Assert.Equal(7, columns[3].GetProperty("tasks").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task The_students_own_squad_can_be_opened_from_the_board()
+    {
+        var squad = await GetOkAsync($"/api/v1/interns/leaderboard/{await SquadIdOnBoardAsync("Code Hunters")}");
+
+        Assert.True(squad.GetProperty("entry").GetProperty("isMine").GetBoolean());
+        Assert.Single(squad.GetProperty("members").EnumerateArray(), m => m.GetProperty("isMe").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_squad_that_is_not_on_the_board_is_not_found()
+    {
+        var response = await _client.GetAsync($"/api/v1/interns/leaderboard/{Guid.NewGuid()}",
+            await _client.LoginWithTrackAsync(ApiFactory.DemoEmail));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("SQUAD_NOT_ON_BOARD", (await response.JsonAsync()).GetProperty("code").GetString());
+    }
+
     [Fact]
     public async Task The_intern_endpoints_need_a_signed_in_student()
     {

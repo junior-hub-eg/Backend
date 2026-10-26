@@ -4139,6 +4139,31 @@ BEGIN
     VALUES (N'20261026122450_AddCurriculumLessonVideo', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026123852_AddShortVideos'
+)
+BEGIN
+    ALTER TABLE [jh].[GrammarTopics] ADD [ShortVideoUrl] nvarchar(500) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026123852_AddShortVideos'
+)
+BEGIN
+    ALTER TABLE [jh].[CurriculumLessons] ADD [ShortVideoUrl] nvarchar(500) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026123852_AddShortVideos'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026123852_AddShortVideos', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

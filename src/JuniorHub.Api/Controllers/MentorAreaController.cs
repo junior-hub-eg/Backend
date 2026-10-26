@@ -51,6 +51,20 @@ public sealed class MentorAreaController : ControllerBase
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
     /// <summary>Opens each work link and records whether it is reachable, expired or not reachable.</summary>
+    /// <summary>"Add students": the squad's open seats per role and the students who are in no squad.</summary>
+    [HttpGet("squads/{id:guid}/candidates")]
+    [ProducesResponseType<MentorSquadCandidatesDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadCandidates(Guid id, [FromServices] GetMentorSquadCandidatesHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Adds a student who is in no squad, in a role with an open seat.</summary>
+    [HttpPost("squads/{id:guid}/students")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> AddSquadStudent(
+        Guid id, [FromBody] JuniorHub.Application.Admin.AddStudentToSquadRequest request, [FromServices] AddMentorSquadStudentHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToNoContent(this);
+
     [HttpPost("squads/{id:guid}/links/check")]
     [ProducesResponseType<IReadOnlyList<LinkRowDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckLinks(Guid id, [FromServices] CheckSquadLinksHandler handler, CancellationToken cancellationToken) =>

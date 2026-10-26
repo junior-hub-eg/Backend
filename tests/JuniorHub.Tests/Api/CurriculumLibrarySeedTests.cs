@@ -43,6 +43,7 @@ public sealed class CurriculumLibrarySeedTests
             foreach (var lesson in unit.GetProperty("lessons").EnumerateArray())
             {
                 Assert.StartsWith("https://www.youtube.com/watch?v=", lesson.GetProperty("videoUrl").GetString());
+                Assert.StartsWith("https://www.youtube.com/shorts/", lesson.GetProperty("shortVideoUrl").GetString());
                 Assert.Equal(2, lesson.GetProperty("problems").GetArrayLength());
                 foreach (var problem in lesson.GetProperty("problems").EnumerateArray())
                 {

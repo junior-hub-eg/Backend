@@ -125,7 +125,7 @@ public sealed class SubmitLessonQuizHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     TimeProvider clock,
     CourseAccess access)
 {
@@ -157,12 +157,16 @@ public sealed class SubmitLessonQuizHandler(
             learning.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.LessonPassed, $"Passed the lesson {lesson.Title}", lesson.Id, now));
             if (!await learning.HasXpAsync(student.Id, XpReason.LessonPassed, lesson.Id, cancellationToken))
             {
-                xpAwarded = lesson.XpReward > 0 ? lesson.XpReward : xp.Value.LessonPassed;
-                learning.Add(student.AwardXp(XpReason.LessonPassed, lesson.Id, xpAwarded, now));
+                // The rule decides whether XP is given today; a lesson's own reward replaces the rule's points.
+                var rulePoints = await xpRules.PointsAsync(student.Id, XpReason.LessonPassed, cancellationToken);
+                xpAwarded = rulePoints > 0 && lesson.XpReward > 0 ? lesson.XpReward : rulePoints;
+                if (xpAwarded > 0) learning.Add(student.AwardXp(XpReason.LessonPassed, lesson.Id, xpAwarded, now));
             }
-            if (link is not null && !await learning.HasBadgeAsync(student.Id, link.BadgeId, cancellationToken))
+            if (link is not null && link.Badge.IsActive && !await learning.HasBadgeAsync(student.Id, link.BadgeId, cancellationToken))
             {
                 learning.Add(new StudentBadge(student.Id, link.BadgeId, now));
+                if (link.Badge.XpBonus > 0 && !await learning.HasXpAsync(student.Id, XpReason.BadgeBonus, link.BadgeId, cancellationToken))
+                    learning.Add(student.AwardXp(XpReason.BadgeBonus, link.BadgeId, link.Badge.XpBonus, now));
                 learning.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.BadgeEarned, $"Earned the badge {link.Badge.Name}", link.BadgeId, now));
                 badge = new BadgeDto(link.Badge.Code, link.Badge.Name, link.Badge.IconKey);
             }

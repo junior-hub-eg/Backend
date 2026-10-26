@@ -83,6 +83,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Badge> Badges => Set<Badge>();
     public DbSet<StudentBadge> StudentBadges => Set<StudentBadge>();
     public DbSet<XpTransaction> XpTransactions => Set<XpTransaction>();
+    public DbSet<XpRule> XpRules => Set<XpRule>();
 
     // M4 Mentorship
     public DbSet<Mentor> Mentors => Set<Mentor>();

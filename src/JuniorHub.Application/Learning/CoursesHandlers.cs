@@ -123,7 +123,7 @@ public sealed class SubmitLevelExamHandler(
     CourseAccess access,
     ILevelExams exams,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     TimeProvider clock)
 {
     public async Task<Result<LevelExamResultDto>> HandleAsync(
@@ -147,8 +147,8 @@ public sealed class SubmitLevelExamHandler(
         var source = LevelExams.SourceId(courseId, level);
         if (attempt.Passed && !await learning.HasXpAsync(student.Id, XpReason.LevelExamPassed, source, cancellationToken))
         {
-            xpAwarded = xp.Value.LevelExamPassed;
-            learning.Add(student.AwardXp(XpReason.LevelExamPassed, source, xpAwarded, now));
+            xpAwarded = await xpRules.PointsAsync(student.Id, XpReason.LevelExamPassed, cancellationToken);
+            if (xpAwarded > 0) learning.Add(student.AwardXp(XpReason.LevelExamPassed, source, xpAwarded, now));
             learning.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.LessonPassed,
                 $"Passed {course.Title} · {level}", courseId, now));
         }

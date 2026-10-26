@@ -62,6 +62,7 @@ public sealed class RepositorySqlTranslationTests
         var services = new ServiceCollection()
             .AddDbContext<JuniorHubDbContext>(o => o.UseSqlServer(NoServer))
             .AddSingleton(TimeProvider.System)
+            .AddSingleton(Microsoft.Extensions.Options.Options.Create(new JuniorHub.Application.Common.XpOptions()))
             .BuildServiceProvider();
         using var scope = services.CreateScope();
 

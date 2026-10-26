@@ -81,7 +81,7 @@ public sealed class RecordVideoProgressHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     TimeProvider clock)
 {
     public async Task<Result<VideoProgressDto>> HandleAsync(string code, Guid videoId, VideoProgressRequest request, CancellationToken cancellationToken)
@@ -104,8 +104,8 @@ public sealed class RecordVideoProgressHandler(
         var xpAwarded = 0;
         if (view.RecordProgress(request.Percent, now) && !await learning.HasXpAsync(student.Id, XpReason.VideoWatched, video.Id, cancellationToken))
         {
-            xpAwarded = xp.Value.VideoWatched;
-            learning.Add(student.AwardXp(XpReason.VideoWatched, video.Id, xpAwarded, now));
+            xpAwarded = await xpRules.PointsAsync(student.Id, XpReason.VideoWatched, cancellationToken);
+            if (xpAwarded > 0) learning.Add(student.AwardXp(XpReason.VideoWatched, video.Id, xpAwarded, now));
         }
         student.RecordLearningDay(SchoolCalendar.Today(clock));
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -123,7 +123,7 @@ public sealed class SubmitTrackQuizHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     TimeProvider clock)
 {
     public async Task<Result<TrackQuizResultDto>> HandleAsync(string code, QuizAnswersRequest request, CancellationToken cancellationToken)
@@ -147,8 +147,8 @@ public sealed class SubmitTrackQuizHandler(
         var xpAwarded = 0;
         if (attempt.Passed && !await learning.HasXpAsync(student.Id, XpReason.TrackQuizPassed, track.Id, cancellationToken))
         {
-            xpAwarded = xp.Value.TrackQuizPassed;
-            learning.Add(student.AwardXp(XpReason.TrackQuizPassed, track.Id, xpAwarded, now));
+            xpAwarded = await xpRules.PointsAsync(student.Id, XpReason.TrackQuizPassed, cancellationToken);
+            if (xpAwarded > 0) learning.Add(student.AwardXp(XpReason.TrackQuizPassed, track.Id, xpAwarded, now));
             learning.Add(new ActivityEvent(student.Id, student.SchoolId, ActivityType.TrackQuizPassed, $"Passed the {track.Name} quiz", track.Id, now));
         }
         student.RecordLearningDay(SchoolCalendar.Today(clock));

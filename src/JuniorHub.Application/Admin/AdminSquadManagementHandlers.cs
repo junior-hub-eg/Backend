@@ -43,6 +43,9 @@ internal static class AdminSquadManagementErrors
     public static readonly Error SquadNotOpen =
         new("SQUAD_NOT_OPEN", "Students can only be added to a squad whose project is in progress.", ErrorType.Conflict);
 
+    public static readonly Error RoleNotStudentTrack =
+        new("ROLE_NOT_STUDENT_TRACK", "A student joins a squad in the role of their own track.", ErrorType.Conflict);
+
     public static readonly Error RoleHasNoSeat =
         new("ROLE_HAS_NO_SEAT", "This squad has no seat for the selected role.", ErrorType.Conflict);
 
@@ -461,6 +464,12 @@ public sealed class AddAdminSquadStudentHandler(
 
         if (currentMember is not null)
             return AdminSquadManagementErrors.StudentAlreadyAssigned;
+
+        // A student who learns a track takes that track's seat: a Frontend student joins only as Frontend (26 Oct 2026).
+        if (student.ActiveTrackId is { } trackId &&
+            await admin.FindTrackByIdAsync(trackId, cancellationToken) is { } track &&
+            SquadRoles.ForTrack(track.Code) != request.Role)
+            return AdminSquadManagementErrors.RoleNotStudentTrack;
 
         var members = await interns.GetCurrentMembersAsync(
             squadId, cancellationToken);

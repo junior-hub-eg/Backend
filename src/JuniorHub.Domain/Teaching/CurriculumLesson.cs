@@ -38,6 +38,11 @@ public sealed class CurriculumLesson : Entity
     public string Status { get; private set; } = "Published";
     public DateTime CreatedUtc { get; private set; }
 
+    /// <summary>The lesson's explanation video (a YouTube link or a video file), shown above its activities (26 Oct 2026).</summary>
+    public string? VideoUrl { get; private set; }
+
+    public void SetVideo(string? videoUrl) => VideoUrl = string.IsNullOrWhiteSpace(videoUrl) ? null : videoUrl.Trim();
+
     public void Update(string titleAr, string titleEn, string? summaryAr, string? summaryEn, int orderIndex, string status)
     {
         TitleAr = titleAr.Trim();

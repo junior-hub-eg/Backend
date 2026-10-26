@@ -6,7 +6,7 @@ namespace JuniorHub.Application.MentorArea;
 
 /// <summary>The squad's seats per role and the students who can still join it.</summary>
 /// <param name="Seats">Needed and filled per role; empty when the squad has no seat plan.</param>
-/// <param name="Students">Students of the squad's school who are in no squad now, by name.</param>
+/// <param name="Students">Students of the squad's school, and independent students, who are in no squad now, by name.</param>
 public sealed record MentorSquadCandidatesDto(IReadOnlyList<AdminSeatDto> Seats, IReadOnlyList<AdminAvailableSquadStudentDto> Students);
 
 /// <summary>

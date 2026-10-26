@@ -202,6 +202,7 @@ public static class DependencyInjection
         services.AddScoped<GetMentorSubmissionsHandler>();
         services.AddScoped<GetSubmissionsByTrackHandler>();
         services.AddScoped<Admin.GetSystemReportHandler>();
+        services.AddScoped<Admin.AddStudentHandler>();
         services.AddScoped<Admin.GetPlatformActivityHandler>();
         services.AddScoped<Admin.AdminNotifier>();
         services.AddScoped<Teachers.GetTeacherStudentsHandler>();

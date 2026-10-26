@@ -41,8 +41,11 @@ public enum AdminStudentStatus
 public sealed record AdminPersonDto(Guid Id, string FullName, string? PhotoUrl);
 
 /// <param name="TrackCode">The track in focus.</param>
+/// <param name="Level">The student's level in their active track (from the AI interview); null without a track.</param>
+/// <param name="JoinedUtc">When the account was created.</param>
 public sealed record AdminStudentDto(
-    Guid Id, string FullName, string? PhotoUrl, Gender? Gender, string? TrackCode, string? TrackName, string? SquadName, AdminStudentStatus Status, int TotalXp);
+    Guid Id, string FullName, string? PhotoUrl, Gender? Gender, string? TrackCode, string? TrackName, string? SquadName, AdminStudentStatus Status, int TotalXp,
+    string? Email = null, int? Grade = null, string? SchoolName = null, TrackLevel? Level = null, DateTime? JoinedUtc = null, Guid? SquadId = null);
 
 public sealed record AdminStudentDetailDto(
     Guid Id,

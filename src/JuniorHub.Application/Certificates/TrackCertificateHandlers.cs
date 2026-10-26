@@ -175,11 +175,15 @@ public sealed class CredentialIds(ITrackCertificateRepository certificates)
 public sealed class TrackCertificateScanner(
     ITrackCertificateRepository certificates, IUnitOfWork unitOfWork, TimeProvider clock, Learning.ILevelExams? exams = null)
 {
-    public async Task<int> ScanAsync(Guid? studentId, CancellationToken cancellationToken)
+    public async Task<int> ScanAsync(Guid? studentId, CancellationToken cancellationToken) =>
+        (await AddMissingAsync(studentId, cancellationToken)).Count;
+
+    /// <summary>Adds a pending certificate for each one earned and not given yet, and returns them.</summary>
+    public async Task<IReadOnlyList<CertificateCandidate>> AddMissingAsync(Guid? studentId, CancellationToken cancellationToken)
     {
         var eligible = (await certificates.GetEligibleAsync(studentId, cancellationToken)).ToList();
         eligible.AddRange(await FinishedLevelsAsync(studentId, cancellationToken));
-        if (eligible.Count == 0) return 0;
+        if (eligible.Count == 0) return eligible;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var ids = new CredentialIds(certificates);
@@ -188,7 +192,7 @@ public sealed class TrackCertificateScanner(
                 c.Kind == TrackCertificateKind.CourseLevel ? CertificateTitles.ForLevel(c.ModuleTitle!, c.Level!.Value) : CertificateTitles.For(c.Kind, c.TrackName, c.ProjectTitle),
                 await ids.NewAsync(cancellationToken), now, c.SquadId, c.Score, c.ModuleId, c.Level));
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return eligible.Count;
+        return eligible;
     }
 
     /// <summary>

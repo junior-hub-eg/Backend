@@ -378,7 +378,7 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     {
         var token = await AdminTokenAsync();
         var roles = (await (await _client.GetAsync("/api/v1/admin/roles", token)).JsonAsync()).EnumerateArray().ToList();
-        var role = roles.First();
+        var role = roles.First(r => r.GetProperty("name").GetString() != "System Admin");
         var id = role.GetProperty("id").GetGuid();
         var meta = role.GetProperty("meta").GetString();
 

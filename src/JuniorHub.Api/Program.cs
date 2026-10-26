@@ -72,7 +72,11 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()
     .AllowCredentials()));
 
-builder.Services.AddControllers(options => options.Filters.Add<RequireTrackFilter>())
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<RequireTrackFilter>();
+        options.Filters.Add<AdminPermissionFilter>();
+    })
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = context =>
         Error.Validation(context.ModelState

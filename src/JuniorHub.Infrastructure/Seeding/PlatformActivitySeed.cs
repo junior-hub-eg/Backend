@@ -439,7 +439,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         foreach (var (squad, i) in squads.Select((q, i) => (q, i)))
         {
             if (drafted.Contains((squad.Id, squad.MonitorId!.Value))) continue;
-            var draft = new SquadReviewDraft(squad.Id, squad.MonitorId.Value) { Id = SeedIds.For("review-draft", squad.Id.ToString()) };
+            var draft = new SquadReviewDraft(squad.Id, squad.MonitorId.Value) { Id = SeedIds.For("review-draft", $"{squad.Id}/{squad.MonitorId}") };
             draft.Save(i % 2 == 0 ? ReviewDecision.Approved : null,
                 i % 2 == 0 ? "The app works end to end and the design is consistent. Small fixes left in the README." : "Checked the links so far. Still need to try the mobile screens.",
                 _now.AddHours(-2 - i));

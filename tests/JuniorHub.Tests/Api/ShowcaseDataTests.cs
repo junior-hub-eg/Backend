@@ -75,12 +75,15 @@ public sealed class ShowcaseDataTests
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        // First filled before the mentor was listed, as on the live server: the squads given to them then get their own rows.
+        await Service(db, [], scope.ServiceProvider.GetRequiredService<IPasswordHasher>()).FillAsync();
         await Service(db, [RealMentorEmail], scope.ServiceProvider.GetRequiredService<IPasswordHasher>()).FillAsync();
         var mentorId = await db.Users.Where(u => u.Email == RealMentorEmail).Select(u => u.Id).SingleAsync();
 
         Assert.True(await db.MentorStudentNotes.AnyAsync(n => n.MentorId == mentorId));
         Assert.True(await db.MentorAnnouncements.AnyAsync(a => a.MentorId == mentorId && a.SentUtc != null));
         Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == mentorId));
+        Assert.True(await db.SquadReviewDrafts.AnyAsync(d => d.MentorId == mentorId));
         Assert.False(await db.MentorTimeOffs.AnyAsync(t => t.MentorId == mentorId));
         Assert.False(await db.MentorTrackRequests.AnyAsync(r => r.MentorId == mentorId));
         var demo = await db.Users.Where(u => u.Email.EndsWith("@" + DemoSeedBuilder.EmailDomain)).Select(u => u.Id).ToListAsync();

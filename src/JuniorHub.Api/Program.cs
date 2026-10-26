@@ -153,6 +153,17 @@ if (args.Contains("seed") || args.Contains("reset"))
     return;
 }
 
+// dotnet run --project src/JuniorHub.Api -- showcase
+//   Adds the showcase data (demo schools, their history and the platform's activity) where it is missing, then stops.
+if (args.Contains("showcase"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var started = TimeProvider.System.GetTimestamp();
+    await scope.ServiceProvider.GetRequiredService<ShowcaseDataService>().FillAsync();
+    app.Logger.LogInformation("Showcase data filled in {Seconds:0.0} s.", TimeProvider.System.GetElapsedTime(started).TotalSeconds);
+    return;
+}
+
 // With Database:MigrateOnStartup (on in Production, 26 Oct 2026) the API brings the database schema up to date itself
 // before anything reads it, so a deploy does not run new code against old tables. A database that has tables but no
 // migration history was not made by these migrations: it is left alone. A failure is logged and the site still starts.

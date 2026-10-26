@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<Admin.ChangeStudentMentorHandler>();
         services.AddScoped<Admin.GetAdminSquadsHandler>();
         services.AddScoped<Admin.GetAdminProjectsHandler>();
+        services.AddScoped<GetMyProjectBriefHandler>();
         services.AddScoped<Admin.GetAdminProjectHandler>();
         services.AddScoped<Admin.CreateAdminProjectHandler>();
         services.AddScoped<Admin.UpdateAdminProjectHandler>();

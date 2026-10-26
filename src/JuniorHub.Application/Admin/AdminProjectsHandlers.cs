@@ -26,19 +26,37 @@ internal static class AdminProjectErrors
 /// <param name="Links">The links prepared for its squads: chat, meeting, Figma, ...</param>
 public sealed record AdminProjectDto(
     Guid Id, string Title, string Description, string? LogoUrl, TrackLevel Level, string Seats, int TeamSize, int DurationWeeks,
-    int Squads, int ActiveSquads, DateTime CreatedUtc, IReadOnlyList<ProjectLinkDto> Links)
+    int Squads, int ActiveSquads, DateTime CreatedUtc, IReadOnlyList<ProjectLinkDto> Links, ProjectBriefFields Brief,
+    IReadOnlyList<RequiredLinksDto> RequiredLinks)
 {
-    public static AdminProjectDto From(ProjectRow row) => new(
-        row.Project.Id, row.Project.Title, row.Project.Description, row.Project.LogoUrl, row.Project.Level, row.Project.Seats,
-        row.Project.TeamSize, row.Project.DurationWeeks, row.Squads, row.ActiveSquads, row.Project.CreatedUtc,
-        ProjectLinkDto.From(row.Project.Links));
+    public static AdminProjectDto From(ProjectRow row)
+    {
+        var p = row.Project;
+        return new(
+            p.Id, p.Title, p.Description, p.LogoUrl, p.Level, p.Seats, p.TeamSize, p.DurationWeeks, row.Squads, row.ActiveSquads,
+            p.CreatedUtc, ProjectLinkDto.From(p.Links),
+            new ProjectBriefFields(p.Problem, p.Goals, p.TargetUsers, p.UseCases, p.Requirements, p.Deliverables, p.AcceptanceCriteria),
+            Squad.ParseSeats(p.Seats).Keys.Select(role => new RequiredLinksDto(role, p.RequiredLinksFor(role))).ToList());
+    }
 }
+
+/// <summary>The PRD of a project (27 Oct 2026); the list fields have one item per line.</summary>
+/// <param name="Problem">The problem it solves and what it is.</param>
+/// <param name="Requirements">User stories, for example "As a student I can post a lost item".</param>
+public sealed record ProjectBriefFields(
+    string? Problem, string? Goals, string? TargetUsers, string? UseCases, string? Requirements, string? Deliverables,
+    string? AcceptanceCriteria);
+
+/// <summary>The links a member of the role submits: Figma, GitHub, LiveSite, Api, Demo, TestReport or Other.</summary>
+public sealed record RequiredLinksDto(SquadRole Role, IReadOnlyList<WorkLinkKind> Kinds);
 
 /// <param name="LogoUrl">A link, a site path or a data:image URL (PNG, JPEG, WebP or GIF); empty for none.</param>
 /// <param name="Links">Every link of the project, in order; they replace the ones it had.</param>
+/// <param name="Brief">The PRD sections; null leaves them empty.</param>
+/// <param name="RequiredLinks">The links each role submits; a role left out submits its usual links.</param>
 public sealed record SaveProjectRequest(
     string? Title, string? Description, string? LogoUrl, TrackLevel Level, string? Seats, int DurationWeeks,
-    IReadOnlyList<ProjectLinkInput>? Links = null);
+    IReadOnlyList<ProjectLinkInput>? Links = null, ProjectBriefFields? Brief = null, IReadOnlyList<RequiredLinksDto>? RequiredLinks = null);
 
 /// <param name="Kind">Chat, Meeting, Figma, GitHub, Drive, Docs or Other (the default).</param>
 public sealed record ProjectLinkInput(ProjectLinkKind? Kind, string? Label, string? Url);
@@ -65,6 +83,18 @@ public sealed class SaveProjectRequestValidator : AbstractValidator<SaveProjectR
             .WithMessage($"A team has at most {MaxTeamSize} students.");
         RuleFor(x => x.DurationWeeks).InclusiveBetween(1, MaxDurationWeeks).WithMessage($"Use 1 to {MaxDurationWeeks} weeks.");
         RuleFor(x => x.LogoUrl).Must(IsLogo).WithMessage("Use an image link or a PNG, JPEG, WebP or GIF of up to 100 KB.");
+        RuleFor(x => x.Brief!.Problem).MaximumLength(Project.TextMaxLength).When(x => x.Brief is not null);
+        RuleFor(x => x.Brief!.Goals).MaximumLength(Project.TextMaxLength).When(x => x.Brief is not null);
+        RuleFor(x => x.Brief!.TargetUsers).MaximumLength(Project.TextMaxLength).When(x => x.Brief is not null);
+        RuleFor(x => x.Brief!.UseCases).MaximumLength(Project.ListMaxLength).When(x => x.Brief is not null);
+        RuleFor(x => x.Brief!.Requirements).MaximumLength(Project.ListMaxLength).When(x => x.Brief is not null);
+        RuleFor(x => x.Brief!.Deliverables).MaximumLength(Project.TextMaxLength).When(x => x.Brief is not null);
+        RuleFor(x => x.Brief!.AcceptanceCriteria).MaximumLength(Project.TextMaxLength).When(x => x.Brief is not null);
+        RuleForEach(x => x.RequiredLinks).ChildRules(link =>
+        {
+            link.RuleFor(l => l.Role).IsInEnum();
+            link.RuleForEach(l => l.Kinds).IsInEnum();
+        });
         RuleFor(x => x.Links).Must(l => l is null || l.Count <= ProjectLink.MaxPerProject)
             .WithMessage($"A project has at most {ProjectLink.MaxPerProject} links.");
         RuleForEach(x => x.Links).ChildRules(link =>
@@ -119,6 +149,7 @@ public sealed class CreateAdminProjectHandler(
             CreatedUtc = clock.GetUtcNow().UtcDateTime,
         };
         ProjectLinks.Set(project, request.Links);
+        ProjectBrief.Set(project, request);
         projects.Add(project);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return AdminProjectDto.From(new ProjectRow(project, 0, 0));
@@ -149,6 +180,7 @@ public sealed class UpdateAdminProjectHandler(IValidator<SaveProjectRequest> val
         project.DurationWeeks = request.DurationWeeks;
         projects.RemoveLinks(project);
         ProjectLinks.Set(project, request.Links);
+        ProjectBrief.Set(project, request);
         foreach (var squad in active)
         {
             squad.ProjectTitle = project.Title;
@@ -157,6 +189,26 @@ public sealed class UpdateAdminProjectHandler(IValidator<SaveProjectRequest> val
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return AdminProjectDto.From((await projects.GetAsync(id, cancellationToken))!);
     }
+}
+
+internal static class ProjectBrief
+{
+    public static void Set(Project project, SaveProjectRequest request)
+    {
+        var brief = request.Brief;
+        project.Problem = brief?.Problem?.Trim() ?? "";
+        project.Goals = Clean(brief?.Goals);
+        project.TargetUsers = Clean(brief?.TargetUsers);
+        project.UseCases = Clean(brief?.UseCases);
+        project.Requirements = Clean(brief?.Requirements);
+        project.Deliverables = Clean(brief?.Deliverables);
+        project.AcceptanceCriteria = Clean(brief?.AcceptanceCriteria);
+        project.RequiredLinks = Project.FormatRequiredLinks(
+            (request.RequiredLinks ?? []).GroupBy(l => l.Role).ToDictionary(g => g.Key, g => (IReadOnlyList<WorkLinkKind>)g.SelectMany(l => l.Kinds).ToList()));
+    }
+
+    /// <summary>One item per line, without empty lines.</summary>
+    private static string Clean(string? list) => string.Join("\n", Project.Lines(list ?? ""));
 }
 
 internal static class ProjectLinks

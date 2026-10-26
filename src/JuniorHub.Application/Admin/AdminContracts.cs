@@ -4,9 +4,9 @@ namespace JuniorHub.Application.Admin;
 
 // ---------- Dashboard ----------
 
-/// <param name="ActiveStudents">Students with activity in the last 7 days.</param>
-/// <param name="ActiveStudentsLastWeek">Students with activity in the 7 days before that.</param>
-/// <param name="ActiveStudentsChangePercent">Change against last week; null when last week had nobody.</param>
+/// <param name="ActiveStudents">Students with activity in the chosen period (7 days by default).</param>
+/// <param name="ActiveStudentsLastWeek">Students with activity in the same number of days before that.</param>
+/// <param name="ActiveStudentsChangePercent">Change against the period before; null when it had nobody.</param>
 /// <param name="PendingReviews">Squad projects submitted and waiting for the monitor's review.</param>
 /// <param name="AverageSquadSize">Current members per squad that has members.</param>
 public sealed record AdminOverviewDto(
@@ -22,7 +22,7 @@ public sealed record AdminOverviewDto(
     AdminLevelsDto Levels,
     int PendingApprovals = 0);
 
-/// <summary>One of the last 7 days, oldest first.</summary>
+/// <summary>One day of the chosen period, oldest first.</summary>
 public sealed record AdminActivityDayDto(DateOnly Date, int LessonsPassed, int TasksDone);
 
 /// <summary>Active student tracks by level.</summary>

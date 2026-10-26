@@ -3650,6 +3650,13 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("Level")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid?>("ModuleId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("RequestedUtc")
                         .HasColumnType("datetime2");
 
@@ -3695,6 +3702,8 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CredentialId")
                         .IsUnique();
+
+                    b.HasIndex("ModuleId");
 
                     b.HasIndex("SquadId");
 
@@ -4835,6 +4844,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackCertificate", b =>
                 {
+                    b.HasOne("JuniorHub.Domain.Learning.Module", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("JuniorHub.Domain.Interns.Squad", null)
                         .WithMany()
                         .HasForeignKey("SquadId")

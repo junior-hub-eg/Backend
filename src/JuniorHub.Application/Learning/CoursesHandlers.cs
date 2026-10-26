@@ -124,7 +124,8 @@ public sealed class SubmitLevelExamHandler(
     ILevelExams exams,
     IUnitOfWork unitOfWork,
     IXpRules xpRules,
-    TimeProvider clock)
+    TimeProvider clock,
+    Certificates.TrackCertificateScanner? certificates = null)
 {
     public async Task<Result<LevelExamResultDto>> HandleAsync(
         string code, Guid courseId, TrackLevel level, QuizAnswersRequest request, CancellationToken cancellationToken)
@@ -154,6 +155,8 @@ public sealed class SubmitLevelExamHandler(
         }
         student.RecordLearningDay(SchoolCalendar.Today(clock));
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        // A passed exam finishes the level: its certificate waits for the admin's approval.
+        if (attempt.Passed && certificates is not null) await certificates.TryScanAsync(student.Id, cancellationToken);
 
         return new LevelExamResultDto(attempt.Score, attempt.Total, attempt.Passed, xpAwarded, student.TotalXp, results);
     }

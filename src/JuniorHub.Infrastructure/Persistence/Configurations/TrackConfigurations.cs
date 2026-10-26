@@ -133,6 +133,7 @@ internal sealed class TrackCertificateConfiguration : IEntityTypeConfiguration<T
         builder.HasOne<JuniorHub.Domain.People.Student>().WithMany().HasForeignKey(x => x.StudentId);
         builder.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId);
         builder.HasOne<JuniorHub.Domain.Interns.Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<JuniorHub.Domain.Learning.Module>().WithMany().HasForeignKey(x => x.ModuleId);
 
         builder.HasIndex(x => x.CredentialId).IsUnique();
         builder.HasIndex(x => new { x.StudentId, x.TrackId, x.Kind });

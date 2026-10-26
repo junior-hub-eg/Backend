@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using JuniorHub.Domain.Common;
+using JuniorHub.Domain.Enums;
 
 namespace JuniorHub.Domain.Tracks;
 
@@ -10,6 +11,9 @@ public enum TrackCertificateKind
 
     /// <summary>The student's squad project was completed.</summary>
     Capstone,
+
+    /// <summary>One level of a course is finished: its lessons are done and its exam is passed (26 Oct 2026).</summary>
+    CourseLevel,
 }
 
 public enum TrackCertificateStatus
@@ -35,8 +39,10 @@ public sealed partial class TrackCertificate : Entity
 
     public TrackCertificate(
         Guid studentId, Guid trackId, TrackCertificateKind kind, string title, string credentialId, DateTime requestedUtc,
-        Guid? squadId = null, decimal? score = null)
+        Guid? squadId = null, decimal? score = null, Guid? moduleId = null, TrackLevel? level = null)
     {
+        if (kind == TrackCertificateKind.CourseLevel && (moduleId is null || level is null))
+            throw new ArgumentException("A course level certificate needs its course and level.", nameof(moduleId));
         if (!CredentialFormat().IsMatch(credentialId))
             throw new ArgumentException("Credential id must look like JH-CRT-XXXXXX.", nameof(credentialId));
         if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("Title is required.", nameof(title));
@@ -49,6 +55,8 @@ public sealed partial class TrackCertificate : Entity
         RequestedUtc = requestedUtc;
         SquadId = squadId;
         Score = score;
+        ModuleId = moduleId;
+        Level = level;
         Status = TrackCertificateStatus.Pending;
     }
 
@@ -70,7 +78,13 @@ public sealed partial class TrackCertificate : Entity
     /// <summary>The squad of a capstone certificate.</summary>
     public Guid? SquadId { get; private set; }
 
-    /// <summary>The track progress (percent) or the project's score, when known.</summary>
+    /// <summary>The course (a track's module, for example HTML) of a course level certificate.</summary>
+    public Guid? ModuleId { get; private set; }
+
+    /// <summary>The finished level of a course level certificate.</summary>
+    public TrackLevel? Level { get; private set; }
+
+    /// <summary>The track progress, the project's score or the level exam's score (percent), when known.</summary>
     public decimal? Score { get; private set; }
     public string? SignerName { get; private set; }
     public string? SignerTitle { get; private set; }

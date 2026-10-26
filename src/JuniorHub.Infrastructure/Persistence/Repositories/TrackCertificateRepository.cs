@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JuniorHub.Infrastructure.Persistence.Repositories;
 
-/// <summary>Track completion and capstone certificates (admin certificates, 26 Oct 2026).</summary>
+/// <summary>Track completion, capstone and course level certificates (admin certificates, 26 Oct 2026).</summary>
 internal sealed class TrackCertificateRepository(JuniorHubDbContext db) : ITrackCertificateRepository
 {
     private sealed class Row
@@ -25,6 +25,10 @@ internal sealed class TrackCertificateRepository(JuniorHubDbContext db) : ITrack
 
     private async Task<List<AdminCertificateDto>> ToDtosAsync(List<Row> rows, CancellationToken cancellationToken)
     {
+        var moduleIds = rows.Where(r => r.Certificate.ModuleId != null).Select(r => r.Certificate.ModuleId!.Value).Distinct().ToList();
+        var courses = moduleIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Modules.AsNoTracking().Where(m => moduleIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Title, cancellationToken);
         var squadIds = rows.Where(r => r.Certificate.SquadId != null).Select(r => r.Certificate.SquadId!.Value).Distinct().ToList();
         var squads = squadIds.Count == 0
             ? new Dictionary<Guid, string>()
@@ -34,7 +38,8 @@ internal sealed class TrackCertificateRepository(JuniorHubDbContext db) : ITrack
             var c = r.Certificate;
             return new AdminCertificateDto(c.Id, c.StudentId, r.StudentName, r.PhotoUrl, c.TrackId, r.TrackCode, r.TrackName, c.Kind.ToString(), c.Title,
                 c.CredentialId, c.Status.ToString(), c.RequestedUtc, c.IssuedUtc, c.RevokedUtc, c.RevokeReason, c.Score, c.SquadId,
-                c.SquadId is { } q ? squads.GetValueOrDefault(q) : null, c.SignerName, c.SignerTitle);
+                c.SquadId is { } q ? squads.GetValueOrDefault(q) : null, c.SignerName, c.SignerTitle,
+                c.ModuleId is { } m ? courses.GetValueOrDefault(m) : null, c.Level?.ToString());
         }).ToList();
     }
 
@@ -169,6 +174,53 @@ internal sealed class TrackCertificateRepository(JuniorHubDbContext db) : ITrack
 
     /// <summary>Review scores go from 1 to 5; certificates show percent.</summary>
     private static decimal? ScorePercent(decimal? score) => score is { } s ? Math.Round(s * 20m, 1) : null;
+
+    public async Task<IReadOnlyList<CourseLevelProgress>> GetCourseLevelProgressAsync(Guid? studentId, CancellationToken cancellationToken)
+    {
+        // The lessons of each course level.
+        var levels = await db.Lessons.AsNoTracking()
+            .GroupBy(l => new { l.ModuleId, l.Level }).Select(g => new { g.Key.ModuleId, g.Key.Level, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var lessonCounts = levels.ToDictionary(x => (x.ModuleId, x.Level), x => x.Count);
+
+        // What each student finished in each course level they started.
+        var doneQuery = db.LessonProgress.AsNoTracking().Where(p => p.CompletedUtc != null);
+        if (studentId is { } one) doneQuery = doneQuery.Where(p => p.StudentId == one);
+        var done = await doneQuery
+            .Join(db.Lessons, p => p.LessonId, l => l.Id, (p, l) => new { p.StudentId, l.ModuleId, l.Level })
+            .GroupBy(x => new { x.StudentId, x.ModuleId, x.Level })
+            .Select(g => new { g.Key.StudentId, g.Key.ModuleId, g.Key.Level, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        if (done.Count == 0) return [];
+
+        var students = done.Select(d => d.StudentId).Distinct().ToList();
+        var exams = (await db.LevelExamAttempts.AsNoTracking()
+                .Where(a => a.Passed && students.Contains(a.StudentId))
+                .Select(a => new { a.StudentId, a.ModuleId, a.Level, a.Score, a.Total })
+                .ToListAsync(cancellationToken))
+            .GroupBy(a => (a.StudentId, a.ModuleId, a.Level))
+            .ToDictionary(g => g.Key, g => g.Max(a => Math.Round(a.Score * 100m / a.Total, 1)));
+        var issued = (await db.TrackCertificates.AsNoTracking()
+                .Where(c => c.Kind == TrackCertificateKind.CourseLevel && students.Contains(c.StudentId))
+                .Select(c => new { c.StudentId, c.ModuleId, c.Level })
+                .ToListAsync(cancellationToken))
+            .Select(c => (c.StudentId, c.ModuleId!.Value, c.Level!.Value)).ToHashSet();
+        var modules = await db.Modules.AsNoTracking()
+            .Select(m => new { m.Id, m.Title, m.TrackId, TrackName = m.Track.Name })
+            .ToDictionaryAsync(m => m.Id, cancellationToken);
+
+        return done
+            .Where(d => modules.ContainsKey(d.ModuleId))
+            .Select(d =>
+            {
+                var m = modules[d.ModuleId];
+                return new CourseLevelProgress(d.StudentId, m.TrackId, m.TrackName, d.ModuleId, m.Title, d.Level,
+                    lessonCounts.GetValueOrDefault((d.ModuleId, d.Level)), d.Count,
+                    exams.TryGetValue((d.StudentId, d.ModuleId, d.Level), out var score) ? score : null,
+                    issued.Contains((d.StudentId, d.ModuleId, d.Level)));
+            })
+            .ToList();
+    }
 
     public async Task<CertificateTrackRef?> GetTrackAsync(string code, CancellationToken cancellationToken)
     {

@@ -73,8 +73,6 @@ public sealed class GrammarTopicEntry : Entity
     /// <summary>Comma separated, for example "فعل ناسخ,اسم كان,خبر كان".</summary>
     public string Roles { get; set; } = "";
     public string? VideoUrl { get; set; }
-    /// <summary>A short vertical video of the topic (a YouTube Short or a TikTok), shown next to the lesson video.</summary>
-    public string? ShortVideoUrl { get; set; }
     /// <summary>JSON array of short notes shown under the video ("ملاحظات مهمة").</summary>
     public string NotesJson { get; set; } = "[]";
     public int Order { get; set; }

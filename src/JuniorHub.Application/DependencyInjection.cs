@@ -369,6 +369,13 @@ public static class DependencyInjection
         services.AddScoped<MentorArea.SetMentorCapacityHandler>();
         services.AddScoped<MentorArea.SquadSubmittedNotifier>();
 
+        // Scheduled report emails for admins, mentors and teachers (26 Oct 2026).
+        services.AddScoped<Reports.GetReportScheduleHandler>();
+        services.AddScoped<Reports.UpdateReportScheduleHandler>();
+        services.AddScoped<Reports.SendReportNowHandler>();
+        services.AddScoped<Reports.ReportMailer>();
+        services.AddScoped<Reports.DueReportSender>();
+
         return services;
     }
 }

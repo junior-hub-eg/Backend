@@ -4314,6 +4314,55 @@ BEGIN
     VALUES (N'20261026142058_AddReportSchedules', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026150759_AddRolePermissionActions'
+)
+BEGIN
+    ALTER TABLE [jh].[RolePermissions] ADD [CanApprove] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026150759_AddRolePermissionActions'
+)
+BEGIN
+    ALTER TABLE [jh].[RolePermissions] ADD [CanCreate] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026150759_AddRolePermissionActions'
+)
+BEGIN
+    ALTER TABLE [jh].[RolePermissions] ADD [CanExport] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026150759_AddRolePermissionActions'
+)
+BEGIN
+    EXEC(N'UPDATE [jh].[RolePermissions] SET [CanCreate] = [CanEdit];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026150759_AddRolePermissionActions'
+)
+BEGIN
+    EXEC(N'UPDATE p SET [CanView] = 1, [CanCreate] = 1, [CanEdit] = 1, [CanDelete] = 1, [CanApprove] = 1, [CanExport] = 1 FROM [jh].[RolePermissions] p JOIN [jh].[Roles] r ON r.[Id] = p.[RoleId] WHERE r.[IsSystemRole] = 1 AND r.[Name] = N''System Admin'';');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026150759_AddRolePermissionActions'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026150759_AddRolePermissionActions', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

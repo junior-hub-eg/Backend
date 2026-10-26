@@ -35,10 +35,11 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                 defaultValue: false);
 
             // Before, Edit covered adding too; the System Admin role always has every action.
-            migrationBuilder.Sql("UPDATE [jh].[RolePermissions] SET [CanCreate] = [CanEdit];");
+            // EXEC so the idempotent script (migrations_update.sql) compiles before the columns exist.
+            migrationBuilder.Sql("EXEC(N'UPDATE [jh].[RolePermissions] SET [CanCreate] = [CanEdit];');");
             migrationBuilder.Sql(
-                "UPDATE p SET [CanView] = 1, [CanCreate] = 1, [CanEdit] = 1, [CanDelete] = 1, [CanApprove] = 1, [CanExport] = 1 " +
-                "FROM [jh].[RolePermissions] p JOIN [jh].[Roles] r ON r.[Id] = p.[RoleId] WHERE r.[IsSystemRole] = 1 AND r.[Name] = N'System Admin';");
+                "EXEC(N'UPDATE p SET [CanView] = 1, [CanCreate] = 1, [CanEdit] = 1, [CanDelete] = 1, [CanApprove] = 1, [CanExport] = 1 " +
+                "FROM [jh].[RolePermissions] p JOIN [jh].[Roles] r ON r.[Id] = p.[RoleId] WHERE r.[IsSystemRole] = 1 AND r.[Name] = N''System Admin'';');");
         }
 
         /// <inheritdoc />

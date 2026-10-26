@@ -15,7 +15,8 @@ namespace JuniorHub.Application.Admin;
 /// <summary>Data for the admin pages (23 Oct 2026). Reads return the page DTOs; writes load tracked entities.</summary>
 public interface IAdminRepository
 {
-    Task<AdminOverviewDto> GetOverviewAsync(DateTime nowUtc, CancellationToken cancellationToken);
+    /// <param name="days">The period the dashboard shows: its daily activity, and active students against the period before.</param>
+    Task<AdminOverviewDto> GetOverviewAsync(DateTime nowUtc, int days, CancellationToken cancellationToken);
     Task<AdminReportDto> GetReportAsync(ReportPeriod period, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminStudentDto>> GetStudentsAsync(DateTime nowUtc, CancellationToken cancellationToken);
     Task<AdminStudentDetailDto?> GetStudentAsync(Guid studentId, DateTime nowUtc, CancellationToken cancellationToken);
@@ -117,10 +118,18 @@ public static class AdminErrors
     public static readonly Error NotTheOwner = new("NOT_THE_OWNER", "Only the main admin can manage admins.", ErrorType.Forbidden);
 }
 
+/// <summary>The dashboard for the last 7, 14, 30 or 90 days (7 by default; other values are refused).</summary>
 public sealed class GetAdminOverviewHandler(IAdminRepository admin, TimeProvider clock)
 {
-    public async Task<Result<AdminOverviewDto>> HandleAsync(CancellationToken cancellationToken) =>
-        await admin.GetOverviewAsync(clock.GetUtcNow().UtcDateTime, cancellationToken);
+    public static readonly int[] Periods = [7, 14, 30, 90];
+
+    public async Task<Result<AdminOverviewDto>> HandleAsync(CancellationToken cancellationToken, int? days = null)
+    {
+        var period = days ?? 7;
+        if (!Periods.Contains(period))
+            return new Error("INVALID_PERIOD", "Choose 7, 14, 30 or 90 days.", ErrorType.Validation);
+        return await admin.GetOverviewAsync(clock.GetUtcNow().UtcDateTime, period, cancellationToken);
+    }
 }
 
 public sealed class GetAdminStudentsHandler(IAdminRepository admin, TimeProvider clock)

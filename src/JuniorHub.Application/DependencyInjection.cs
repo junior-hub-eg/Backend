@@ -93,6 +93,8 @@ public static class DependencyInjection
         services.AddScoped<Teachers.UpdateClassHandler>();
         services.AddScoped<Teachers.RenewClassCodeHandler>();
         services.AddScoped<Teachers.AddClassHandler>();
+        services.AddScoped<Teachers.AddClassStudentHandler>();
+        services.AddScoped<Teachers.SendClassInviteHandler>();
         services.AddScoped<Teachers.RemoveClassHandler>();
         services.AddScoped<Teachers.DecideJoinRequestHandler>();
         services.AddScoped<Teachers.RemoveClassStudentHandler>();
@@ -213,6 +215,9 @@ public static class DependencyInjection
         // Review notes of 25 Oct 2026
         services.AddScoped<Admin.GetMentorChangeRequestsHandler>();
         services.AddScoped<Admin.ApproveMentorChangeHandler>();
+        services.AddScoped<Learning.GetTrackChangeRequestsHandler>();
+        services.AddScoped<Learning.ApproveTrackChangeHandler>();
+        services.AddScoped<Learning.RejectTrackChangeHandler>();
         services.AddScoped<Admin.RejectMentorChangeHandler>();
         services.AddScoped<GetStudentsWithoutMentorHandler>();
         services.AddScoped<GetUnassignedForMentorHandler>();

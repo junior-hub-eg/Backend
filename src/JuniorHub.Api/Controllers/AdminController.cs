@@ -20,8 +20,8 @@ public sealed class AdminController : ControllerBase
     /// <summary>The dashboard: active students, reviews waiting, squads without a monitor, last 7 days and levels.</summary>
     [HttpGet("overview")]
     [ProducesResponseType<AdminOverviewDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Overview([FromServices] GetAdminOverviewHandler handler, CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+    public async Task<IActionResult> Overview([FromQuery] int? days, [FromServices] GetAdminOverviewHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken, days)).ToActionResult(this);
 
     /// <summary>Every student with the track in focus, the current squad and a status.</summary>
     [HttpGet("students")]

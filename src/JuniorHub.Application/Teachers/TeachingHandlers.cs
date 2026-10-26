@@ -22,6 +22,10 @@ public static class TeachingErrors
     public static readonly Error ClassExists = new("CLASS_EXISTS", "This grade already has a class with this name.", ErrorType.Conflict);
     public static readonly Error ClassNotEmpty = new("CLASS_NOT_EMPTY",
         "This class has students, assignments or lessons. Only an empty class can be removed.", ErrorType.Conflict);
+    public static readonly Error StudentAlreadyInClass = new("STUDENT_ALREADY_IN_CLASS", "This student is already in the class.", ErrorType.Conflict);
+    public static readonly Error NoStudentAccount = new("STUDENT_ACCOUNT_NOT_FOUND",
+        "No student account uses this email. Send them the invite link instead.", ErrorType.NotFound);
+    public static readonly Error InviteNotSent = new("INVITE_NOT_SENT", "We couldn't send the email. Copy the link and send it yourself.", ErrorType.Unavailable);
     public static readonly Error QuestionNotFound = new("QUESTION_NOT_FOUND", "We could not find this question.", ErrorType.NotFound);
 
     public static Error NotYourSubject(string field) =>
@@ -292,6 +296,97 @@ public sealed class RemoveClassHandler(TeacherScopeLoader scopes, ITeachingRepos
         teaching.RemoveClass((await teaching.FindClassAsync(classId, cancellationToken))!);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return true;
+    }
+}
+
+internal static class ClassInvites
+{
+    public static string Link(SiteOptions site, SchoolClass c) => $"{site.FrontendUrl.TrimEnd('/')}/join/{c.JoinCode}";
+
+    public static Error? Email(string? email, out string clean)
+    {
+        clean = (email ?? "").Trim().ToLowerInvariant();
+        return clean.Length is > 3 and <= 200 && System.Net.Mail.MailAddress.TryCreate(clean, out _)
+            ? null
+            : Error.Validation(new Dictionary<string, string[]> { ["email"] = ["Write a valid email address."] });
+    }
+}
+
+/// <summary>
+/// POST teacher/classes/{id}/students: adds a student account to the class by its email, at once (no request to accept);
+/// the student is notified.
+/// </summary>
+public sealed class AddClassStudentHandler(
+    TeacherScopeLoader scopes, ITeachingRepository teaching, Auth.IUserRepository users, IUnitOfWork unitOfWork, TimeProvider clock,
+    Platform.NotificationService notifications)
+{
+    public async Task<Result<TeacherClassDetailDto>> HandleAsync(Guid classId, AddClassStudentRequest request, CancellationToken cancellationToken)
+    {
+        if (ClassInvites.Email(request.Email, out var email) is { } invalid) return invalid;
+        var scope = await scopes.LoadAsync(cancellationToken);
+        if (!scope.IsSuccess) return scope.Error!;
+        if (scope.Value!.Class(classId) is null) return TeachingErrors.ClassNotFound;
+        var user = await users.FindByEmailAsync(email, cancellationToken);
+        if (user is null || user.Role != UserRole.Student || await teaching.GetStudentAsync(user.Id, cancellationToken) is null)
+            return TeachingErrors.NoStudentAccount;
+
+        var c = (await teaching.FindClassAsync(classId, cancellationToken))!;
+        var roster = await teaching.GetRosterAsync([ClassKey.Of(c)], cancellationToken);
+        if (roster.Any(r => r.StudentId == user.Id)) return TeachingErrors.StudentAlreadyInClass;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var membership = await teaching.FindMembershipAsync(classId, user.Id, cancellationToken);
+        if (membership is null) teaching.Add(new ClassMembership(classId, user.Id, ClassMembershipStatus.Active, now));
+        else membership.AskAgain(autoAccept: true, now);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var teacherName = scope.Value.Teacher.User.FullName;
+        await notifications.SendAsync(user.Id, NotificationType.TeacherMessage, "/learner/dashboard", c.Name,
+            $"{teacherName} أضافك إلى فصل {c.Name}", $"{teacherName} added you to class {c.Name}", cancellationToken);
+        return await GetTeacherClassHandler.Detail(teaching, scope.Value.Teacher, c, now, cancellationToken);
+    }
+}
+
+/// <summary>
+/// POST teacher/classes/{id}/invite: emails the class's invite link; a student who already has an account is also
+/// notified. The link opens the website's join page with the class code.
+/// </summary>
+public sealed class SendClassInviteHandler(
+    TeacherScopeLoader scopes, Auth.IUserRepository users, IEmailSender email,
+    Microsoft.Extensions.Options.IOptions<SiteOptions> site, Platform.NotificationService notifications)
+{
+    public async Task<Result<ClassInviteSentDto>> HandleAsync(Guid classId, SendClassInviteRequest request, CancellationToken cancellationToken)
+    {
+        if (ClassInvites.Email(request.Email, out var to) is { } invalid) return invalid;
+        var scope = await scopes.LoadAsync(cancellationToken);
+        if (!scope.IsSuccess) return scope.Error!;
+        if (scope.Value!.Class(classId) is not { } c) return TeachingErrors.ClassNotFound;
+
+        var link = ClassInvites.Link(site.Value, c);
+        var teacher = scope.Value.Teacher.User.FullName;
+        var school = scope.Value.Teacher.School.Name;
+        var body =
+            $"{teacher} يدعوك للانضمام إلى فصل {c.Name} (الصف {c.Grade}) في {school} على Junior Hub.\n" +
+            $"افتح الرابط ده وسجّل دخولك بحساب الطالب: {link}\n" +
+            $"أو اكتب كود الفصل: {c.JoinCode}\n\n" +
+            $"{teacher} invites you to join class {c.Name} (grade {c.Grade}) at {school} on Junior Hub.\n" +
+            $"Open this link and sign in with your student account: {link}\n" +
+            $"Or enter the class code: {c.JoinCode}";
+        try
+        {
+            await email.SendAsync(new EmailMessage(to, $"دعوة لفصل {c.Name} على Junior Hub", body), cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return TeachingErrors.InviteNotSent;
+        }
+
+        var user = await users.FindByEmailAsync(to, cancellationToken);
+        var hasAccount = user is { Role: UserRole.Student };
+        if (hasAccount)
+            await notifications.SendAsync(user!.Id, NotificationType.TeacherMessage, $"/join/{c.JoinCode}", c.Name,
+                $"{teacher} يدعوك للانضمام إلى فصل {c.Name}", $"{teacher} invites you to join class {c.Name}", cancellationToken);
+        return new ClassInviteSentDto(link, to, hasAccount);
     }
 }
 

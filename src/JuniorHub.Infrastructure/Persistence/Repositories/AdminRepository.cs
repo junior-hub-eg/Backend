@@ -14,16 +14,15 @@ namespace JuniorHub.Infrastructure.Persistence.Repositories;
 /// </summary>
 internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
 {
-    private const int ActivityDays = 7;
 
     // ---------- Dashboard ----------
 
-    public async Task<AdminOverviewDto> GetOverviewAsync(DateTime nowUtc, CancellationToken cancellationToken)
+    public async Task<AdminOverviewDto> GetOverviewAsync(DateTime nowUtc, int days, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(nowUtc);
-        var firstDay = today.AddDays(-(ActivityDays - 1));
+        var firstDay = today.AddDays(-(days - 1));
         var weekStart = firstDay.ToDateTime(TimeOnly.MinValue);
-        var lastWeekStart = weekStart.AddDays(-ActivityDays);
+        var lastWeekStart = weekStart.AddDays(-days);
 
         var totalStudents = await db.Students.CountAsync(cancellationToken);
 
@@ -41,7 +40,7 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
         var lastWeek = events.Where(e => e.CreatedUtc < weekStart).Select(e => e.StudentId)
             .Concat(lessons.Where(l => l.CompletedUtc < weekStart).Select(l => l.StudentId)).Distinct().Count();
 
-        var activity = Enumerable.Range(0, ActivityDays).Select(i =>
+        var activity = Enumerable.Range(0, days).Select(i =>
         {
             var day = firstDay.AddDays(i);
             return new AdminActivityDayDto(

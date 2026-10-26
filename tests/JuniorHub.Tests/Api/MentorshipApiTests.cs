@@ -162,13 +162,11 @@ public sealed class MentorAutoAssignApiTests
             .GetProperty("assignedMentor");
         Assert.Equal("FRONTEND", frontend.GetProperty("trackCode").GetString());
 
-        // A second track gets a mentor of its own; the Frontend mentor stays.
-        var backend = (await (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "BACKEND" })).JsonAsync())
-            .GetProperty("assignedMentor");
-        Assert.Equal("BACKEND", backend.GetProperty("trackCode").GetString());
+        // A second track (approved by the admin) gets a mentor of its own; the Frontend mentor stays.
+        await client.StartTrackAsync(token, "BACKEND");
 
         var mine = await (await client.GetAsync("/api/v1/student/mentor", token)).JsonAsync();
-        Assert.Equal(backend.GetProperty("id").GetGuid(), mine.GetProperty("current").GetProperty("mentor").GetProperty("id").GetGuid()); // the track in focus
+        Assert.Equal("BACKEND", mine.GetProperty("current").GetProperty("mentor").GetProperty("trackCode").GetString()); // the track in focus
         Assert.Equal(["BACKEND", "FRONTEND"],
             mine.GetProperty("currents").EnumerateArray().Select(c => c.GetProperty("mentor").GetProperty("trackCode").GetString()).Order());
 

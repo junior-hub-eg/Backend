@@ -40,6 +40,31 @@ internal static class ApiTestExtensions
         return (await response.JsonAsync()).GetProperty("accessToken").GetString()!;
     }
 
+    /// <summary>
+    /// Starts a track for the student as they would get it: chosen at once, or, when it became a request because they
+    /// learn another track (26 Oct 2026), approved by the admin. Returns the student's choice after it applies.
+    /// </summary>
+    public static async Task<JsonElement> StartTrackAsync(this HttpClient client, string token, string trackCode)
+    {
+        var put = new HttpRequestMessage(HttpMethod.Put, "/api/v1/student/track") { Content = JsonContent.Create(new { trackCode }) };
+        put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var chosen = await (await client.SendAsync(put)).JsonAsync();
+        if (chosen.GetProperty("requestedTrack").ValueKind == JsonValueKind.Null) return chosen;
+
+        var admin = await client.AdminTokenAsync();
+        var code = chosen.GetProperty("requestedTrack").GetString();
+        var requests = await (await client.GetAsync("/api/v1/admin/track-change-requests", admin)).JsonAsync();
+        var id = requests.EnumerateArray().Last(r => r.GetProperty("requestedTrack").GetProperty("code").GetString() == code).GetProperty("id").GetGuid();
+        var approve = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/track-change-requests/{id}/approve") { Content = JsonContent.Create(new { }) };
+        approve.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin);
+        (await client.SendAsync(approve)).EnsureSuccessStatusCode();
+
+        // Choosing it again now only puts it in focus, and returns the usual answer.
+        var again = new HttpRequestMessage(HttpMethod.Put, "/api/v1/student/track") { Content = JsonContent.Create(new { trackCode }) };
+        again.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await (await client.SendAsync(again)).JsonAsync();
+    }
+
     public static async Task<JsonElement> JsonAsync(this HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
 

@@ -50,7 +50,7 @@ public sealed class GetPublicTracksHandler(ILearningRepository learning)
 }
 
 /// <summary>FR-TRK-02: a track's videos with the student's progress, and its quiz without answers.</summary>
-public sealed class GetTrackHandler(ICurrentStudent currentStudent, ILearningRepository learning)
+public sealed class GetTrackHandler(ICurrentStudent currentStudent, ILearningRepository learning, ITrackChangeRequests? requests = null)
 {
     public async Task<Result<TrackDetailDto>> HandleAsync(string code, CancellationToken cancellationToken)
     {
@@ -70,8 +70,9 @@ public sealed class GetTrackHandler(ICurrentStudent currentStudent, ILearningRep
             await learning.HasPassedTrackQuizAsync(currentStudent.Id, track.Id, cancellationToken),
             track.QuizQuestions.OrderBy(q => q.SortOrder).Select(q => new QuizQuestionDto(q.Id, q.Prompt, q.Options)).ToList());
 
+        var requested = requests is not null && (await requests.FindPendingAsync(currentStudent.Id, cancellationToken))?.RequestedTrackId == track.Id;
         return new TrackDetailDto(track.Code, track.Name, track.ShortDescription, track.IconKey, track.HasLessons,
-            learningIds.Contains(track.Id), videos, quiz);
+            learningIds.Contains(track.Id), videos, quiz, requested);
     }
 }
 
@@ -161,7 +162,8 @@ public sealed class SubmitTrackQuizHandler(
 /// <summary>
 /// FR-TRK-05 with several tracks at once (decision of 16 Oct 2026): start learning the track if the student is not
 /// already, and put it in focus. The level comes from the latest interview (Beginner without one). Choosing the track
-/// in focus again changes nothing.
+/// in focus again changes nothing. A student who already learns a track and asks for a new one sends a request the
+/// admin decides on (26 Oct 2026); moving between the tracks they learn needs none.
 /// </summary>
 public sealed class SelectTrackHandler(
     ICurrentStudent currentStudent,
@@ -169,22 +171,49 @@ public sealed class SelectTrackHandler(
     IStudentRepository students,
     IMentorshipRepository mentorship,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    ITrackChangeRequests? requests = null,
+    Admin.AdminNotifier? admins = null)
 {
     public Task<Result<SelectTrackResponse>> HandleAsync(SelectTrackRequest request, CancellationToken cancellationToken) =>
         SelectAsync(request.TrackCode ?? "", null, cancellationToken);
 
     /// <param name="placementLevel">From the placement test: the student's level in this track, replacing any other.</param>
-    public async Task<Result<SelectTrackResponse>> SelectAsync(string trackCode, TrackLevel? placementLevel, CancellationToken cancellationToken)
+    public Task<Result<SelectTrackResponse>> SelectAsync(string trackCode, TrackLevel? placementLevel, CancellationToken cancellationToken) =>
+        SelectForAsync(currentStudent.Id, trackCode, placementLevel, viaRequest: true, cancellationToken);
+
+    /// <param name="viaRequest">True when the student asks: a new track while they learn one becomes a request. False when the admin approved it.</param>
+    public async Task<Result<SelectTrackResponse>> SelectForAsync(
+        Guid studentId, string trackCode, TrackLevel? placementLevel, bool viaRequest, CancellationToken cancellationToken)
     {
         var track = await learning.GetTrackAsync(trackCode, cancellationToken);
         if (track is null) return LearningErrors.TrackNotFound;
-        var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
+        var student = await students.GetWithUserAndSchoolAsync(studentId, cancellationToken);
         if (student is null) return StudentErrors.NotFound;
 
         var active = (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken)).ToList();
         var current = active.FirstOrDefault(t => t.TrackId == track.Id);
         var changed = student.ActiveTrackId != track.Id;
+        var codes = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
+
+        if (viaRequest && current is null && student.ActiveTrackId is { } focus && requests is not null)
+        {
+            // A new track for a student who learns one already: the admin decides; nothing changes until then.
+            var asked = clock.GetUtcNow().UtcDateTime;
+            var pending = await requests.FindPendingAsync(student.Id, cancellationToken);
+            if (pending?.RequestedTrackId != track.Id)
+            {
+                pending?.Replace(asked);
+                requests.Add(new TrackChangeRequest(student.Id, focus, track.Id, placementLevel, asked));
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                if (admins is not null)
+                    await admins.NotifyAsync(NotificationType.TrackChangeRequested, "/admin/approvals", student.User?.FullName,
+                        $"طلب طالب تغيير مساره إلى {track.Name}", $"A student asked to change their track to {track.Name}", cancellationToken);
+            }
+            var focusLevel = active.FirstOrDefault(t => t.TrackId == focus)?.Level ?? TrackLevel.Beginner;
+            return new SelectTrackResponse(codes.GetValueOrDefault(focus, ""), focusLevel.ToString(), false,
+                active.Select(t => codes[t.TrackId]).ToList(), null, track.Code);
+        }
 
         if (current is null)
         {
@@ -215,7 +244,12 @@ public sealed class SelectTrackHandler(
         var assigned = await AssignMentorAsync(student.Id, student.SchoolId, track.Id, now, cancellationToken);
         if (changed || placementLevel is not null || assigned is not null) await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var codes = (await learning.GetTracksAsync(cancellationToken)).ToDictionary(t => t.Id, t => t.Code);
+        // The student got the track: a request for it is done.
+        if (requests is not null && await requests.FindPendingAsync(student.Id, cancellationToken) is { } done && done.RequestedTrackId == track.Id)
+        {
+            done.Replace(now);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
         return new SelectTrackResponse(track.Code, current.Level.ToString(), changed, active.Select(t => codes[t.TrackId]).ToList(), assigned);
     }
 
@@ -269,9 +303,10 @@ public sealed record TrackSummaryDto(
 /// <param name="Level">Beginner, Intermediate or Advanced.</param>
 public sealed record TrackRecommendationDto(int Rank, int MatchPercent, string Level, string Reason);
 
+/// <param name="ChangeRequested">The student asked the admin to change to this track and waits for the answer.</param>
 public sealed record TrackDetailDto(
     string Code, string Name, string ShortDescription, string IconKey, bool HasLessons, bool IsLearning,
-    IReadOnlyList<TrackVideoDto> Videos, TrackQuizDto Quiz);
+    IReadOnlyList<TrackVideoDto> Videos, TrackQuizDto Quiz, bool ChangeRequested = false);
 
 public sealed record TrackVideoDto(Guid Id, string Title, string FileUrl, string? PosterUrl, int DurationSeconds, int WatchedPercent, bool Completed);
 
@@ -296,4 +331,6 @@ public sealed record SelectTrackRequest(string? TrackCode);
 /// <param name="Changed">False when the track was already in focus.</param>
 /// <param name="Learning">Every track the student is learning now.</param>
 /// <param name="AssignedMentor">The mentor of this track given to the student now, when they had none.</param>
-public sealed record SelectTrackResponse(string Focus, string Level, bool Changed, IReadOnlyList<string> Learning, MentorDto? AssignedMentor = null);
+/// <param name="RequestedTrack">Set when the choice became a request to the admin: the track asked for; nothing changed yet.</param>
+public sealed record SelectTrackResponse(
+    string Focus, string Level, bool Changed, IReadOnlyList<string> Learning, MentorDto? AssignedMentor = null, string? RequestedTrack = null);

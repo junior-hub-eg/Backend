@@ -32,6 +32,19 @@ public static class GrammarCatalog
             ["التابع يأخذ إعراب المتبوع.", "النعت يصف، والتوكيد يقوّي، والبدل يوضّح.", "مثال: جاء الطالبُ المجتهدُ نفسُه."]),
     };
 
+    /// <summary>A lesson video for each default topic (YouTube, 26 Oct 2026); the admin can change it.</summary>
+    private static readonly Dictionary<string, string> DefaultVideos = new()
+    {
+        ["mubtada"] = "https://www.youtube.com/watch?v=sc4OP-q0lwM",
+        ["kana"] = "https://www.youtube.com/watch?v=aXe1iRaVUYY",
+        ["inna"] = "https://www.youtube.com/watch?v=6exrOOT9chw",
+        ["fail"] = "https://www.youtube.com/watch?v=eJdkJU42JrQ",
+        ["mafool"] = "https://www.youtube.com/watch?v=-sSadKciHjA",
+        ["jar"] = "https://www.youtube.com/watch?v=fTYiZ5yqweA",
+        ["idafa"] = "https://www.youtube.com/watch?v=vFBGO9pF3Ew",
+        ["tawabi"] = "https://www.youtube.com/watch?v=iRLcZX_zj9E",
+    };
+
     public static GrammarTopic Topic(GrammarTopicEntry e) => new(e.Key, e.TitleAr, e.TitleEn, e.RoleList());
 
     public static IReadOnlyList<string> Notes(GrammarTopicEntry e) => TeachingJson.Read<List<string>>(e.NotesJson);
@@ -54,6 +67,7 @@ public static class GrammarCatalog
                 {
                     Key = t.Key, TitleAr = t.TitleAr, TitleEn = t.TitleEn, Roles = string.Join(",", t.Roles), Order = order++,
                     DescriptionAr = description, NotesJson = TeachingJson.Write(notes), UpdatedUtc = now,
+                    VideoUrl = DefaultVideos.GetValueOrDefault(t.Key),
                 });
             }
             await repo.SaveAsync(ct);
@@ -66,6 +80,18 @@ public static class GrammarCatalog
                 if (await repo.FindTopicAsync(old.Id, ct) is { } tracked && GrammarTopics.Find(old.Key) is { } fresh)
                 {
                     tracked.Roles = string.Join(",", fresh.Roles);
+                    tracked.UpdatedUtc = now;
+                }
+            await repo.SaveAsync(ct);
+            topics = await repo.GetTopicsAsync(ct);
+        }
+        if (topics.Any(t => t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key)))
+        {
+            // Topics added before the videos get theirs; a video the admin set is kept.
+            foreach (var bare in topics.Where(t => t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key)))
+                if (await repo.FindTopicAsync(bare.Id, ct) is { } tracked)
+                {
+                    tracked.VideoUrl = DefaultVideos[bare.Key];
                     tracked.UpdatedUtc = now;
                 }
             await repo.SaveAsync(ct);

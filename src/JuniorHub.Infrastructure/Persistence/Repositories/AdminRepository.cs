@@ -190,14 +190,22 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
         var lastActivity = await LastActivityAsync(null, cancellationToken);
         var squads = await CurrentSquadNamesAsync(null, cancellationToken);
         var tracks = await db.Tracks.AsNoTracking().ToDictionaryAsync(t => t.Id, t => new { t.Code, t.Name }, cancellationToken);
+        var levels = (await db.StudentTracks.AsNoTracking().Where(t => t.Status == StudentTrackStatus.Active)
+                .Select(t => new { t.StudentId, t.TrackId, t.Level }).ToListAsync(cancellationToken))
+            .GroupBy(t => (t.StudentId, t.TrackId)).ToDictionary(g => g.Key, g => g.First().Level);
+        var squadIds = (await db.SquadMembers.AsNoTracking().Where(m => m.LeftUtc == null)
+                .Select(m => new { m.StudentId, m.SquadId }).ToListAsync(cancellationToken))
+            .GroupBy(m => m.StudentId).ToDictionary(g => g.Key, g => g.First().SquadId);
 
         return students
             .OrderBy(s => s.FullName)
             .Select(s =>
             {
                 var track = s.ActiveTrackId is { } id && tracks.TryGetValue(id, out var t) ? t : null;
+                TrackLevel? level = s.ActiveTrackId is { } tid && levels.TryGetValue((s.Id, tid), out var l) ? l : null;
                 return new AdminStudentDto(s.Id, s.FullName, s.PhotoUrl, s.Gender, track?.Code, track?.Name,
-                    squads.GetValueOrDefault(s.Id), Status(s, lastActivity, nowUtc), s.TotalXp);
+                    squads.GetValueOrDefault(s.Id), Status(s, lastActivity, nowUtc), s.TotalXp,
+                    s.Email, s.Grade, s.SchoolName, level, s.CreatedUtc, squadIds.TryGetValue(s.Id, out var sq) ? sq : null);
             })
             .ToList();
     }

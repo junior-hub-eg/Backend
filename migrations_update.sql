@@ -4268,6 +4268,52 @@ BEGIN
     VALUES (N'20261026140936_AddTrackChangeRequests', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026142058_AddReportSchedules'
+)
+BEGIN
+    CREATE TABLE [jh].[ReportSchedules] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [Enabled] bit NOT NULL,
+        [Frequency] nvarchar(30) NOT NULL,
+        [DayOfWeek] int NOT NULL,
+        [DayOfMonth] int NOT NULL,
+        [Language] nvarchar(2) NOT NULL,
+        [LastSentUtc] datetime2 NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        [UpdatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_ReportSchedules] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ReportSchedules_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [jh].[Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026142058_AddReportSchedules'
+)
+BEGIN
+    CREATE INDEX [IX_ReportSchedules_Enabled] ON [jh].[ReportSchedules] ([Enabled]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026142058_AddReportSchedules'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_ReportSchedules_UserId] ON [jh].[ReportSchedules] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026142058_AddReportSchedules'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026142058_AddReportSchedules', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

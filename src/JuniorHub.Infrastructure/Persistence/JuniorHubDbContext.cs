@@ -142,6 +142,9 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Domain.Platform.AdminAuditEntry> AdminAuditEntries => Set<Domain.Platform.AdminAuditEntry>();
     public DbSet<Domain.Platform.LoginAttempt> LoginAttempts => Set<Domain.Platform.LoginAttempt>();
 
+    // Scheduled report emails (26 Oct 2026)
+    public DbSet<Domain.Platform.ReportSchedule> ReportSchedules => Set<Domain.Platform.ReportSchedule>();
+
     // Technical tables, not in JH-DCS
     internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();
     internal DbSet<StoredOneTimeCode> OneTimeCodes => Set<StoredOneTimeCode>();

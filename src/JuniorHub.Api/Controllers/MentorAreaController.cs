@@ -217,6 +217,22 @@ public sealed class MentorAreaController : ControllerBase
     public async Task<IActionResult> StudentReport(Guid id, [FromServices] GetStudentReportHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Weekly trends of one of the monitor's squads (or all of them) from..to (yyyy-MM-dd, the last 12 weeks by default).</summary>
+    [HttpGet("reports/trends")]
+    [ProducesResponseType<JuniorHub.Application.Reports.TrendsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReportTrends(
+        [FromQuery] Guid? squadId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromServices] JuniorHub.Application.Reports.GetMonitorTrendsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(squadId, from, to, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad report as an Excel file: Summary, Trends, Members and Sprints (lang=en|ar).</summary>
+    [HttpGet("reports/export")]
+    [Produces(JuniorHub.Application.Common.Xlsx.XlsxWriter.ContentType, "application/problem+json")]
+    public async Task<IActionResult> ExportReport(
+        [FromQuery] Guid? squadId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? lang,
+        [FromServices] JuniorHub.Application.Reports.ExportMonitorReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(squadId, from, to, lang, cancellationToken)).ToFileResult(this);
+
     /// <summary>Counts a PDF export ("Reports exported").</summary>
     [HttpPost("reports/exports")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -105,6 +105,7 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Platform.IAnnouncementRepository, AnnouncementRepository>();
         services.AddScoped<ISubmissionsReader, SubmissionsReader>();
         services.AddScoped<JuniorHub.Application.Admin.ISystemReportReader, SystemReportReader>();
+        services.AddScoped<JuniorHub.Application.Reports.IReportsReader, ReportsReader>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRewardsRepository, AdminRewardsRepository>();
         services.AddScoped<IXpRules, XpRuleService>();
         services.AddScoped<JuniorHub.Application.Auth.Registration.ISignupRepository, SignupRepository>();
@@ -139,6 +140,9 @@ public static class DependencyInjection
         services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
         services.AddScoped<JuniorHub.Application.Certificates.ITrackCertificateRepository, TrackCertificateRepository>();
         services.AddScoped<JuniorHub.Application.Platform.INotificationRepository, NotificationRepository>();
+        services.Configure<JuniorHub.Application.Reports.ReportEmailOptions>(configuration.GetSection(JuniorHub.Application.Reports.ReportEmailOptions.SectionName));
+        services.AddScoped<JuniorHub.Application.Reports.IReportScheduleRepository, ReportScheduleRepository>();
+        services.AddScoped<JuniorHub.Application.Reports.IReportSummaryReader, ReportSummaryReader>();
 
         // Track Discovery: the in-process mock until the AI service is ready, then DiscoveryAi__Mode=Http.
         services.Configure<DiscoveryOptions>(configuration.GetSection(DiscoveryOptions.SectionName));

@@ -99,6 +99,22 @@ public sealed class TeacherWorkspaceController : ControllerBase
     public async Task<IActionResult> Progress([FromQuery] Guid? classId, [FromQuery] string? basis, [FromServices] GetTeacherProgressHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(classId, basis, ct)).ToActionResult(this);
 
+    /// <summary>Weekly trends of one of the teacher's classes (or all of them) from..to (yyyy-MM-dd, the last 12 weeks by default).</summary>
+    [HttpGet("progress/trends")]
+    [ProducesResponseType<JuniorHub.Application.Reports.TrendsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ProgressTrends(
+        [FromQuery] Guid? classId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromServices] JuniorHub.Application.Reports.GetTeacherTrendsHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(classId, from, to, ct)).ToActionResult(this);
+
+    /// <summary>The class report as an Excel file: Summary, Trends, Students and Assignments (lang=en|ar).</summary>
+    [HttpGet("progress/export")]
+    [Produces(JuniorHub.Application.Common.Xlsx.XlsxWriter.ContentType, "application/problem+json")]
+    public async Task<IActionResult> ExportProgress(
+        [FromQuery] Guid? classId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? lang,
+        [FromServices] JuniorHub.Application.Reports.ExportTeacherReportHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(classId, from, to, lang, ct)).ToFileResult(this);
+
     // ---------- Nudges ----------
 
     /// <summary>Kind: Reminder (optionally about assignmentId), Hint, Parent or Certificate; the student is notified.</summary>

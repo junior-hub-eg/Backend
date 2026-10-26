@@ -59,6 +59,18 @@ public static class GrammarCatalog
             await repo.SaveAsync(ct);
             topics = await repo.GetTopicsAsync(ct);
         }
+        else if (topics.Any(t => GrammarTopics.OldRoles.GetValueOrDefault(t.Key) == t.Roles))
+        {
+            // Topics saved with the first role names take the Nahw Coach names (the admin's own edits are kept).
+            foreach (var old in topics.Where(t => GrammarTopics.OldRoles.GetValueOrDefault(t.Key) == t.Roles))
+                if (await repo.FindTopicAsync(old.Id, ct) is { } tracked && GrammarTopics.Find(old.Key) is { } fresh)
+                {
+                    tracked.Roles = string.Join(",", fresh.Roles);
+                    tracked.UpdatedUtc = now;
+                }
+            await repo.SaveAsync(ct);
+            topics = await repo.GetTopicsAsync(ct);
+        }
         return topics.Where(t => !activeOnly || t.IsActive).OrderBy(t => t.Order).ThenBy(t => t.TitleAr).ToList();
     }
 

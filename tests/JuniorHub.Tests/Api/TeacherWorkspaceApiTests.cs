@@ -329,4 +329,25 @@ public sealed class TeacherWorkspaceApiTests
         Assert.Contains((await OkAsync(await client.GetAsync("/api/v1/teacher/messages", real))).GetProperty("direct").EnumerateArray(),
             d => d.GetProperty("lastText").ValueKind == JsonValueKind.String);
     }
+
+    [Fact]
+    public async Task Topics_saved_with_the_first_role_names_take_the_Nahw_Coach_names()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var inna = await db.GrammarTopics.SingleAsync(t => t.Key == "inna");
+            inna.Roles = "حرف توكيد ونصب,اسم إنّ,خبر إنّ";
+            var kana = await db.GrammarTopics.SingleAsync(t => t.Key == "kana");
+            kana.Roles = "فعل ناسخ,اسم كان,خبر كان,أخت كان"; // the admin's own edit stays
+            await db.SaveChangesAsync();
+        }
+
+        var student = await client.LoginForTokenAsync();
+        var topics = (await OkAsync(await client.GetAsync("/api/v1/student/grammar/topics", student))).EnumerateArray().ToList();
+        Assert.Equal(["حرف ناسخ", "اسم إنّ", "خبر إنّ"], topics.Single(t => t.GetProperty("key").GetString() == "inna").GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
+        Assert.Contains("أخت كان", topics.Single(t => t.GetProperty("key").GetString() == "kana").GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
+    }
 }

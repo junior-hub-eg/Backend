@@ -8,7 +8,7 @@ internal sealed class MockTeachingAiClient : ITeachingAiClient
 {
     public static ParsedSentence Inna(string name = "محمدًا", string khabar = "مجتهدٌ") => new($"إنّ {name} {khabar}",
     [
-        new ParsedWord("إنّ", "حرف توكيد ونصب", "مبني", "الفتح", "من الحروف الناسخة", "gray"),
+        new ParsedWord("إنّ", "حرف ناسخ", "مبني", "الفتح", "من الحروف الناسخة", "gray"),
         new ParsedWord(name, "اسم إنّ", "منصوب", "الفتحة", "الاسم بعد إنّ اسمها", "green"),
         new ParsedWord(khabar, "خبر إنّ", "مرفوع", "الضمة", "خبر إنّ مرفوع", "blue"),
     ]);

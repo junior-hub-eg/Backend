@@ -213,6 +213,12 @@ public sealed class AdminController : ControllerBase
         CancellationToken cancellationToken = default) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
+    /// <summary>What the signed-in admin's role may do in each module, so the pages can hide what it cannot.</summary>
+    [HttpGet("me/permissions")]
+    [ProducesResponseType<MyAdminPermissionsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MyPermissions([FromServices] GetMyAdminPermissionsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>List user roles and permission matrix.</summary>
     [HttpGet("roles")]
     [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Admin.AdminRoleDto>>(StatusCodes.Status200OK)]

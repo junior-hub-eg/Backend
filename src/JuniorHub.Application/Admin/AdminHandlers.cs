@@ -325,7 +325,7 @@ internal static class Owner
         admins.Select(a => Dto(a, owner)).OrderByDescending(a => a.IsOwner).ThenBy(a => a.FullName).ToList();
 
     public static AdminAccountDto Dto(User admin, IAdminOwner owner) =>
-        new(admin.Id, admin.FullName, admin.Email, owner.IsOwner(admin.Email), admin.CreatedUtc, admin.LastLoginUtc);
+        new(admin.Id, admin.FullName, admin.Email, owner.IsOwner(admin.Email), admin.CreatedUtc, admin.LastLoginUtc, admin.CustomRoleId);
 }
 
 /// <summary>The admins, owner first. Only the owner sees them.</summary>

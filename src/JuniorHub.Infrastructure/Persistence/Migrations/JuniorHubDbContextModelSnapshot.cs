@@ -2014,10 +2014,19 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<bool>("CanApprove")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("CanCreate")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("CanDelete")
                         .HasColumnType("bit");
 
                     b.Property<bool>("CanEdit")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("CanExport")
                         .HasColumnType("bit");
 
                     b.Property<bool>("CanView")

@@ -93,6 +93,8 @@ public static class DependencyInjection
         services.AddScoped<Teachers.UpdateClassHandler>();
         services.AddScoped<Teachers.RenewClassCodeHandler>();
         services.AddScoped<Teachers.AddClassHandler>();
+        services.AddScoped<Teachers.AddClassStudentHandler>();
+        services.AddScoped<Teachers.SendClassInviteHandler>();
         services.AddScoped<Teachers.RemoveClassHandler>();
         services.AddScoped<Teachers.DecideJoinRequestHandler>();
         services.AddScoped<Teachers.RemoveClassStudentHandler>();

@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
 
         services.Configure<XpOptions>(configuration.GetSection(XpOptions.SectionName));
+        services.Configure<SiteOptions>(configuration.GetSection(SiteOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<IDemoDataService, DemoDataService>();
         services.Configure<ShowcaseOptions>(configuration.GetSection(ShowcaseOptions.SectionName));

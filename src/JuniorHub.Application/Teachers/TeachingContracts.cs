@@ -73,6 +73,16 @@ public sealed record UpdateClassRequest(bool? AutoAccept);
 /// <param name="Name">For example "9E": up to 10 letters, digits, spaces or dashes; unique in the grade at the school.</param>
 public sealed record AddClassRequest(int? Grade, string? Name, bool? AutoAccept);
 
+/// <summary>A student account's email, to add them to the class at once.</summary>
+public sealed record AddClassStudentRequest(string? Email);
+
+/// <summary>Who gets the class's invite link by email.</summary>
+public sealed record SendClassInviteRequest(string? Email);
+
+/// <param name="Link">The link the student opens to join (the website's /join/{code}).</param>
+/// <param name="HasAccount">The email belongs to a student account: they also got a notification.</param>
+public sealed record ClassInviteSentDto(string Link, string Email, bool HasAccount);
+
 public sealed record AddPlanItemRequest(DateOnly? WeekStart, SchoolSubject? Subject, string? Title, string? Notes);
 
 // ---------- Assignments ----------

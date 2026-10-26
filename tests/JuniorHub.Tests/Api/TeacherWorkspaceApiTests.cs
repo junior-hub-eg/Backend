@@ -389,4 +389,30 @@ public sealed class TeacherWorkspaceApiTests
         await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/student/classes/join", student, new { code }));
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/teacher/classes/{created.GetProperty("id").GetGuid()}", mona)).StatusCode);
     }
+
+    [Fact]
+    public async Task A_teacher_adds_a_student_by_email_and_emails_the_invite_link()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        var mona = await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail);
+        var created = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/classes", mona, new { grade = 9, name = "9X" }));
+        var classId = created.GetProperty("id").GetGuid();
+        var code = created.GetProperty("joinCode").GetString();
+
+        var added = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/classes/{classId}/students", mona, new { email = ApiFactory.DemoEmail }));
+        Assert.Contains(added.GetProperty("students").EnumerateArray(), s => s.GetProperty("email").GetString() == ApiFactory.DemoEmail);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/classes/{classId}/students", mona, new { email = ApiFactory.DemoEmail })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/classes/{classId}/students", mona, new { email = "nobody@example.com" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/classes/{classId}/students", mona, new { email = TeacherWorkspaceSeed.TeacherEmail })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/classes/{classId}/students", mona, new { email = "not-an-email" })).StatusCode);
+
+        var student = await client.LoginForTokenAsync();
+        Assert.Contains((await OkAsync(await client.GetAsync("/api/v1/student/classes", student))).EnumerateArray(),
+            c => c.GetProperty("id").GetGuid() == classId && c.GetProperty("status").GetString() == "Active");
+
+        var invite = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/classes/{classId}/invite", mona, new { email = "new.kid@example.com" }));
+        Assert.EndsWith($"/join/{code}", invite.GetProperty("link").GetString());
+        Assert.False(invite.GetProperty("hasAccount").GetBoolean());
+    }
 }

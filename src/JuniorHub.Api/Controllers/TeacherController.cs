@@ -52,6 +52,18 @@ public sealed class TeacherController : ControllerBase
     public async Task<IActionResult> AddClass([FromBody] AddClassRequest request, [FromServices] AddClassHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(request, ct)).ToActionResult(this);
 
+    /// <summary>Adds a student account to the class by its email, at once. 404 STUDENT_ACCOUNT_NOT_FOUND, 409 ALREADY_IN_CLASS.</summary>
+    [HttpPost("classes/{id:guid}/students")]
+    [ProducesResponseType<TeacherClassDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AddStudent(Guid id, [FromBody] AddClassStudentRequest request, [FromServices] AddClassStudentHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
+    /// <summary>Emails the class's invite link (the website's /join/{code}). 503 INVITE_NOT_SENT when the email fails.</summary>
+    [HttpPost("classes/{id:guid}/invite")]
+    [ProducesResponseType<ClassInviteSentDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Invite(Guid id, [FromBody] SendClassInviteRequest request, [FromServices] SendClassInviteHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, request, ct)).ToActionResult(this);
+
     /// <summary>Removes an empty class (no students, assignments, lessons or requests). 409 CLASS_NOT_EMPTY.</summary>
     [HttpDelete("classes/{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

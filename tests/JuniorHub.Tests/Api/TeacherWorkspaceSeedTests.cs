@@ -43,4 +43,34 @@ public sealed class TeacherWorkspaceSeedTests
         await new TeacherWorkspaceSeed(db, TimeProvider.System).FillAsync(CancellationToken.None);
         Assert.Equal(before, (await db.Assignments.CountAsync(), await db.AssignmentSubmissions.CountAsync(), await db.Users.CountAsync()));
     }
+
+    [Fact]
+    public async Task A_real_teacher_who_added_one_event_still_gets_the_calendar_channels_and_messages()
+    {
+        await using var factory = new ApiFactory();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        var school = await db.Schools.OrderBy(s => s.CreatedUtc).FirstAsync();
+        var user = JuniorHub.Domain.People.User.Register(Guid.NewGuid(), "real.teacher@example.com", "hash", "Real Teacher", "01000000077",
+            DateTime.UtcNow.AddDays(-3), JuniorHub.Domain.Enums.UserRole.Teacher);
+        user.ConfirmEmail();
+        user.Approve();
+        db.Users.Add(user);
+        db.Teachers.Add(new JuniorHub.Domain.People.Teacher(user.Id, school.Id, [JuniorHub.Domain.Enums.SchoolSubject.Math], [3, 9]));
+        db.TeacherEvents.Add(new JuniorHub.Domain.Teaching.TeacherEvent
+        {
+            TeacherId = user.Id, Title = "My own lesson", StartUtc = DateTime.UtcNow.AddDays(1), EndUtc = DateTime.UtcNow.AddDays(1).AddHours(1), CreatedUtc = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        await new TeacherWorkspaceSeed(db, TimeProvider.System).FillAsync(CancellationToken.None);
+        Assert.True(await db.TeacherEvents.CountAsync(e => e.TeacherId == user.Id) > 1);
+        Assert.True(await db.ClassChannelMessages.AnyAsync(m => m.SenderId == user.Id && m.IsBroadcast));
+        Assert.True(await db.DirectMessages.AnyAsync(m => m.RecipientId == user.Id));
+        Assert.True(await db.Assignments.AnyAsync(a => a.TeacherId == user.Id));
+
+        var events = await db.TeacherEvents.CountAsync(e => e.TeacherId == user.Id);
+        await new TeacherWorkspaceSeed(db, TimeProvider.System).FillAsync(CancellationToken.None);
+        Assert.Equal(events, await db.TeacherEvents.CountAsync(e => e.TeacherId == user.Id));
+    }
 }

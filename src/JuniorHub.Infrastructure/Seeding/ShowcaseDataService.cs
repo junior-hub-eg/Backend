@@ -44,7 +44,7 @@ public sealed class ShowcaseDataService(
         await TryAsync("demo teacher", c => new TeacherWorkspaceSeed(db, clock).FillAsync(c), cancellationToken);
         foreach (var email in showcaseOptions.Value.MentorEmails.Where(e => !string.IsNullOrWhiteSpace(e)))
             await TryAsync($"workspace of {email}", c => FillMentorAsync(email, c), cancellationToken);
-        await TryAsync("platform activity", c => new PlatformActivitySeed(db, clock).FillAsync(c), cancellationToken);
+        await TryAsync("platform activity", c => new PlatformActivitySeed(db, clock, showcaseOptions.Value.MentorEmails).FillAsync(c), cancellationToken);
         await TryAsync("demo certificates", c => new TrackCertificateSeed(db, clock,
             DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, "not-saved", clock.GetUtcNow().UtcDateTime).Students.Select(x => x.Id).ToList())
             .FillAsync(c), cancellationToken);
@@ -194,6 +194,7 @@ public sealed class ShowcaseDataService(
             db.MentorSlots.AddRange(DefaultSlots.Select(s => new MentorSlot(mentor.Id, s.Day, s.Time)));
 
         var students = await AssignStudentsAsync(mentor, schoolId, demoMentors, now, cancellationToken);
+        students = await BackdateDemoStudentsAsync(mentor.Id, students, now, cancellationToken);
         await AddSessionsAsync(mentor.Id, students, now, cancellationToken);
         await MonitorSquadsAsync(mentor.Id, schoolId, demoMentors, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -234,6 +235,25 @@ public sealed class ShowcaseDataService(
             result.Add((candidate.Id, started));
         }
         return result;
+    }
+
+    /// <summary>
+    /// Demo students the mentor got in the last three weeks (by auto-assign, say) start a month ago instead, so they can have
+    /// past sessions and feedback with the mentor. Only demo-school students are changed.
+    /// </summary>
+    private async Task<List<(Guid StudentId, DateTime StartedUtc)>> BackdateDemoStudentsAsync(
+        Guid mentorId, List<(Guid StudentId, DateTime StartedUtc)> students, DateTime now, CancellationToken cancellationToken)
+    {
+        var schools = new[] { SeedContent.Load().School.School.Key }.Concat(ExtraSchools.Schools.Select(s => s.Key))
+            .Select(k => SeedIds.For("school", k)).ToList();
+        var recent = await db.MentorAssignments
+            .Where(a => a.MentorId == mentorId && a.EndedUtc == null && a.StartedUtc > now.AddDays(-21)
+                && db.Students.Any(s => s.Id == a.StudentId && s.SchoolId != null && schools.Contains(s.SchoolId.Value)))
+            .OrderBy(a => a.StudentId).ToListAsync(cancellationToken);
+        foreach (var (assignment, i) in recent.Select((a, i) => (a, i)))
+            db.Entry(assignment).Property(a => a.StartedUtc).CurrentValue = now.AddDays(-30 + i % 7).AddHours(-i);
+        var started = recent.ToDictionary(a => a.StudentId, a => a.StartedUtc);
+        return students.Select(s => (s.StudentId, started.GetValueOrDefault(s.StudentId, s.StartedUtc))).ToList();
     }
 
     /// <summary>

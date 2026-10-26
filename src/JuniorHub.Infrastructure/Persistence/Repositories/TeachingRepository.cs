@@ -200,6 +200,8 @@ internal sealed class TeachingRepository(JuniorHubDbContext db) : ITeachingRepos
 
     public void Remove(LessonPlanItem item) => db.LessonPlanItems.Remove(item);
 
+    public void RemoveClass(SchoolClass schoolClass) => db.SchoolClasses.Remove(schoolClass);
+
     public async Task<IReadOnlyList<QuestionRow>> GetQuestionsAsync(IReadOnlyCollection<Guid> classIds, bool openOnly, CancellationToken cancellationToken) =>
         await Rows(db.StudentQuestions.AsNoTracking().Where(q => classIds.Contains(q.ClassId) && (!openOnly || q.AnsweredUtc == null)))
             .ToListAsync(cancellationToken);

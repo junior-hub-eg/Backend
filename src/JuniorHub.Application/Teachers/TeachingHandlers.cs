@@ -19,6 +19,9 @@ public static class TeachingErrors
     public static readonly Error AssignmentNotFound = new("ASSIGNMENT_NOT_FOUND", "We could not find this assignment.", ErrorType.NotFound);
     public static readonly Error NotSubmitted = new("NOT_SUBMITTED", "This student has not submitted the assignment yet.", ErrorType.Conflict);
     public static readonly Error NotOpenYet = new("ASSIGNMENT_NOT_OPEN", "This assignment is not open yet.", ErrorType.Conflict);
+    public static readonly Error ClassExists = new("CLASS_EXISTS", "This grade already has a class with this name.", ErrorType.Conflict);
+    public static readonly Error ClassNotEmpty = new("CLASS_NOT_EMPTY",
+        "This class has students, assignments or lessons. Only an empty class can be removed.", ErrorType.Conflict);
     public static readonly Error QuestionNotFound = new("QUESTION_NOT_FOUND", "We could not find this question.", ErrorType.NotFound);
 
     public static Error NotYourSubject(string field) =>
@@ -240,6 +243,58 @@ public sealed class UpdateClassHandler(TeacherScopeLoader scopes, ITeachingRepos
 }
 
 /// <summary>A new join code; the old one stops working.</summary>
+/// <summary>
+/// POST teacher/classes: a new class in one of the teacher's grades at their school (26 Oct 2026). Students join it with
+/// its code; school students whose record has this class name are in it too.
+/// </summary>
+public sealed partial class AddClassHandler(TeacherScopeLoader scopes, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[\p{L}\p{N}][\p{L}\p{N} \-]{0,9}$")]
+    private static partial System.Text.RegularExpressions.Regex ClassName();
+
+    public async Task<Result<TeacherClassDetailDto>> HandleAsync(AddClassRequest request, CancellationToken cancellationToken)
+    {
+        var scope = await scopes.LoadAsync(cancellationToken);
+        if (!scope.IsSuccess) return scope.Error!;
+        var teacher = scope.Value!.Teacher;
+        var grades = teacher.GradeList();
+        var grade = request.Grade ?? grades.FirstOrDefault();
+        if (!grades.Contains(grade))
+            return Error.Validation(new Dictionary<string, string[]> { ["grade"] = ["Choose one of the grades you teach."] });
+        var name = (request.Name ?? "").Trim().ToUpperInvariant();
+        if (!ClassName().IsMatch(name))
+            return Error.Validation(new Dictionary<string, string[]> { ["name"] = ["Write the class name (up to 10 letters or digits), for example 9E."] });
+        if (scope.Value.Classes.Any(c => c.Grade == grade && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+            return TeachingErrors.ClassExists;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var created = new SchoolClass(teacher.SchoolId, grade, name, await ClassCodes.NewAsync(teaching, cancellationToken), now)
+        {
+            AutoAccept = request.AutoAccept ?? false,
+        };
+        teaching.Add(created);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await GetTeacherClassHandler.Detail(teaching, teacher, created, now, cancellationToken);
+    }
+}
+
+/// <summary>DELETE teacher/classes/{id}: removes a class with no students, assignments or planned lessons (a class added by mistake).</summary>
+public sealed class RemoveClassHandler(TeacherScopeLoader scopes, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<bool>> HandleAsync(Guid classId, CancellationToken cancellationToken)
+    {
+        var scope = await scopes.LoadAsync(cancellationToken);
+        if (!scope.IsSuccess) return scope.Error!;
+        if (scope.Value!.Class(classId) is null) return TeachingErrors.ClassNotFound;
+        var facts = await ClassFacts.LoadAsync(teaching, [scope.Value.Class(classId)!], clock.GetUtcNow().UtcDateTime, cancellationToken);
+        var requests = await teaching.GetJoinRequestsAsync([classId], cancellationToken);
+        if (facts.Roster.Count > 0 || facts.Assignments.Count > 0 || facts.Plan.Count > 0 || requests.Count > 0) return TeachingErrors.ClassNotEmpty;
+        teaching.RemoveClass((await teaching.FindClassAsync(classId, cancellationToken))!);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
 public sealed class RenewClassCodeHandler(TeacherScopeLoader scopes, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
 {
     public async Task<Result<TeacherClassDetailDto>> HandleAsync(Guid classId, CancellationToken cancellationToken)

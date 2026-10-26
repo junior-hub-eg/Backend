@@ -214,7 +214,7 @@ public sealed class ShowcaseDataTests
         string[] madeByPeople =
         [
             "Role", "RolePermission", "StoredRefreshToken", "StoredOneTimeCode", "SquadChatRead", "AssistantConversation", "AssistantMessage", "ReportExport",
-            "MentorNotificationSettings", "GrammarExercise", "AdminAuditEntry", "LoginAttempt",
+            "MentorNotificationSettings", "GrammarExercise", "AdminAuditEntry", "LoginAttempt", "ReportSchedule",
             // The XP rulebook is added at start-up (XpRuleSeed), not by the showcase.
             "XpRule",
         ];

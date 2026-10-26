@@ -17,15 +17,19 @@ namespace JuniorHub.Infrastructure.Seeding;
 /// announcements, teachers and classes of the extra schools, mentors' extra tracks and requests, time off, notes on students,
 /// mentor announcements, reports to the admin, sprint date changes, review drafts, use cases, teachers' video links and
 /// notifications. Only demo accounts, schools and squads are used, every row has an id from <see cref="SeedIds"/> and only
-/// missing rows are added, so it runs at every start-up without touching live data.
+/// missing rows are added, so it runs at every start-up without touching live data. The real mentors in Showcase:MentorEmails
+/// get notes, announcements, reports, date changes, review drafts and notifications too, about demo students and squads only;
+/// their tracks and time off are left as they are.
 /// </summary>
-internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider clock)
+internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider clock, IReadOnlyCollection<string>? realMentorEmails = null)
 {
     private const int Grade = 9;
     private const string TeacherDomain = "teachers.juniorhub.demo";
 
     private DateTime _now;
     private HashSet<Guid> _schools = [];
+    private List<Guid> _demoMentors = [];
+    /// <summary>The demo mentors and the real ones of Showcase:MentorEmails.</summary>
     private List<Guid> _mentors = [];
 
     public async Task FillAsync(CancellationToken cancellationToken)
@@ -35,7 +39,11 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         _schools = new[] { content.School.School.Key }.Concat(ExtraSchools.Schools.Select(s => s.Key))
             .Select(k => SeedIds.For("school", k)).ToHashSet();
         var demoMentors = content.Mentors.Mentors.Select(m => SeedIds.For("mentor", m.Key)).ToList();
-        _mentors = await db.Mentors.Where(m => demoMentors.Contains(m.Id)).OrderBy(m => m.FullName).Select(m => m.Id).ToListAsync(cancellationToken);
+        _demoMentors = await db.Mentors.Where(m => demoMentors.Contains(m.Id)).OrderBy(m => m.FullName).Select(m => m.Id).ToListAsync(cancellationToken);
+        var emails = (realMentorEmails ?? []).Where(e => !string.IsNullOrWhiteSpace(e)).Select(User.NormalizeEmail).ToList();
+        var real = await db.Users.Where(u => emails.Contains(u.Email) && u.Role == UserRole.Mentor && db.Mentors.Any(m => m.Id == u.Id))
+            .OrderBy(u => u.Email).Select(u => u.Id).ToListAsync(cancellationToken);
+        _mentors = [.. _demoMentors, .. real.Except(_demoMentors)];
 
         await AddSettingsAsync(cancellationToken);
         await AddAdminAnnouncementsAsync(cancellationToken);
@@ -199,12 +207,12 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     private async Task AddMentorTracksAsync(CancellationToken cancellationToken)
     {
         var tracks = await db.Tracks.OrderBy(t => t.SortOrder).Select(t => t.Id).ToListAsync(cancellationToken);
-        var own = await db.Mentors.Where(m => _mentors.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.TrackId, cancellationToken);
+        var own = await db.Mentors.Where(m => _demoMentors.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.TrackId, cancellationToken);
         var added = (await db.MentorTracks.Select(t => new { t.MentorId, t.TrackId }).ToListAsync(cancellationToken))
             .Select(t => (t.MentorId, t.TrackId)).ToHashSet();
         var requests = new List<MentorTrackRequest>();
         var approved = new List<MentorTrack>();
-        foreach (var (mentor, i) in _mentors.Take(11).Select((m, i) => (m, i)))
+        foreach (var (mentor, i) in _demoMentors.Take(11).Select((m, i) => (m, i)))
         {
             var track = tracks[(tracks.IndexOf(own[mentor]) + 1 + i % 3) % tracks.Count];
             if (track == own[mentor] || added.Contains((mentor, track))) continue;
@@ -232,10 +240,10 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     /// <summary>Students asking for another mentor of their track: five wait for the admin and three were turned down.</summary>
     private async Task AddMentorChangeRequestsAsync(CancellationToken cancellationToken)
     {
-        var mentorsByTrack = (await db.Mentors.Where(m => _mentors.Contains(m.Id) && m.IsActive).Select(m => new { m.Id, m.TrackId }).ToListAsync(cancellationToken))
+        var mentorsByTrack = (await db.Mentors.Where(m => _demoMentors.Contains(m.Id) && m.IsActive).Select(m => new { m.Id, m.TrackId }).ToListAsync(cancellationToken))
             .ToLookup(m => m.TrackId, m => m.Id);
         var open = await db.MentorAssignments
-            .Where(a => a.EndedUtc == null && _mentors.Contains(a.MentorId) && db.Students.Any(s => s.Id == a.StudentId && s.SchoolId != null && _schools.Contains(s.SchoolId.Value)))
+            .Where(a => a.EndedUtc == null && _demoMentors.Contains(a.MentorId) && db.Students.Any(s => s.Id == a.StudentId && s.SchoolId != null && _schools.Contains(s.SchoolId.Value)))
             .OrderBy(a => a.StartedUtc).ThenBy(a => a.StudentId).Take(80).ToListAsync(cancellationToken);
         var rows = new List<MentorChangeRequest>();
         foreach (var a in open)
@@ -255,7 +263,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     {
         var today = DateOnly.FromDateTime(_now);
         var rows = new List<MentorTimeOff>();
-        foreach (var (mentor, i) in _mentors.Select((m, i) => (m, i)))
+        foreach (var (mentor, i) in _demoMentors.Select((m, i) => (m, i)))
         {
             if (i % 3 == 0)
                 rows.Add(new MentorTimeOff(mentor, today.AddDays(9 + i % 5), today.AddDays(11 + i % 5), "Family trip", _now.AddDays(-3)) { Id = SeedIds.For("time-off", $"{mentor}/next") });
@@ -279,7 +287,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     /// <summary>Notes on up to five students of each demo mentor, some of them shared with the student.</summary>
     private async Task AddStudentNotesAsync(CancellationToken cancellationToken)
     {
-        var assignments = await db.MentorAssignments.Where(a => a.EndedUtc == null && _mentors.Contains(a.MentorId))
+        var assignments = await db.MentorAssignments.Where(a => a.EndedUtc == null && _mentors.Contains(a.MentorId) && db.Students.Any(st => st.Id == a.StudentId && st.SchoolId != null && _schools.Contains(st.SchoolId.Value)))
             .OrderBy(a => a.StartedUtc).ThenBy(a => a.StudentId).Select(a => new { a.MentorId, a.StudentId, a.StartedUtc }).ToListAsync(cancellationToken);
         var rows = new List<MentorStudentNote>();
         foreach (var group in assignments.GroupBy(a => a.MentorId))
@@ -310,7 +318,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     /// </summary>
     private async Task AddMentorAnnouncementsAsync(CancellationToken cancellationToken)
     {
-        var mentees = (await db.MentorAssignments.Where(a => a.EndedUtc == null && _mentors.Contains(a.MentorId))
+        var mentees = (await db.MentorAssignments.Where(a => a.EndedUtc == null && _mentors.Contains(a.MentorId) && db.Students.Any(st => st.Id == a.StudentId && st.SchoolId != null && _schools.Contains(st.SchoolId.Value)))
             .Select(a => new { a.MentorId, a.StudentId }).ToListAsync(cancellationToken)).ToLookup(a => a.MentorId, a => a.StudentId);
         var squads = (await db.Squads.Where(q => q.MonitorId != null && _mentors.Contains(q.MonitorId.Value) && q.ProjectStatus != ProjectStatus.Completed)
             .Select(q => new { q.Id, MonitorId = q.MonitorId!.Value }).ToListAsync(cancellationToken)).ToLookup(q => q.MonitorId, q => q.Id);
@@ -372,7 +380,10 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
     {
         var admin = await AdminIdAsync(cancellationToken);
         var squads = await DemoSquadsAsync(cancellationToken);
-        var monitored = squads.Where(q => q.MonitorId is not null && _mentors.Contains(q.MonitorId.Value) && q.ProjectStatus != ProjectStatus.Completed).Take(12).ToList();
+        var running = squads.Where(q => q.MonitorId is not null && q.ProjectStatus != ProjectStatus.Completed).ToList();
+        // Twelve squads of demo mentors, then up to three of each real mentor.
+        var monitored = running.Where(q => _demoMentors.Contains(q.MonitorId!.Value)).Take(12)
+            .Concat(_mentors.Except(_demoMentors).SelectMany(m => running.Where(q => q.MonitorId == m).Take(3))).ToList();
         var members = (await db.SquadMembers.Where(m => m.LeftUtc == null).Select(m => new { m.SquadId, m.StudentId }).ToListAsync(cancellationToken))
             .ToLookup(m => m.SquadId, m => m.StudentId);
         var rows = new List<MentorReport>();
@@ -399,8 +410,13 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         var squads = (await DemoSquadsAsync(cancellationToken))
             .Where(q => q.MonitorId is not null && q.ProjectStatus == ProjectStatus.InProgress).ToDictionary(q => q.Id);
         var ids = squads.Keys.ToList();
-        var sprints = await db.Sprints.Where(s => ids.Contains(s.SquadId) && s.Status == SprintStatus.Active)
+        var active = await db.Sprints.Where(s => ids.Contains(s.SquadId) && s.Status == SprintStatus.Active)
             .OrderBy(s => s.SquadId).ToListAsync(cancellationToken);
+        // Six of all the monitors, then two of each real mentor; theirs wait for the admin.
+        var real = _mentors.Except(_demoMentors).ToHashSet();
+        var first = active.Take(6).ToList();
+        var sprints = first.Concat(active.Except(first).Where(s => real.Contains(squads[s.SquadId].MonitorId!.Value))
+            .GroupBy(s => squads[s.SquadId].MonitorId).SelectMany(g => g.Take(2))).ToList();
         string[] reasons =
         [
             "The squad has school exams next week and asked for three more days.",
@@ -408,7 +424,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
             "The design changed after the client feedback, so the screens need to be rebuilt.",
         ];
         var rows = new List<SprintDateChangeRequest>();
-        foreach (var (sprint, i) in sprints.Take(6).Select((s, i) => (s, i)))
+        foreach (var (sprint, i) in sprints.Select((s, i) => (s, i)))
         {
             var asked = _now.AddDays(-i % 3 - 1);
             var request = new SprintDateChangeRequest(sprint.SquadId, sprint.Id, squads[sprint.SquadId].MonitorId!.Value, sprint.EndDate,
@@ -416,7 +432,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
             {
                 Id = SeedIds.For("sprint-date-change", sprint.Id.ToString()),
             };
-            if (i >= 4) request.Reject("Please finish the planned tasks first; the demo date cannot move.", asked.AddHours(10));
+            if (i is >= 4 and < 6) request.Reject("Please finish the planned tasks first; the demo date cannot move.", asked.AddHours(10));
             rows.Add(request);
         }
         await AddMissingAsync(rows, cancellationToken);
@@ -431,7 +447,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         foreach (var (squad, i) in squads.Select((q, i) => (q, i)))
         {
             if (drafted.Contains((squad.Id, squad.MonitorId!.Value))) continue;
-            var draft = new SquadReviewDraft(squad.Id, squad.MonitorId.Value) { Id = SeedIds.For("review-draft", squad.Id.ToString()) };
+            var draft = new SquadReviewDraft(squad.Id, squad.MonitorId.Value) { Id = SeedIds.For("review-draft", $"{squad.Id}/{squad.MonitorId}") };
             draft.Save(i % 2 == 0 ? ReviewDecision.Approved : null,
                 i % 2 == 0 ? "The app works end to end and the design is consistent. Small fixes left in the README." : "Checked the links so far. Still need to try the mobile screens.",
                 _now.AddHours(-2 - i));
@@ -583,7 +599,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         }
 
         var sessions = await db.MentorSessions
-            .Where(s => s.CancelledUtc == null && s.StartsUtc > _now && _mentors.Contains(s.MentorId))
+            .Where(s => s.CancelledUtc == null && s.StartsUtc > _now && _mentors.Contains(s.MentorId) && db.Students.Any(st => st.Id == s.StudentId && st.SchoolId != null && _schools.Contains(st.SchoolId.Value)))
             .Join(db.Users, s => s.StudentId, u => u.Id, (s, u) => new { s.Id, s.MentorId, s.StudentId, s.StartsUtc, s.CreatedUtc, u.FullName })
             .ToListAsync(cancellationToken);
         foreach (var (s, i) in sessions.Select((s, i) => (s, i)))

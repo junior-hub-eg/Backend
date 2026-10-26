@@ -45,28 +45,12 @@ public static class GrammarCatalog
         ["tawabi"] = "https://www.youtube.com/watch?v=iRLcZX_zj9E",
     };
 
-    /// <summary>A short vertical video for each default topic (YouTube Shorts, checked as embeddable on 26 Oct 2026).</summary>
-    private static readonly Dictionary<string, string> DefaultShorts = new()
-    {
-        ["mubtada"] = "https://www.youtube.com/shorts/ku1aWZTqUuA",
-        ["kana"] = "https://www.youtube.com/shorts/3FlV-TJbFmw",
-        ["inna"] = "https://www.youtube.com/shorts/--RaHqUDWcM",
-        ["fail"] = "https://www.youtube.com/shorts/jbbHGqXQzA8",
-        ["mafool"] = "https://www.youtube.com/shorts/PtLlv5avm2I",
-        ["jar"] = "https://www.youtube.com/shorts/IIFdCLuu0C0",
-        ["idafa"] = "https://www.youtube.com/shorts/ACkQhW5awf8",
-        ["tawabi"] = "https://www.youtube.com/shorts/GOxlzxVer_4",
-    };
-
-    /// <summary>Shorts given before and taken back (the TikTok of المبتدأ والخبر, removed on 26 Oct 2026): replaced by the default.</summary>
-    private static readonly HashSet<string> RetiredShorts = ["https://www.tiktok.com/@mervatmahmoud3/video/7677361894063148309"];
-
     public static GrammarTopic Topic(GrammarTopicEntry e) => new(e.Key, e.TitleAr, e.TitleEn, e.RoleList());
 
     public static IReadOnlyList<string> Notes(GrammarTopicEntry e) => TeachingJson.Read<List<string>>(e.NotesJson);
 
     public static GrammarTopicDto Dto(GrammarTopicEntry e, string status, int right, int? quick) =>
-        new(e.Key, e.TitleAr, e.TitleEn, status, right, quick, e.Order, e.DescriptionAr, e.VideoUrl, Notes(e), e.RoleList(), e.ShortVideoUrl);
+        new(e.Key, e.TitleAr, e.TitleEn, status, right, quick, e.Order, e.DescriptionAr, e.VideoUrl, Notes(e), e.RoleList());
 
     /// <summary>Every topic (the inactive too when asked), in the admin's order; adds the default topics on a new database.</summary>
     public static async Task<IReadOnlyList<GrammarTopicEntry>> LoadEntriesAsync(
@@ -84,7 +68,6 @@ public static class GrammarCatalog
                     Key = t.Key, TitleAr = t.TitleAr, TitleEn = t.TitleEn, Roles = string.Join(",", t.Roles), Order = order++,
                     DescriptionAr = description, NotesJson = TeachingJson.Write(notes), UpdatedUtc = now,
                     VideoUrl = DefaultVideos.GetValueOrDefault(t.Key),
-                    ShortVideoUrl = DefaultShorts.GetValueOrDefault(t.Key),
                 });
             }
             await repo.SaveAsync(ct);
@@ -102,18 +85,13 @@ public static class GrammarCatalog
             await repo.SaveAsync(ct);
             topics = await repo.GetTopicsAsync(ct);
         }
-        bool Bare(GrammarTopicEntry t) =>
-            (t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key))
-            || ((t.ShortVideoUrl is null || RetiredShorts.Contains(t.ShortVideoUrl)) && DefaultShorts.ContainsKey(t.Key));
-        if (topics.Any(Bare))
+        if (topics.Any(t => t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key)))
         {
             // Topics added before the videos get theirs; a video the admin set is kept.
-            foreach (var bare in topics.Where(Bare))
+            foreach (var bare in topics.Where(t => t.VideoUrl is null && DefaultVideos.ContainsKey(t.Key)))
                 if (await repo.FindTopicAsync(bare.Id, ct) is { } tracked)
                 {
-                    tracked.VideoUrl ??= DefaultVideos.GetValueOrDefault(bare.Key);
-                    if (tracked.ShortVideoUrl is null || RetiredShorts.Contains(tracked.ShortVideoUrl))
-                        tracked.ShortVideoUrl = DefaultShorts.GetValueOrDefault(bare.Key);
+                    tracked.VideoUrl = DefaultVideos[bare.Key];
                     tracked.UpdatedUtc = now;
                 }
             await repo.SaveAsync(ct);
@@ -185,11 +163,11 @@ public sealed class AskGrammarHandler(ITeachingAiRepository repo, ITeachingAiCli
 
 public sealed record AdminGrammarTopicDto(
     Guid Id, string Key, string TitleAr, string TitleEn, string? DescriptionAr, IReadOnlyList<string> Roles, string? VideoUrl,
-    IReadOnlyList<string> Notes, int Order, bool IsActive, int Practicing, int Mastered, string? ShortVideoUrl = null);
+    IReadOnlyList<string> Notes, int Order, bool IsActive, int Practicing, int Mastered);
 
 public sealed record SaveGrammarTopicRequest(
     string? Key, string? TitleAr, string? TitleEn, string? DescriptionAr, IReadOnlyList<string>? Roles, string? VideoUrl,
-    IReadOnlyList<string>? Notes, bool? IsActive, string? ShortVideoUrl = null);
+    IReadOnlyList<string>? Notes, bool? IsActive);
 
 public sealed record ReorderGrammarTopicsRequest(IReadOnlyList<Guid>? Ids);
 
@@ -219,8 +197,6 @@ public static partial class GrammarAdmin
                 return Field("roles", "Add 2 to 8 roles (for example: اسم كان، خبر كان).");
         if (r.VideoUrl is { Length: > 0 } url && (url.Length > 500 || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("https" or "http")))
             return Field("videoUrl", "Use a full video link (https://…).");
-        if (r.ShortVideoUrl is { Length: > 0 } shortUrl && (shortUrl.Length > 500 || !Uri.TryCreate(shortUrl.Trim(), UriKind.Absolute, out var s) || s.Scheme is not ("https" or "http")))
-            return Field("shortVideoUrl", "Use a full video link (https://…).");
         if (r.Notes is { } notes && (notes.Count > 6 || notes.Any(n => n.Length > 200))) return Field("notes", "Up to 6 notes of up to 200 characters.");
         return null;
     }
@@ -232,7 +208,6 @@ public static partial class GrammarAdmin
         if (r.DescriptionAr is not null) e.DescriptionAr = string.IsNullOrWhiteSpace(r.DescriptionAr) ? null : r.DescriptionAr.Trim();
         if (r.Roles is not null) e.Roles = string.Join(",", r.Roles.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim().Replace(",", "،")));
         if (r.VideoUrl is not null) e.VideoUrl = string.IsNullOrWhiteSpace(r.VideoUrl) ? null : r.VideoUrl.Trim();
-        if (r.ShortVideoUrl is not null) e.ShortVideoUrl = string.IsNullOrWhiteSpace(r.ShortVideoUrl) ? null : r.ShortVideoUrl.Trim();
         if (r.Notes is not null) e.NotesJson = TeachingJson.Write(r.Notes.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList());
         if (r.IsActive is { } active) e.IsActive = active;
         e.UpdatedUtc = now;
@@ -247,7 +222,7 @@ public static partial class GrammarAdmin
 
     public static AdminGrammarTopicDto Dto(GrammarTopicEntry t, IReadOnlyDictionary<(string Key, string Status), int> counts) =>
         new(t.Id, t.Key, t.TitleAr, t.TitleEn, t.DescriptionAr, t.RoleList(), t.VideoUrl, GrammarCatalog.Notes(t), t.Order, t.IsActive,
-            counts.GetValueOrDefault((t.Key, GrammarStatus.Practicing)), counts.GetValueOrDefault((t.Key, GrammarStatus.Mastered)), t.ShortVideoUrl);
+            counts.GetValueOrDefault((t.Key, GrammarStatus.Practicing)), counts.GetValueOrDefault((t.Key, GrammarStatus.Mastered)));
 
     public static readonly Error TopicExists = new("TOPIC_EXISTS", "A topic with this key already exists.", ErrorType.Conflict);
 }

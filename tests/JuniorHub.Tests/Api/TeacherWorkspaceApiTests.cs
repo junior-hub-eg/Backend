@@ -202,8 +202,6 @@ public sealed class TeacherWorkspaceApiTests
 
         var topics = await OkAsync(await client.GetAsync("/api/v1/admin/grammar/topics", admin));
         Assert.Equal(8, topics.GetArrayLength());
-        // Each default topic has a lesson video and a YouTube Short (26 Oct 2026), and no TikTok.
-        Assert.All(topics.EnumerateArray(), t => Assert.StartsWith("https://www.youtube.com/shorts/", t.GetProperty("shortVideoUrl").GetString()));
         var withTamyeez = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/admin/grammar/topics", admin, new
         {
             key = "tamyeez", titleAr = "التمييز", titleEn = "Specification", roles = new[] { "تمييز", "مميَّز" }, notes = new[] { "التمييز اسم منصوب." },

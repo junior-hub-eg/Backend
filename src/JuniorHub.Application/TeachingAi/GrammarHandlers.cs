@@ -92,7 +92,7 @@ public static partial class ArabicText
 /// <param name="Notes">The short notes under the video ("ملاحظات مهمة").</param>
 public sealed record GrammarTopicDto(
     string Key, string TitleAr, string TitleEn, string Status, int RightSentences, int? QuickCheckScore, int Order, string? DescriptionAr,
-    string? VideoUrl, IReadOnlyList<string> Notes, IReadOnlyList<string> Roles, string? ShortVideoUrl = null);
+    string? VideoUrl, IReadOnlyList<string> Notes, IReadOnlyList<string> Roles);
 
 public sealed record PracticeWordDto(int Index, string Word, IReadOnlyList<string> Options);
 

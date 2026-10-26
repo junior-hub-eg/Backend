@@ -55,60 +55,6 @@ internal sealed class CurriculumLibrarySeed(JuniorHubDbContext db, TimeProvider 
     /// <summary>The units the teacher workspace seed adds to a teacher's own plan (TeacherWorkspaceSeed): their lessons get videos too.</summary>
     private static readonly string[] WorkspaceUnits = ["Linear equations", "Kana, Inna and their sisters"];
 
-    /// <summary>A short vertical video (a YouTube Short) of each shared lesson, by its English title, checked like the videos.</summary>
-    private static readonly Dictionary<string, string> Shorts = new()
-    {
-        ["Adding two numbers"] = "z9u7z0uuG14",
-        ["Taking away"] = "Q2FklaHDv_M",
-        ["Equal groups"] = "G7VGEjnF2Xc",
-        ["Shapes and sides"] = "cGuwI8xKNoE",
-        ["Adding fractions"] = "8WzpX-pamj0",
-        ["Decimals"] = "n0EDtZyTaiA",
-        ["Area of rectangles"] = "h7v2xInTpkA",
-        ["Percentages"] = "kcjZo9IWQ3c",
-        ["One-step and two-step equations"] = "PSa5r64vxPo",
-        ["Word problems"] = "HbrmCmWsGCs",
-        ["Angles in a triangle"] = "IrHG3-OLiBo",
-        ["The Pythagorean theorem"] = "OEcseG0-B-w",
-        ["Quadratic equations"] = "VU2rEcBBEbU",
-        ["Exponents and logarithms"] = "DMwwM7wlRTw",
-        ["Derivatives"] = "yi07_562lf8",
-        ["Maximum and minimum"] = "m97Bk8-TfTE",
-        ["What plants need"] = "GZOGfleqtEc",
-        ["Animal groups"] = "ctUI5Wq7XJM",
-        ["States of matter"] = "Mlv1IDfg4Rw",
-        ["Light and sound"] = "FU6YQZbyS-Y",
-        ["The cell"] = "6LiCRK12aNk",
-        ["Body systems"] = "lZVMKFIMm_s",
-        ["Atoms and elements"] = "70-NcblMIm8",
-        ["Acids and bases"] = "N77hpLpkxkw",
-        ["Speed"] = "T36QYW2s9Zg",
-        ["Gravity and friction"] = "Xp_CxNJ3kdk",
-        ["Circuits"] = "HdQ4y5FQvro",
-        ["Magnets"] = "_B912lxTmHk",
-        ["Newton's second law"] = "VayPVYAmeqo",
-        ["Energy"] = "ziWWYi9-_t8",
-        ["Ohm's law"] = "phPO-qfOhUI",
-        ["Electric power"] = "ER7vlEYuTxs",
-        ["Sun and moon letters"] = "w1_9hprWBdw",
-        ["Singular and plural"] = "ARL3kaMlwnI",
-        ["The nominal sentence"] = "VN1XLxde8WM",
-        ["The verbal sentence"] = "KKTNwbsfEH8",
-        ["Kana and its sisters"] = "3FlV-TJbFmw",
-        ["Inna and its sisters"] = "--RaHqUDWcM",
-        ["The simile"] = "AJPiApma4uU",
-        ["Main idea"] = "SFLGAoAFuyE",
-        ["Solving Quadratic Equations by Factoring"] = "VU2rEcBBEbU",
-        ["Quadratic Formula & Discriminant"] = "Il_td53bexY",
-        ["Pythagorean Theorem"] = "OEcseG0-B-w",
-        ["One-step equations"] = "C8FEiMAd1i4",
-        ["Two-step equations"] = "PSa5r64vxPo",
-        ["Subject and predicate: review"] = "ku1aWZTqUuA",
-    };
-
-    private static string? ShortOf(string titleEn) =>
-        Shorts.TryGetValue(titleEn.Trim(), out var id) ? $"https://www.youtube.com/shorts/{id}" : null;
-
     private static string? VideoOf(string titleEn) =>
         Videos.TryGetValue(titleEn.Trim(), out var id) ? $"https://www.youtube.com/watch?v={id}" : null;
 
@@ -139,16 +85,12 @@ internal sealed class CurriculumLibrarySeed(JuniorHubDbContext db, TimeProvider 
     /// </summary>
     private async Task AddVideosAsync(CancellationToken cancellationToken)
     {
-        var titles = Videos.Keys.Union(Shorts.Keys).ToList();
+        var titles = Videos.Keys.ToList();
         var lessons = await db.CurriculumLessons
-            .Where(l => (l.VideoUrl == null || l.ShortVideoUrl == null) && titles.Contains(l.TitleEn)
+            .Where(l => l.VideoUrl == null && titles.Contains(l.TitleEn)
                 && db.CurriculumUnits.Any(u => u.Id == l.UnitId && (u.TeacherId == null || WorkspaceUnits.Contains(u.TitleEn))))
             .ToListAsync(cancellationToken);
-        foreach (var lesson in lessons)
-        {
-            if (lesson.VideoUrl is null) lesson.SetVideo(VideoOf(lesson.TitleEn));
-            if (lesson.ShortVideoUrl is null) lesson.SetShortVideo(ShortOf(lesson.TitleEn));
-        }
+        foreach (var lesson in lessons) lesson.SetVideo(VideoOf(lesson.TitleEn));
         if (lessons.Count > 0) await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -172,7 +114,6 @@ internal sealed class CurriculumLibrarySeed(JuniorHubDbContext db, TimeProvider 
                     Id = SeedIds.For("curriculum-lesson", $"{key}-{u}-{l}"),
                 };
                 lessonRow.SetVideo(VideoOf(lesson.En));
-                lessonRow.SetShortVideo(ShortOf(lesson.En));
                 db.CurriculumLessons.Add(lessonRow);
 
                 for (var p = 0; p < lesson.Problems.Length; p++)

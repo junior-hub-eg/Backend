@@ -103,7 +103,6 @@ internal sealed class CurriculumLessonConfiguration : IEntityTypeConfiguration<C
         builder.Property(x => x.SummaryEn).HasMaxLength(1000);
         builder.Property(x => x.Status).HasMaxLength(30);
         builder.Property(x => x.VideoUrl).HasMaxLength(500);
-        builder.Property(x => x.ShortVideoUrl).HasMaxLength(500);
         builder.HasIndex(x => new { x.UnitId, x.OrderIndex });
     }
 }
@@ -205,7 +204,6 @@ internal sealed class GrammarTopicEntryConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.DescriptionAr).HasMaxLength(300);
         builder.Property(x => x.Roles).HasMaxLength(400);
         builder.Property(x => x.VideoUrl).HasMaxLength(500);
-        builder.Property(x => x.ShortVideoUrl).HasMaxLength(500);
         builder.Property(x => x.NotesJson).HasMaxLength(2000);
         builder.HasIndex(x => x.Key).IsUnique();
     }

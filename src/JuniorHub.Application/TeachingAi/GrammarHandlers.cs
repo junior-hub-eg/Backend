@@ -465,6 +465,19 @@ public sealed class PublishTeacherPassageHandler(ICurrentTeacher teacher, ITeach
     }
 }
 
+/// <summary>A student deletes one of their own passages (not one their teacher published).</summary>
+public sealed class DeleteStudentPassageHandler(ICurrentStudent current, ITeachingAiRepository repo, IUnitOfWork unitOfWork)
+{
+    public async Task<Result<bool>> HandleAsync(Guid passageId, CancellationToken cancellationToken)
+    {
+        var passage = await repo.FindPassageAsync(passageId, cancellationToken);
+        if (passage is null || passage.ByTeacher || passage.OwnerId != current.Id) return GrammarErrors.PassageNotFound;
+        repo.Remove(passage);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
 public sealed class DeletePassageHandler(ICurrentTeacher teacher, ITeachingAiRepository repo, IUnitOfWork unitOfWork)
 {
     public async Task<Result<bool>> HandleAsync(Guid passageId, CancellationToken cancellationToken)

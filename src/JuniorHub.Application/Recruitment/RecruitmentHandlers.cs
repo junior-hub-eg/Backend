@@ -196,7 +196,7 @@ public sealed class SubmitInterviewHandler(
     IRecruitmentRepository recruitment,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     TimeProvider clock)
 {
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -226,8 +226,8 @@ public sealed class SubmitInterviewHandler(
         var xpAwarded = 0;
         if (!await recruitment.HasXpAsync(student.Id, XpReason.SimulationCompleted, job.Id, cancellationToken))
         {
-            xpAwarded = xp.Value.SimulationCompleted;
-            recruitment.Add(student.AwardXp(XpReason.SimulationCompleted, job.Id, xpAwarded, now));
+            xpAwarded = await xpRules.PointsAsync(student.Id, XpReason.SimulationCompleted, cancellationToken);
+            if (xpAwarded > 0) recruitment.Add(student.AwardXp(XpReason.SimulationCompleted, job.Id, xpAwarded, now));
         }
 
         CertificateRefDto? certificate = null;

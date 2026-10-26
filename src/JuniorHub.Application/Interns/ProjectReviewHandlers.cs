@@ -136,7 +136,7 @@ public sealed class ReviewProjectHandler(
     ILearningRepository learning,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     TimeProvider clock)
 {
     /// <param name="round">The review round (the mentor area's review sheet); by default the next one.</param>
@@ -183,8 +183,9 @@ public sealed class ReviewProjectHandler(
 
                 var trackId = trackIds.GetValueOrDefault(member.Role.ToString().ToUpperInvariant());
                 (await learning.GetActiveStudentTracksAsync(student.Id, cancellationToken)).FirstOrDefault(t => t.TrackId == trackId)?.LevelUp();
-                if (!await interns.HasXpAsync(student.Id, XpReason.ProjectCompleted, squad.Id, cancellationToken))
-                    interns.AddXp(student.AwardXp(XpReason.ProjectCompleted, squad.Id, xp.Value.ProjectCompleted, now));
+                if (!await interns.HasXpAsync(student.Id, XpReason.ProjectCompleted, squad.Id, cancellationToken)
+                    && await xpRules.PointsAsync(student.Id, XpReason.ProjectCompleted, cancellationToken) is > 0 and var projectXp)
+                    interns.AddXp(student.AwardXp(XpReason.ProjectCompleted, squad.Id, projectXp, now));
                 interns.AddActivity(new ActivityEvent(student.Id, student.SchoolId, ActivityType.ProjectCompleted,
                     $"Completed the project {squad.ProjectTitle}", squad.Id, now));
             }

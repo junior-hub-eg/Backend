@@ -28,7 +28,7 @@ public sealed class PersistenceModelTests : IDisposable
 
         // The 34 JH-DCS entities, plus ActivationInvite for the school activation pages and SquadWorkLink for the
         // session page (decision of 20 Oct 2026).
-        Assert.Equal(89, domainEntities.Count); // + GrammarTopicEntry, GrammarCorrection, ClassChannelMessage, TeacherEvent, TeacherSettings, StudentNudge (26 Oct 2026); + 12 for the mentor area (26 Oct 2026); + LevelExamAttempt (21 Oct 2026) // + MentorSession, SquadReview (21 Oct 2026) // + Teacher, PlatformSettings, 6 teaching entities (23 Oct 2026) // + MentorChangeRequest, ProjectUseCase, Announcement, MentorTrack, MentorTrackRequest, VideoSubjectLink, VideoLinkCheck, GrammarPassage, GrammarProgress, GrammarExercise (25 Oct 2026)
+        Assert.Equal(90, domainEntities.Count); // + XpRule (admin rewards, 26 Oct 2026); + GrammarTopicEntry, GrammarCorrection, ClassChannelMessage, TeacherEvent, TeacherSettings, StudentNudge (26 Oct 2026); + 12 for the mentor area (26 Oct 2026); + LevelExamAttempt (21 Oct 2026) // + MentorSession, SquadReview (21 Oct 2026) // + Teacher, PlatformSettings, 6 teaching entities (23 Oct 2026) // + MentorChangeRequest, ProjectUseCase, Announcement, MentorTrack, MentorTrackRequest, VideoSubjectLink, VideoLinkCheck, GrammarPassage, GrammarProgress, GrammarExercise (25 Oct 2026)
         // + AssistantConversation, AssistantMessage (student assistant) // + SquadChatMessage, SquadChatRead (22 Oct 2026)
         // + 10 new entities for gaps (24 Oct 2026)
         Assert.Subset(mapped, domainEntities);

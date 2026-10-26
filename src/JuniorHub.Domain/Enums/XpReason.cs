@@ -18,4 +18,7 @@ public enum XpReason
     GrammarSentenceRight,
     /// <summary>A grammar topic's Quick Check finished (25 Oct 2026).</summary>
     GrammarQuickCheck,
+
+    /// <summary>The XP bonus of a badge the student earned (admin rewards, 26 Oct 2026). Points come from the badge.</summary>
+    BadgeBonus,
 }

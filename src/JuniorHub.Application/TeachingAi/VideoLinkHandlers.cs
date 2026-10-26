@@ -179,7 +179,7 @@ public sealed class GetStudentVideoLinksHandler(ICurrentStudent current, ITeachi
 
 /// <summary>The Quick Check: once per student; XP for each right answer, once.</summary>
 public sealed class CheckVideoLinkHandler(
-    ICurrentStudent current, ITeachingAiRepository repo, IUnitOfWork unitOfWork, IOptions<XpOptions> xp, TimeProvider clock)
+    ICurrentStudent current, ITeachingAiRepository repo, IUnitOfWork unitOfWork, IXpRules xpRules, TimeProvider clock)
 {
     public async Task<Result<VideoLinkResultDto>> HandleAsync(Guid linkId, CheckVideoLinkRequest request, CancellationToken cancellationToken)
     {
@@ -195,10 +195,12 @@ public sealed class CheckVideoLinkHandler(
         var correct = questions.Where((q, i) => q.AnswerIndex == answers[i]).Count();
         var check = new VideoLinkCheck { LinkId = link.Id, StudentId = student.Id, Correct = correct, Total = questions.Count, AnswersJson = TeachingJson.Write(answers), AnsweredUtc = now };
         repo.Add(check);
-        var points = correct * xp.Value.VideoLinkAnswer;
-        if (points > 0 && !await repo.HasXpAsync(student.Id, XpReason.VideoLinkChecked, link.Id, cancellationToken))
-            repo.Add(student.AwardXp(XpReason.VideoLinkChecked, link.Id, points, now));
-        else points = 0;
+        var points = 0;
+        if (correct > 0 && !await repo.HasXpAsync(student.Id, XpReason.VideoLinkChecked, link.Id, cancellationToken))
+        {
+            points = correct * await xpRules.PointsAsync(student.Id, XpReason.VideoLinkChecked, cancellationToken);
+            if (points > 0) repo.Add(student.AwardXp(XpReason.VideoLinkChecked, link.Id, points, now));
+        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return VideoLinks.Result(check, questions, points);
     }

@@ -25,6 +25,15 @@ public static class DependencyInjection
 
         services.AddScoped<LoginHandler>();
         services.AddScoped<Admin.GetAdminOverviewHandler>();
+        // Rewards & gamification managed by the admin (26 Oct 2026).
+        services.AddScoped<Admin.GetRewardsOverviewHandler>();
+        services.AddScoped<Admin.GetRewardsLeaderboardHandler>();
+        services.AddScoped<Admin.GetXpLedgerHandler>();
+        services.AddScoped<Admin.GetAdminBadgesHandler>();
+        services.AddScoped<Admin.SaveBadgeHandler>();
+        services.AddScoped<Admin.DeleteBadgeHandler>();
+        services.AddScoped<Admin.AwardBadgeHandler>();
+        services.AddScoped<Admin.XpRulesHandler>();
         services.AddScoped<Admin.GetAdminStudentsHandler>();
         services.AddScoped<Admin.GetAdminStudentHandler>();
         services.AddScoped<Admin.ChangeStudentMentorHandler>();

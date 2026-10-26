@@ -91,9 +91,20 @@ internal sealed class BadgeConfiguration : IEntityTypeConfiguration<Badge>
     public void Configure(EntityTypeBuilder<Badge> builder)
     {
         builder.Property(x => x.Code).HasMaxLength(40);
-        builder.Property(x => x.Name).HasMaxLength(80);
-        builder.Property(x => x.IconKey).HasMaxLength(40);
+        builder.Property(x => x.Name).HasMaxLength(Badge.NameMaxLength);
+        builder.Property(x => x.IconKey).HasMaxLength(Badge.IconKeyMaxLength);
+        builder.Property(x => x.Description).HasMaxLength(Badge.DescriptionMaxLength);
+        // Existing badges stay active when the column is added; "true" is the sentinel so an inactive badge is still saved.
+        builder.Property(x => x.IsActive).HasDefaultValue(true).HasSentinel(true);
         builder.HasIndex(x => x.Code).IsUnique();
+    }
+}
+
+internal sealed class XpRuleConfiguration : IEntityTypeConfiguration<XpRule>
+{
+    public void Configure(EntityTypeBuilder<XpRule> builder)
+    {
+        builder.HasIndex(x => x.Reason).IsUnique();
     }
 }
 

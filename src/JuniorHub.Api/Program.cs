@@ -215,6 +215,22 @@ catch (Exception exception)
     app.Logger.LogError(exception, "Could not add the admin account from Seed:Admin.");
 }
 
+// The XP rulebook (admin rewards, 26 Oct 2026): one rule per reason with the default amounts, only where missing, so the
+// admin's edits are kept. A failure is logged and the defaults still apply.
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var added = await XpRuleSeed.EnsureAsync(
+        scope.ServiceProvider.GetRequiredService<JuniorHub.Infrastructure.Persistence.JuniorHubDbContext>(),
+        scope.ServiceProvider.GetRequiredService<IOptions<JuniorHub.Application.Common.XpOptions>>().Value,
+        TimeProvider.System.GetUtcNow().UtcDateTime);
+    if (added > 0) app.Logger.LogInformation("Added {Count} XP rules.", added);
+}
+catch (Exception exception)
+{
+    app.Logger.LogError(exception, "Could not add the XP rules.");
+}
+
 // Showcase data (26 Oct 2026): with Showcase:Enabled the live server gets the demo school, its history and full workspaces
 // for the mentors in Showcase:MentorEmails, only where missing. It runs after start-up so the site does not wait for it.
 if (app.Configuration.GetValue<bool>($"{ShowcaseOptions.SectionName}:{nameof(ShowcaseOptions.Enabled)}"))

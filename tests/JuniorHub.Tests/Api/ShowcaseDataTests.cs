@@ -184,6 +184,8 @@ public sealed class ShowcaseDataTests
         [
             "Role", "RolePermission", "StoredRefreshToken", "StoredOneTimeCode", "SquadChatRead", "AssistantConversation", "AssistantMessage", "ReportExport",
             "MentorNotificationSettings", "GrammarExercise",
+            // The XP rulebook is added at start-up (XpRuleSeed), not by the showcase.
+            "XpRule",
         ];
         Assert.Empty(empty.Except(madeByPeople));
 

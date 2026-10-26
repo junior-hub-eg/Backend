@@ -42,7 +42,7 @@ internal sealed class TeacherCurriculumRepository(JuniorHubDbContext db) : ITeac
                         p.StepsJson, p.Answer, p.AcceptedFormatsJson, p.HintsJson, p.SimulationType, p.SimulationParamsJson, p.OrderIndex)
                 ).ToList();
 
-                return new CurriculumLessonDto(l.Id, l.UnitId, l.TitleAr, l.TitleEn, l.SummaryAr, l.SummaryEn, l.OrderIndex, l.Status, lProblems);
+                return new CurriculumLessonDto(l.Id, l.UnitId, l.TitleAr, l.TitleEn, l.SummaryAr, l.SummaryEn, l.OrderIndex, l.Status, lProblems, l.VideoUrl);
             }).ToList();
 
             return new CurriculumUnitDto(u.Id, u.Subject, u.Grade, u.TitleAr, u.TitleEn, u.DescriptionAr, u.DescriptionEn, u.OrderIndex, u.Status, uLessons);
@@ -485,7 +485,7 @@ internal sealed class TeacherCurriculumRepository(JuniorHubDbContext db) : ITeac
         var publishedUnits = units.Select(u => new CurriculumUnitDto(
             u.Id, u.Subject, u.Grade, u.TitleAr, u.TitleEn, u.DescriptionAr, u.DescriptionEn, u.OrderIndex, u.Status,
             lessons.Where(l => l.UnitId == u.Id).Select(l => new CurriculumLessonDto(
-                l.Id, l.UnitId, l.TitleAr, l.TitleEn, l.SummaryAr, l.SummaryEn, l.OrderIndex, l.Status, [])).ToList()
+                l.Id, l.UnitId, l.TitleAr, l.TitleEn, l.SummaryAr, l.SummaryEn, l.OrderIndex, l.Status, [], l.VideoUrl)).ToList()
         )).ToList();
 
         var assignmentDtos = new List<StudentAssignmentDto>();

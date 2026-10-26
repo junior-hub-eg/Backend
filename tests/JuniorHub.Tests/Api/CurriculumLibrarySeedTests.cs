@@ -42,6 +42,7 @@ public sealed class CurriculumLibrarySeedTests
             Assert.Equal(2, unit.GetProperty("lessons").GetArrayLength());
             foreach (var lesson in unit.GetProperty("lessons").EnumerateArray())
             {
+                Assert.StartsWith("https://www.youtube.com/watch?v=", lesson.GetProperty("videoUrl").GetString());
                 Assert.Equal(2, lesson.GetProperty("problems").GetArrayLength());
                 foreach (var problem in lesson.GetProperty("problems").EnumerateArray())
                 {
@@ -51,5 +52,36 @@ public sealed class CurriculumLibrarySeedTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public async Task A_teacher_adds_changes_and_removes_a_lesson_video()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        using (var fill = factory.Services.CreateScope())
+            await new TeacherWorkspaceSeed(fill.ServiceProvider.GetRequiredService<JuniorHubDbContext>(), TimeProvider.System).FillAsync(CancellationToken.None);
+        var token = await client.LoginForTokenAsync(TeacherWorkspaceSeed.TeacherEmail);
+
+        var unit = await (await TracksApiTests.SendAsync(client, HttpMethod.Post, "/api/v1/teacher/curriculum/units", token,
+            new { subject = "Math", grade = 9, titleAr = "وحدة", titleEn = "Unit", orderIndex = 1 })).JsonAsync();
+        var unitId = unit.GetProperty("id").GetGuid();
+
+        var bad = await TracksApiTests.SendAsync(client, HttpMethod.Post, "/api/v1/teacher/curriculum/lessons", token,
+            new { unitId, titleAr = "درس", titleEn = "Lesson", orderIndex = 1, videoUrl = "not a link" });
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var lesson = await (await TracksApiTests.SendAsync(client, HttpMethod.Post, "/api/v1/teacher/curriculum/lessons", token,
+            new { unitId, titleAr = "درس", titleEn = "Lesson", orderIndex = 1, videoUrl = "https://www.youtube.com/watch?v=Z5MnP9da4EM" })).JsonAsync();
+        Assert.Equal("https://www.youtube.com/watch?v=Z5MnP9da4EM", lesson.GetProperty("videoUrl").GetString());
+        var id = lesson.GetProperty("id").GetGuid();
+
+        // Saving without a video keeps it; an empty text removes it.
+        var kept = await (await TracksApiTests.SendAsync(client, HttpMethod.Put, $"/api/v1/teacher/curriculum/lessons/{id}", token,
+            new { titleAr = "درس", titleEn = "Lesson 1", orderIndex = 1, status = "Published" })).JsonAsync();
+        Assert.Equal("https://www.youtube.com/watch?v=Z5MnP9da4EM", kept.GetProperty("videoUrl").GetString());
+        var removed = await (await TracksApiTests.SendAsync(client, HttpMethod.Put, $"/api/v1/teacher/curriculum/lessons/{id}", token,
+            new { titleAr = "درس", titleEn = "Lesson 1", orderIndex = 1, status = "Published", videoUrl = "" })).JsonAsync();
+        Assert.Equal(JsonValueKind.Null, removed.GetProperty("videoUrl").ValueKind);
     }
 }

@@ -37,12 +37,14 @@ public sealed class ShowcaseDataService(
     public async Task FillAsync(CancellationToken cancellationToken = default)
     {
         await TryAsync("demo school", AddDemoSchoolAsync, cancellationToken);
+        await TryAsync("extra schools", AddExtraSchoolsAsync, cancellationToken);
         await TryAsync("mentor area history", AddMentorAreaRowsAsync, cancellationToken);
         await TryAsync("demo mentors' workspace",
             c => new MentorWorkspaceSeed(db, clock, DemoMentorIds()).FillAsync(c), cancellationToken);
         await TryAsync("demo teacher", c => new TeacherWorkspaceSeed(db, clock).FillAsync(c), cancellationToken);
         foreach (var email in showcaseOptions.Value.MentorEmails.Where(e => !string.IsNullOrWhiteSpace(e)))
             await TryAsync($"workspace of {email}", c => FillMentorAsync(email, c), cancellationToken);
+        await TryAsync("platform activity", c => new PlatformActivitySeed(db, clock).FillAsync(c), cancellationToken);
     }
 
     private async Task TryAsync(string part, Func<CancellationToken, Task> fill, CancellationToken cancellationToken)
@@ -68,6 +70,37 @@ public sealed class ShowcaseDataService(
         if (await db.Schools.AnyAsync(s => s.Id == SeedIds.For("school", content.School.School.Key), cancellationToken)) return;
 
         var seed = DemoSeedBuilder.Build(content, xpOptions.Value, StudentPasswordHash(), clock.GetUtcNow().UtcDateTime);
+        await SaveNewRowsAsync(seed, cancellationToken);
+        logger.LogInformation("Showcase data: the demo school and its students were added.");
+    }
+
+    /// <summary>
+    /// The extra demo schools (<see cref="ExtraSchools"/>), each once: a school that is there already is skipped. The shared
+    /// tracks, courses, mentors and jobs are kept as they are, and a 1:1 session at a time the mentor already has is left out.
+    /// </summary>
+    internal async Task AddExtraSchoolsAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var passwordHash = StudentPasswordHash();
+        foreach (var (spec, content) in ExtraSchools.All(SeedContent.Load()))
+        {
+            if (await db.Schools.AnyAsync(s => s.Id == SeedIds.For("school", spec.Key), cancellationToken)) continue;
+            var seed = DemoSeedBuilder.Build(content, xpOptions.Value, passwordHash, now);
+
+            var mentors = seed.MentorSessions.Select(s => s.MentorId).Distinct().ToList();
+            var booked = (await db.MentorSessions.Where(s => mentors.Contains(s.MentorId) && s.CancelledUtc == null)
+                .Select(s => new { s.MentorId, s.StartsUtc }).ToListAsync(cancellationToken))
+                .Select(s => (s.MentorId, s.StartsUtc)).ToHashSet();
+            seed.MentorSessions.RemoveAll(s => s.Type == MentorSessionType.OneToOne && booked.Contains((s.MentorId, s.StartsUtc)));
+
+            await SaveNewRowsAsync(seed, cancellationToken);
+            logger.LogInformation("Showcase data: the school {School} and its {Count} students were added.", spec.Name, seed.Students.Count);
+        }
+    }
+
+    /// <summary>Saves every row of the seed whose key is not in the database yet; rows that are there are kept as they are.</summary>
+    private async Task SaveNewRowsAsync(DemoSeed seed, CancellationToken cancellationToken)
+    {
         var rows = seed.All().ToList();
         var existing = new HashSet<(Type, string)>();
         foreach (var group in rows.GroupBy(r => r.GetType()))
@@ -81,7 +114,6 @@ public sealed class ShowcaseDataService(
 
         await db.SaveChangesAsync(cancellationToken);
         db.ChangeTracker.Clear();
-        logger.LogInformation("Showcase data: the demo school and its students were added.");
     }
 
     /// <summary>

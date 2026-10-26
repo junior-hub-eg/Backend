@@ -9,15 +9,25 @@ namespace JuniorHub.Infrastructure.Persistence.Repositories;
 /// <summary>The mentor area (26 Oct 2026): a mentor monitors a few squads, so each read loads their rows at once.</summary>
 internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaRepository
 {
-    public async Task<IReadOnlyList<SquadSnapshot>> GetSquadsAsync(Guid mentorId, Guid? onlySquadId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<SquadSnapshot>> GetSquadsAsync(Guid mentorId, Guid? onlySquadId, CancellationToken cancellationToken) =>
+        LoadSquadsAsync(mentorId, onlySquadId, cancellationToken);
+
+    public async Task<SquadSnapshot?> GetSquadAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var (exists, monitorId) = await GetMonitorAsync(squadId, cancellationToken);
+        return exists ? (await LoadSquadsAsync(monitorId, squadId, cancellationToken)).SingleOrDefault() : null;
+    }
+
+    /// <summary>The mentor's squads; with no mentor (an admin reading one squad), the squad whatever its monitor.</summary>
+    private async Task<IReadOnlyList<SquadSnapshot>> LoadSquadsAsync(Guid? mentorId, Guid? onlySquadId, CancellationToken cancellationToken)
     {
         var squads = await db.Squads.AsNoTracking()
-            .Where(s => s.MonitorId == mentorId && (onlySquadId == null || s.Id == onlySquadId))
+            .Where(s => (mentorId == null || s.MonitorId == mentorId) && (onlySquadId == null || s.Id == onlySquadId))
             .Select(s => new { s.Id, s.Name, s.ProjectTitle, s.ProjectDescription, s.Level, s.ProjectStatus, s.CompletedUtc, s.ProjectRevealedUtc, s.Goals, s.TechStack })
             .ToListAsync(cancellationToken);
         if (squads.Count == 0) return [];
         var ids = squads.Select(s => s.Id).ToList();
-        var monitorName = await GetMentorNameAsync(mentorId, cancellationToken);
+        var monitorName = mentorId is { } id ? await GetMentorNameAsync(id, cancellationToken) : null;
 
         // The current members; after completion, the members who did the project.
         var memberRows = await db.SquadMembers.AsNoTracking().Where(m => ids.Contains(m.SquadId))

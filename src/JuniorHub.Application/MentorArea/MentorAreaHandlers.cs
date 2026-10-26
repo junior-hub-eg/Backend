@@ -151,6 +151,17 @@ public sealed class GetMentorSquadDetailHandler(ICurrentMentor currentMentor, IM
     }
 }
 
+/// <summary>The admin reads any squad as its monitor sees it: sprints, board, members, links, reviews and delays.</summary>
+public sealed class GetAdminSquadMonitorViewHandler(IMentorAreaRepository repo, TimeProvider clock)
+{
+    public async Task<Result<SquadDetailDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        if (await repo.GetSquadAsync(squadId, cancellationToken) is not { } squad) return MentorAreaErrors.SquadNotFound;
+        var scores = await MentorAreaAccess.RoundScoresAsync(repo, squadId, cancellationToken);
+        return MentorAreaViews.Detail(squad, scores, clock.GetUtcNow().UtcDateTime, SchoolCalendar.Today(clock));
+    }
+}
+
 /// <summary>Opens every link of the squad and records whether it is reachable, expired or not reachable.</summary>
 public sealed class CheckSquadLinksHandler(
     ICurrentMentor currentMentor, IMentorAreaRepository repo, ILinkChecker checker, IUnitOfWork unitOfWork, TimeProvider clock)

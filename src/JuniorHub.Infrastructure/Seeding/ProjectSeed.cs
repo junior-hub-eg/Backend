@@ -80,6 +80,24 @@ public static class ProjectSeed
             });
     }
 
+    /// <summary>The brief of the demo squad's project, as a PRD, and the links each role submits.</summary>
+    internal static void AddDemoBrief(Project project)
+    {
+        project.Problem = $"{project.Description} Today the school does this on paper or in chat groups, so things get lost " +
+            "and nobody knows what is up to date. The squad builds one simple place for it, on the web and on the phone.";
+        project.Goals = "Students find what they need in under a minute\nTeachers update it without help\nIt works on any phone";
+        project.TargetUsers = "Students\nTeachers\nParents";
+        project.UseCases = "A student opens the app and finds today's information\nA teacher adds or edits an item\n" +
+            "A parent gets a notification when something changes";
+        project.Requirements = "As a student I can see the list without signing in\nAs a teacher I can sign in and add an item\n" +
+            "As a teacher I can edit or remove my items\nAs a parent I get a notification about changes";
+        project.Deliverables = "The Figma design of every screen\nThe website online\nThe API with its documentation\n" +
+            "The mobile app build\nA test report";
+        project.AcceptanceCriteria = "Every screen of the design is built\nA teacher adds an item in under 2 minutes\n" +
+            "No open bug of high priority in the test report";
+        project.RequiredLinks = "UIUX:Figma;Frontend:GitHub,LiveSite;Backend:GitHub,Api;Testing:TestReport";
+    }
+
     private static Project New(string title, string description, TrackLevel level, string seats, DateTime nowUtc) => new()
     {
         Id = SeedIds.For("project", $"{level}:{title}"),

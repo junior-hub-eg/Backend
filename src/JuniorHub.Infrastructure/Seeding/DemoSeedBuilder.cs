@@ -406,7 +406,12 @@ internal sealed partial class DemoSeedBuilder
         _seed.Projects.AddRange(ProjectSeed.Build(_seed.Squads,
             squad => _seed.SquadMembers.Where(m => m.SquadId == squad.Id).Select(m => m.Role), _now));
         var demo = _seed.Squads.SingleOrDefault(s => s.Id == _seed.DemoSquadId);
-        if (demo?.ProjectId is { } projectId) ProjectSeed.AddDemoLinks(_seed.Projects.Single(p => p.Id == projectId));
+        if (demo?.ProjectId is { } projectId)
+        {
+            var project = _seed.Projects.Single(p => p.Id == projectId);
+            ProjectSeed.AddDemoLinks(project);
+            ProjectSeed.AddDemoBrief(project);
+        }
     }
 
     private void AddPastProjects(Random monitorPicker, List<Mentor> monitors)

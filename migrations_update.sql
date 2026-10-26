@@ -4449,6 +4449,79 @@ END;
 
 IF NOT EXISTS (
     SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [AcceptanceCriteria] nvarchar(2000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [Deliverables] nvarchar(2000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [Goals] nvarchar(2000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [Problem] nvarchar(2000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [RequiredLinks] nvarchar(500) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [Requirements] nvarchar(4000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [TargetUsers] nvarchar(2000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    ALTER TABLE [jh].[Projects] ADD [UseCases] nvarchar(4000) NOT NULL DEFAULT N'';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026230147_AddProjectBrief'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026230147_AddProjectBrief', N'9.0.10');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261026231236_AddUnifiedChat'
 )
 BEGIN

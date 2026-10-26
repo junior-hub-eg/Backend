@@ -12,7 +12,10 @@ internal sealed class StudentProjectsReader(JuniorHubDbContext db) : IStudentPro
             // A squad still waiting for members has no project yet (decision of 22 Oct 2026).
             .Where(m => m.StudentId == studentId && m.Squad.ProjectRevealedUtc != null)
             .Select(m => new ProjectMembershipRow(m.SquadId, m.Squad.Name, m.Squad.ProjectTitle, m.Squad.ProjectDescription,
-                m.Squad.ProjectStatus, m.Squad.Level, m.Role, m.JoinedUtc, m.LeftUtc, m.Squad.CompletedUtc, m.Squad.MonitorId))
+                m.Squad.ProjectStatus, m.Squad.Level, m.Role, m.JoinedUtc, m.LeftUtc, m.Squad.CompletedUtc, m.Squad.MonitorId,
+                db.Projects.Where(p => p.Id == m.Squad.ProjectId).Select(p => p.LogoUrl).FirstOrDefault(),
+                db.Projects.Where(p => p.Id == m.Squad.ProjectId).Select(p => (int?)p.DurationWeeks).FirstOrDefault(),
+                m.Squad.ProjectId))
             .ToListAsync(cancellationToken);
         if (memberships.Count == 0) return new StudentProjectsData([], [], [], [], []);
 
@@ -35,6 +38,13 @@ internal sealed class StudentProjectsReader(JuniorHubDbContext db) : IStudentPro
             .Select(l => new ProjectLinkRow(l.SquadId, l.Kind, l.Url))
             .ToListAsync(cancellationToken);
 
-        return new StudentProjectsData(memberships, sprints, tasks, monitors, links);
+        // The links the admin prepared with each catalog project (27 Oct 2026).
+        var projectIds = memberships.Where(m => m.ProjectId != null).Select(m => m.ProjectId!.Value).Distinct().ToList();
+        var projectLinks = (await db.ProjectLinks.AsNoTracking().Where(l => projectIds.Contains(l.ProjectId)).ToListAsync(cancellationToken))
+            .GroupBy(l => l.ProjectId)
+            .SelectMany(g => ProjectLinkDto.From(g).Select(link => new CatalogLinkRow(g.Key, link)))
+            .ToList();
+
+        return new StudentProjectsData(memberships, sprints, tasks, monitors, links, projectLinks);
     }
 }

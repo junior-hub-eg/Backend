@@ -10,7 +10,10 @@ using JuniorHub.Domain.Interns;
 
 namespace JuniorHub.Application.Interns;
 
-/// <summary>The projects a new squad gets at random, by level, and the names new squads can take.</summary>
+/// <summary>
+/// The project ideas of seed/projects.json, which fill the catalog the first time (the squads now get their project from
+/// <see cref="IProjectsRepository"/>), and the names new squads can take.
+/// </summary>
 public interface IProjectCatalog
 {
     IReadOnlyList<ProjectIdea> For(TrackLevel level);
@@ -18,7 +21,8 @@ public interface IProjectCatalog
 }
 
 /// <param name="Seats">How many students of each role the project needs (decision of 22 Oct 2026).</param>
-public sealed record ProjectIdea(string Title, string Description, IReadOnlyDictionary<SquadRole, int> Seats);
+/// <param name="Id">The catalog project, or null for an idea of the seed file.</param>
+public sealed record ProjectIdea(string Title, string Description, IReadOnlyDictionary<SquadRole, int> Seats, Guid? Id = null);
 
 /// <param name="Members">Each member's role.</param>
 /// <param name="Seats">The project's seats, as in <see cref="Squad.Seats"/>.</param>
@@ -93,7 +97,7 @@ public sealed class GetInternshipAccessHandler(
 /// <summary>
 /// Decisions of 21 and 22 Oct 2026: a student who finished their level joins a squad at random in the same school,
 /// at the same level, that still has a free seat for their role. Without one, a new squad is formed with a random name,
-/// a random monitor and a random project of that level, which stays hidden: the project lists the seats it needs. When
+/// a random monitor and a random project of that level from the catalog (27 Oct 2026), which stays hidden: the project lists the seats it needs. When
 /// the last seat is taken the project is revealed to the whole squad (the cube) and its first sprint starts.
 /// </summary>
 public sealed class JoinSquadHandler(
@@ -103,6 +107,7 @@ public sealed class JoinSquadHandler(
     IMentorshipRepository mentorship,
     IStudentRepository students,
     IProjectCatalog catalog,
+    IProjectsRepository catalogProjects,
     IUnitOfWork unitOfWork,
     ILiveUpdates live,
     TimeProvider clock, CourseAccess access)
@@ -156,7 +161,7 @@ public sealed class JoinSquadHandler(
     /// <returns>The new squad, or null when no project of the level needs the role.</returns>
     private async Task<Guid?> FormSquadAsync(Guid schoolId, TrackLevel level, SquadRole role, CancellationToken cancellationToken)
     {
-        var projects = catalog.For(level).Where(p => p.Seats.GetValueOrDefault(role) > 0).ToList();
+        var projects = (await catalogProjects.ForLevelAsync(level, cancellationToken)).Where(p => p.Seats.GetValueOrDefault(role) > 0).ToList();
         if (projects.Count == 0) return null;
         var project = projects[Random.Shared.Next(projects.Count)];
 
@@ -169,6 +174,7 @@ public sealed class JoinSquadHandler(
         {
             SchoolId = schoolId,
             Name = name,
+            ProjectId = project.Id,
             ProjectTitle = project.Title,
             ProjectDescription = project.Description,
             Seats = Squad.FormatSeats(project.Seats),

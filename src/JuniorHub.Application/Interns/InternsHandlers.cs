@@ -28,7 +28,8 @@ public sealed class GetSquadHandler(ICurrentStudent currentStudent, IInternsRepo
             squad.Members.Select(m => new SquadMemberDto(m.StudentId, Names.FirstName(m.FullName), m.FullName, m.PhotoUrl,
                 m.Role.ToString(), m.StudentId == me)).ToList(),
             SquadMonitorDto.From(squad.Monitor), squad.Level.ToString(), revealed, squad.ProjectRevealedUtc,
-            seats, seats.Sum(s => s.Needed));
+            seats, seats.Sum(s => s.Needed), revealed ? squad.Project?.LogoUrl : null, revealed ? squad.Project?.DurationWeeks : null,
+            revealed ? squad.Project?.Links ?? [] : []);
     }
 }
 
@@ -186,9 +187,13 @@ public static class InternsErrors
 /// <param name="Monitor">The mentor who supervises the project (not the student's own mentor), or null.</param>
 /// <param name="ProjectTitle">Null until the project is revealed.</param>
 /// <param name="Seats">The seats the project needs by role and how many are taken; empty for squads formed before seats.</param>
+/// <param name="ProjectLogoUrl">The catalog project's logo, null until revealed or when it has none.</param>
+/// <param name="ProjectDurationWeeks">How long the squad has, null until revealed or for squads formed before the catalog.</param>
+/// <param name="ProjectLinks">The links the admin prepared with the project (chat, meeting, Figma, ...); empty until revealed.</param>
 public sealed record SquadResponse(
     Guid Id, string Name, string? ProjectTitle, string? ProjectDescription, IReadOnlyList<SquadMemberDto> Members, SquadMonitorDto? Monitor,
-    string Level, bool ProjectRevealed, DateTime? ProjectRevealedUtc, IReadOnlyList<SquadSeatDto> Seats, int SeatsTotal);
+    string Level, bool ProjectRevealed, DateTime? ProjectRevealedUtc, IReadOnlyList<SquadSeatDto> Seats, int SeatsTotal,
+    string? ProjectLogoUrl = null, int? ProjectDurationWeeks = null, IReadOnlyList<ProjectLinkDto>? ProjectLinks = null);
 
 public sealed record SquadSeatDto(string Role, int Needed, int Filled);
 

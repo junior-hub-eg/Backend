@@ -109,6 +109,13 @@ internal sealed class DemoDataService(
             if (members.Any(m => m.LeftUtc == null && inSquad.Contains(m.StudentId))) continue;
             if (squad.MonitorId is { } monitor && !mentors.Contains(monitor)) squad.MonitorId = null;
             var sprints = seed.Sprints.Where(x => x.SquadId == squad.Id).ToList();
+            // Its project too, unless the catalog has it already.
+            if (squad.ProjectId is { } projectId && !db.Projects.Local.Any(p => p.Id == projectId)
+                && !await db.Projects.AnyAsync(p => p.Id == projectId, cancellationToken))
+            {
+                if (seed.Projects.SingleOrDefault(p => p.Id == projectId) is { } project) db.Projects.Add(project);
+                else squad.ProjectId = null;
+            }
             db.Squads.Add(squad);
             db.SquadMembers.AddRange(members);
             db.Sprints.AddRange(sprints);

@@ -171,13 +171,16 @@ public sealed class CreateAdminSquadRequestValidator
             .NotEmpty()
             .MaximumLength(60);
 
+        // With a catalog project, the title and description come from it.
         RuleFor(x => x.ProjectTitle)
             .NotEmpty()
-            .MaximumLength(120);
+            .MaximumLength(120)
+            .When(x => x.ProjectId is null);
 
         RuleFor(x => x.ProjectDescription)
             .NotEmpty()
-            .MaximumLength(1000);
+            .MaximumLength(1000)
+            .When(x => x.ProjectId is null);
 
         RuleFor(x => x.Level)
             .IsInEnum();
@@ -201,13 +204,16 @@ public sealed class UpdateAdminSquadRequestValidator
             .NotEmpty()
             .MaximumLength(60);
 
+        // With a catalog project, the title and description come from it.
         RuleFor(x => x.ProjectTitle)
             .NotEmpty()
-            .MaximumLength(120);
+            .MaximumLength(120)
+            .When(x => x.ProjectId is null);
 
         RuleFor(x => x.ProjectDescription)
             .NotEmpty()
-            .MaximumLength(1000);
+            .MaximumLength(1000)
+            .When(x => x.ProjectId is null);
 
         RuleFor(x => x.Level)
             .IsInEnum();
@@ -240,6 +246,7 @@ public sealed class CreateAdminSquadHandler(
     IValidator<CreateAdminSquadRequest> validator,
     IAdminRepository admin,
     IInternsRepository interns,
+    IProjectsRepository projects,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -247,6 +254,21 @@ public sealed class CreateAdminSquadHandler(
         CreateAdminSquadRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.ProjectId is { } projectId)
+        {
+            var project = await projects.FindAsync(projectId, cancellationToken);
+            if (project is null)
+                return AdminProjectErrors.NotFound;
+
+            request = request with
+            {
+                ProjectTitle = project.Title,
+                ProjectDescription = project.Description,
+                Level = project.Level,
+                Seats = project.Seats
+            };
+        }
+
         if (await validator.ValidateToErrorAsync(
                 request, cancellationToken) is { } invalid)
             return invalid;
@@ -282,6 +304,7 @@ public sealed class CreateAdminSquadHandler(
             Id = Guid.NewGuid(),
             SchoolId = schoolId.Value,
             Name = name,
+            ProjectId = request.ProjectId,
             ProjectTitle = request.ProjectTitle!.Trim(),
             ProjectDescription = request.ProjectDescription!.Trim(),
             Level = request.Level,
@@ -304,6 +327,7 @@ public sealed class UpdateAdminSquadHandler(
     IValidator<UpdateAdminSquadRequest> validator,
     IAdminRepository admin,
     IInternsRepository interns,
+    IProjectsRepository projects,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -312,6 +336,21 @@ public sealed class UpdateAdminSquadHandler(
         UpdateAdminSquadRequest request,
         CancellationToken cancellationToken)
     {
+        if (request.ProjectId is { } projectId)
+        {
+            var project = await projects.FindAsync(projectId, cancellationToken);
+            if (project is null)
+                return AdminProjectErrors.NotFound;
+
+            request = request with
+            {
+                ProjectTitle = project.Title,
+                ProjectDescription = project.Description,
+                Level = project.Level,
+                Seats = project.Seats
+            };
+        }
+
         if (await validator.ValidateToErrorAsync(
                 request, cancellationToken) is { } invalid)
             return invalid;
@@ -358,6 +397,8 @@ public sealed class UpdateAdminSquadHandler(
         }
 
         squad.Name = name;
+        // Without a project the squad keeps the one it has.
+        squad.ProjectId = request.ProjectId ?? squad.ProjectId;
         squad.ProjectTitle = request.ProjectTitle!.Trim();
         squad.ProjectDescription = request.ProjectDescription!.Trim();
         squad.Level = request.Level;

@@ -95,13 +95,16 @@ public interface IInternsRepository
 }
 
 /// <param name="Monitor">The mentor who supervises the project, or null.</param>
+/// <param name="Project">The catalog project's logo and duration; null for squads formed before the catalog.</param>
 public sealed record SquadInfo(
     Guid Id, Guid SchoolId, string Name, string ProjectTitle, string ProjectDescription, IReadOnlyList<SquadMemberInfo> Members,
     SquadMonitorInfo? Monitor = null, TrackLevel Level = TrackLevel.Beginner, ProjectStatus ProjectStatus = ProjectStatus.InProgress,
-    DateTime? ProjectRevealedUtc = null, string Seats = "")
+    DateTime? ProjectRevealedUtc = null, string Seats = "", SquadProjectInfo? Project = null)
 {
     public bool IsProjectRevealed => ProjectRevealedUtc is not null;
 }
+
+public sealed record SquadProjectInfo(Guid Id, string? LogoUrl, int DurationWeeks, IReadOnlyList<ProjectLinkDto> Links);
 
 public sealed record SquadReviewInfo(ReviewDecision Decision, string Feedback, string MonitorName, DateTime CreatedUtc);
 

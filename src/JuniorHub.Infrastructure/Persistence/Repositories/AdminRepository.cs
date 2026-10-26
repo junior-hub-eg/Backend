@@ -270,7 +270,8 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
             .OrderBy(s => s.ProjectStatus).ThenBy(s => s.Name)
             .Select(s => new
             {
-                s.Id, s.Name, s.ProjectTitle, s.Level, s.ProjectStatus, s.Seats, s.ProjectRevealedUtc, s.MonitorId,
+                s.Id, s.Name, s.ProjectTitle, s.Level, s.ProjectStatus, s.Seats, s.ProjectRevealedUtc, s.MonitorId, s.ProjectId,
+                ProjectLogoUrl = db.Projects.Where(p => p.Id == s.ProjectId).Select(p => p.LogoUrl).FirstOrDefault(),
                 Members = s.Members.Count(m => m.LeftUtc == null),
             })
             .ToListAsync(cancellationToken);
@@ -296,7 +297,7 @@ internal sealed class AdminRepository(JuniorHubDbContext db) : IAdminRepository
                 s.Id, s.Name, s.ProjectTitle, s.Level,
                 AdminRules.SquadStatus(s.ProjectStatus, seats > 0, s.ProjectRevealedUtc != null),
                 s.MonitorId is { } monitorId ? monitors.GetValueOrDefault(monitorId) : null,
-                progress, s.Members, Math.Max(seats, s.Members));
+                progress, s.Members, Math.Max(seats, s.Members), s.ProjectId, s.ProjectLogoUrl);
         }).ToList();
     }
     public async Task<IReadOnlyList<AdminMentorStudentDto>>

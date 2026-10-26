@@ -4363,6 +4363,90 @@ BEGIN
     VALUES (N'20261026150759_AddRolePermissionActions', N'9.0.10');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD [ProjectId] uniqueidentifier NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    CREATE TABLE [jh].[Projects] (
+        [Id] uniqueidentifier NOT NULL,
+        [Title] nvarchar(120) NOT NULL,
+        [Description] nvarchar(1000) NOT NULL,
+        [LogoUrl] nvarchar(max) NULL,
+        [Level] nvarchar(30) NOT NULL,
+        [Seats] nvarchar(200) NOT NULL,
+        [DurationWeeks] int NOT NULL,
+        [CreatedUtc] datetime2 NOT NULL,
+        CONSTRAINT [PK_Projects] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    CREATE TABLE [jh].[ProjectLinks] (
+        [Id] uniqueidentifier NOT NULL,
+        [ProjectId] uniqueidentifier NOT NULL,
+        [Kind] nvarchar(30) NOT NULL,
+        [Label] nvarchar(60) NOT NULL,
+        [Url] nvarchar(500) NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_ProjectLinks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_ProjectLinks_Projects_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [jh].[Projects] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_Squads_ProjectId] ON [jh].[Squads] ([ProjectId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_ProjectLinks_ProjectId_SortOrder] ON [jh].[ProjectLinks] ([ProjectId], [SortOrder]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_Projects_Level] ON [jh].[Projects] ([Level]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    ALTER TABLE [jh].[Squads] ADD CONSTRAINT [FK_Squads_Projects_ProjectId] FOREIGN KEY ([ProjectId]) REFERENCES [jh].[Projects] ([Id]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [jh].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261026221311_AddProjectCatalog'
+)
+BEGIN
+    INSERT INTO [jh].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261026221311_AddProjectCatalog', N'9.0.10');
+END;
+
 COMMIT;
 GO
 

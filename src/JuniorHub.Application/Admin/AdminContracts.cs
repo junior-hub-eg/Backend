@@ -90,8 +90,10 @@ public enum AdminSquadStatus
 
 /// <param name="Progress">Done tasks of the active sprint, 0 to 100.</param>
 /// <param name="Capacity">Seats of the project; the current members for squads formed before seats.</param>
+/// <param name="ProjectId">The catalog project, or null for squads formed before the catalog (27 Oct 2026).</param>
 public sealed record AdminSquadDto(
-    Guid Id, string Name, string ProjectTitle, TrackLevel Level, AdminSquadStatus Status, AdminPersonDto? Monitor, decimal Progress, int Students, int Capacity);
+    Guid Id, string Name, string ProjectTitle, TrackLevel Level, AdminSquadStatus Status, AdminPersonDto? Monitor, decimal Progress, int Students, int Capacity,
+    Guid? ProjectId = null, string? ProjectLogoUrl = null);
 public sealed record AdminSquadDetailDto(
     AdminSquadDto Squad,
     AdminSquadSprintDto? Sprint,
@@ -126,21 +128,25 @@ public sealed record AdminSquadStudentDto(
     int TasksTotal,
     decimal Progress,
     IReadOnlyList<AdminStudentTrackDto> Tracks);
+/// <param name="ProjectId">A catalog project (27 Oct 2026): its title, description, level and team replace the fields given.</param>
 public sealed record CreateAdminSquadRequest(
     string? Name,
     string? ProjectTitle,
     string? ProjectDescription,
     TrackLevel Level,
     string? Seats,
-    Guid? MonitorId);
+    Guid? MonitorId,
+    Guid? ProjectId = null);
 
+/// <param name="ProjectId">A catalog project (27 Oct 2026): its title, description, level and team replace the fields given.</param>
 public sealed record UpdateAdminSquadRequest(
     string? Name,
     string? ProjectTitle,
     string? ProjectDescription,
     TrackLevel Level,
     string? Seats,
-    Guid? MonitorId);
+    Guid? MonitorId,
+    Guid? ProjectId = null);
 
 public sealed record AddStudentToSquadRequest(
     Guid StudentId,

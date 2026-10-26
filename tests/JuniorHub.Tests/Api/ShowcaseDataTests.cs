@@ -135,6 +135,76 @@ public sealed class ShowcaseDataTests
             await db.Sprints.CountAsync(), await db.SquadTasks.CountAsync()));
     }
 
+    [Fact]
+    public async Task The_extra_schools_get_their_students_squads_and_history_once()
+    {
+        var options = new DbContextOptionsBuilder<JuniorHubDbContext>().UseInMemoryDatabase($"jh-showcase-{Guid.NewGuid()}").Options;
+        await using var db = new JuniorHubDbContext(options);
+        var service = Service(db, []);
+        await service.AddDemoSchoolAsync(CancellationToken.None);
+        await service.AddExtraSchoolsAsync(CancellationToken.None);
+
+        Assert.Equal(1 + ExtraSchools.Schools.Length, await db.Schools.CountAsync());
+        foreach (var spec in ExtraSchools.Schools)
+        {
+            var id = SeedIds.For("school", spec.Key);
+            Assert.Equal(spec.Students + 4, await db.Students.CountAsync(s => s.SchoolId == id));
+            Assert.True(await db.Squads.CountAsync(q => q.SchoolId == id) >= 10);
+            Assert.True(await db.Squads.AnyAsync(q => q.SchoolId == id && q.ProjectStatus == ProjectStatus.InReview));
+            Assert.True(await db.Squads.AnyAsync(q => q.SchoolId == id && q.ProjectStatus == ProjectStatus.Completed));
+        }
+        var emails = await db.Users.Select(u => u.Email).ToListAsync();
+        Assert.Equal(emails.Count, emails.Distinct().Count());
+        var codes = await db.ActivationInvites.Select(i => i.Code).ToListAsync();
+        Assert.Equal(codes.Count, codes.Distinct().Count());
+        var oneToOne = await db.MentorSessions.Where(s => s.Type == MentorSessionType.OneToOne).Select(s => new { s.MentorId, s.StartsUtc }).ToListAsync();
+        Assert.Equal(oneToOne.Count, oneToOne.Distinct().Count());
+
+        var before = await AllCountsAsync(db);
+        await service.AddExtraSchoolsAsync(CancellationToken.None);
+        Assert.Equal(before, await AllCountsAsync(db));
+    }
+
+    [Fact]
+    public async Task The_whole_showcase_fills_every_table_and_adds_nothing_the_second_time()
+    {
+        var options = new DbContextOptionsBuilder<JuniorHubDbContext>().UseInMemoryDatabase($"jh-showcase-{Guid.NewGuid()}").Options;
+        await using (var setup = new JuniorHubDbContext(options))
+        {
+            setup.Users.Add(JuniorHub.Domain.People.User.CreateAdmin(Guid.NewGuid(), "admin@example.com", "hash", "Admin", DateTime.UtcNow.AddDays(-100)));
+            await setup.SaveChangesAsync();
+        }
+        await using var db = new JuniorHubDbContext(options);
+        await Service(db, []).FillAsync();
+        Assert.Equal(1 + ExtraSchools.Schools.Length, await db.Schools.CountAsync());
+
+        string[] empty = [.. (await AllCountsAsync(db)).Where(c => c.Value == 0).Select(c => c.Key)];
+        // Rows only people make (sign-in tokens, codes, chat reads, the assistant, exports), and the roles the migrations add.
+        string[] madeByPeople =
+        [
+            "Role", "RolePermission", "StoredRefreshToken", "StoredOneTimeCode", "SquadChatRead", "AssistantConversation", "AssistantMessage", "ReportExport",
+            "MentorNotificationSettings", "GrammarExercise",
+        ];
+        Assert.Empty(empty.Except(madeByPeople));
+
+        var before = await AllCountsAsync(db);
+        await Service(db, []).FillAsync();
+        Assert.Equal(before, await AllCountsAsync(db));
+    }
+
+    /// <summary>The number of rows of every entity in the model, by name.</summary>
+    private static async Task<Dictionary<string, int>> AllCountsAsync(JuniorHubDbContext db)
+    {
+        db.ChangeTracker.Clear();
+        var count = typeof(ShowcaseDataTests).GetMethod(nameof(CountOfAsync), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var result = new Dictionary<string, int>();
+        foreach (var type in db.Model.GetEntityTypes().Where(t => !t.IsOwned() && t.FindPrimaryKey() is not null && !t.HasSharedClrType))
+            result[type.ClrType.Name] = await (Task<int>)count.MakeGenericMethod(type.ClrType).Invoke(null, [db])!;
+        return result;
+    }
+
+    private static Task<int> CountOfAsync<T>(JuniorHubDbContext db) where T : class => db.Set<T>().CountAsync();
+
     private static async Task FillAsync(ApiFactory factory, string email)
     {
         using var scope = factory.Services.CreateScope();

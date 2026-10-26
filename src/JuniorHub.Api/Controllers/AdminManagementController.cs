@@ -130,6 +130,28 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] DecideRequestBody? body, [FromServices] DecideTrackRequestHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, false, body?.Reason, cancellationToken)).ToNoContent(this);
 
+    /// <summary>Students' requests to change track, waiting for a decision (26 Oct 2026).</summary>
+    [HttpGet("track-change-requests")]
+    [ProducesResponseType<IReadOnlyList<JuniorHub.Application.Learning.AdminTrackChangeRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> TrackChangeRequests(
+        [FromServices] JuniorHub.Application.Learning.GetTrackChangeRequestsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Accepts the request: the student starts the track and it goes in focus.</summary>
+    [HttpPost("track-change-requests/{id:guid}/approve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ApproveTrackChange(
+        Guid id, [FromServices] JuniorHub.Application.Learning.ApproveTrackChangeHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    /// <summary>Rejects the request; the student keeps their track.</summary>
+    [HttpPost("track-change-requests/{id:guid}/reject")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RejectTrackChange(
+        Guid id, [FromBody] DecideRequestBody? body, [FromServices] JuniorHub.Application.Learning.RejectTrackChangeHandler handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, body ?? new DecideRequestBody(null), cancellationToken)).ToNoContent(this);
+
     /// <summary>Students' requests to change their mentor, waiting for a decision.</summary>
     [HttpGet("mentor-requests")]
     [ProducesResponseType<IReadOnlyList<AdminMentorRequestDto>>(StatusCodes.Status200OK)]

@@ -3716,6 +3716,52 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("TrackCertificates", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CurrentTrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("RequestedTrackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CurrentTrackId");
+
+                    b.HasIndex("RequestedTrackId");
+
+                    b.HasIndex("Status", "CreatedUtc");
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("TrackChangeRequests", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackQuizAttempt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4867,6 +4913,26 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackChangeRequest", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentTrackId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("JuniorHub.Domain.Tracks.Track", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedTrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Tracks.TrackQuizAttempt", b =>

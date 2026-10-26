@@ -47,7 +47,7 @@ public sealed class RecruitmentApiTests
         Assert.Equal("JOB_NOT_IN_YOUR_TRACKS", await CodeAsync(apply));
 
         // Starting the track opens its job.
-        (await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })).EnsureSuccessStatusCode();
+        await client.StartTrackAsync(token, "FRONTEND");
         Assert.Equal(2, (await OkAsync(await client.GetAsync("/api/v1/recruitment/jobs", token))).GetProperty("jobs").GetArrayLength());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/recruitment/jobs/{other}", token)).StatusCode);
     }

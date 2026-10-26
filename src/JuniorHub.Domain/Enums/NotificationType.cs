@@ -58,6 +58,10 @@ public enum NotificationType
     CertificateIssued,
     /// <summary>To the admins: certificates found for finished levels, tracks or projects wait for their signature.</summary>
     CertificatesPending,
+    /// <summary>A student asks to change track (26 Oct 2026); the admin decides.</summary>
+    TrackChangeRequested,
+    TrackChangeApproved,
+    TrackChangeRejected,
     AssignmentPublished,
     SubmissionReceived,
     StudentQuestionAsked,

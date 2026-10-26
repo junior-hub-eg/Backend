@@ -168,13 +168,55 @@ public sealed class TracksApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.False((await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" })))
             .GetProperty("changed").GetBoolean());
 
-        var second = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "uiux" }));
-        Assert.Equal("UIUX", second.GetProperty("focus").GetString());
-        Assert.Equal(["FRONTEND", "UIUX"], second.GetProperty("learning").EnumerateArray().Select(t => t.GetString()).Order());
+        // A new track while learning one is a request the admin decides on (26 Oct 2026): nothing changes until then.
+        var asked = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "uiux" }));
+        Assert.Equal("FRONTEND", asked.GetProperty("focus").GetString());
+        Assert.Equal("UIUX", asked.GetProperty("requestedTrack").GetString());
+        Assert.Equal(["FRONTEND"], asked.GetProperty("learning").EnumerateArray().Select(t => t.GetString()));
+        Assert.True((await OkAsync(await client.GetAsync("/api/v1/tracks/uiux", token))).GetProperty("changeRequested").GetBoolean());
+
+        var admin = await client.AdminTokenAsync();
+        var requests = await OkAsync(await client.GetAsync("/api/v1/admin/track-change-requests", admin));
+        var request = requests.EnumerateArray().Single(r => r.GetProperty("requestedTrack").GetProperty("code").GetString() == "UIUX");
+        Assert.Equal("FRONTEND", request.GetProperty("currentTrack").GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/track-change-requests/{request.GetProperty("id").GetGuid()}/approve", admin, new { })).StatusCode);
 
         var hub = await OkAsync(await client.GetAsync("/api/v1/hub", token));
         Assert.Equal("UIUX", hub.GetProperty("courses").GetProperty("track").GetProperty("code").GetString());
         Assert.Equal(2, hub.GetProperty("courses").GetProperty("trackCount").GetInt32());
+        Assert.Contains((await OkAsync(await client.GetAsync("/api/v1/notifications", token))).EnumerateArray(),
+            n => n.GetProperty("type").GetString() == "TrackChangeApproved");
+
+        // Moving between the tracks they learn needs no request.
+        var back = await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" }));
+        Assert.Equal("FRONTEND", back.GetProperty("focus").GetString());
+        Assert.Equal(JsonValueKind.Null, back.GetProperty("requestedTrack").ValueKind);
+    }
+
+    [Fact]
+    public async Task The_admin_rejects_a_track_change_and_the_student_keeps_their_track()
+    {
+        await using var own = new ApiFactory();
+        var client = own.CreateApiClient();
+        var token = await client.LoginForTokenAsync();
+        await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "FRONTEND" }));
+        await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "UIUX" }));
+        // A newer request replaces the one before.
+        await OkAsync(await SendAsync(client, HttpMethod.Put, "/api/v1/student/track", token, new { trackCode = "BACKEND" }));
+
+        var admin = await client.AdminTokenAsync();
+        var mine = (await OkAsync(await client.GetAsync("/api/v1/admin/track-change-requests", admin))).EnumerateArray()
+            .Where(r => r.GetProperty("currentTrack").GetProperty("code").GetString() == "FRONTEND"
+                && r.GetProperty("requestedTrack").GetProperty("code").GetString() is "UIUX" or "BACKEND").ToList();
+        var request = Assert.Single(mine);
+        Assert.Equal("BACKEND", request.GetProperty("requestedTrack").GetProperty("code").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post,
+            $"/api/v1/admin/track-change-requests/{request.GetProperty("id").GetGuid()}/reject", admin, new { reason = "Finish HTML first." })).StatusCode);
+        var hub = await OkAsync(await client.GetAsync("/api/v1/hub", token));
+        Assert.Equal("FRONTEND", hub.GetProperty("courses").GetProperty("track").GetProperty("code").GetString());
+        Assert.False((await OkAsync(await client.GetAsync("/api/v1/tracks/backend", token))).GetProperty("changeRequested").GetBoolean());
     }
 
     [Fact]

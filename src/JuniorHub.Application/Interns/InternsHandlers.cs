@@ -86,7 +86,7 @@ public sealed class MoveTaskHandler(
     IInternsRepository interns,
     IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IOptions<XpOptions> xp,
+    IXpRules xpRules,
     ILiveUpdates live,
     TimeProvider clock)
 {
@@ -109,8 +109,8 @@ public sealed class MoveTaskHandler(
             var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
             if (student is null) return StudentErrors.NotFound;
 
-            xpAwarded = xp.Value.TaskDone;
-            interns.AddXp(student.AwardXp(XpReason.TaskDone, task.Id, xpAwarded, now));
+            xpAwarded = await xpRules.PointsAsync(student.Id, XpReason.TaskDone, cancellationToken);
+            if (xpAwarded > 0) interns.AddXp(student.AwardXp(XpReason.TaskDone, task.Id, xpAwarded, now));
             interns.AddActivity(new ActivityEvent(student.Id, student.SchoolId, ActivityType.TaskDone,
                 $"Finished the task {task.Title}", task.Id, now));
         }

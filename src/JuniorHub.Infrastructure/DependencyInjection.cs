@@ -70,6 +70,8 @@ public static class DependencyInjection
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.AddScoped<JuniorHub.Application.Admin.Security.IAdminSecurityRepository, AdminSecurityRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.Security.ILoginAttemptLog, LoginAttemptLog>();
         services.AddOptions<OneTimeCodeOptions>().Bind(configuration.GetSection(OneTimeCodeOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<IOneTimeCodeStore, OneTimeCodeStore>();
         var smtp = configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
@@ -90,6 +92,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRepository, AdminRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminMentorSessionsRepository, AdminMentorSessionsRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRequestsRepository, AdminRequestsRepository>();
         services.AddScoped<IMentorPoolRepository, MentorPoolRepository>();
         services.AddScoped<JuniorHub.Application.Teachers.IStudentPracticeReader, StudentPracticeReader>();
@@ -99,6 +102,8 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Platform.IAnnouncementRepository, AnnouncementRepository>();
         services.AddScoped<ISubmissionsReader, SubmissionsReader>();
         services.AddScoped<JuniorHub.Application.Admin.ISystemReportReader, SystemReportReader>();
+        services.AddScoped<JuniorHub.Application.Admin.IAdminRewardsRepository, AdminRewardsRepository>();
+        services.AddScoped<IXpRules, XpRuleService>();
         services.AddScoped<JuniorHub.Application.Auth.Registration.ISignupRepository, SignupRepository>();
         services.AddScoped<JuniorHub.Application.Teachers.ITeacherRepository, TeacherRepository>();
         services.AddScoped<JuniorHub.Application.Teachers.ITeachingRepository, TeachingRepository>();
@@ -129,6 +134,7 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Admin.IAdminSubmissionsAndRolesRepository, AdminSubmissionsAndRolesRepository>();
         services.AddScoped<JuniorHub.Application.Teachers.ITeacherCurriculumRepository, TeacherCurriculumRepository>();
         services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
+        services.AddScoped<JuniorHub.Application.Certificates.ITrackCertificateRepository, TrackCertificateRepository>();
         services.AddScoped<JuniorHub.Application.Platform.INotificationRepository, NotificationRepository>();
 
         // Track Discovery: the in-process mock until the AI service is ready, then DiscoveryAi__Mode=Http.

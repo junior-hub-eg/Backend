@@ -117,3 +117,25 @@ internal sealed class StudentTrackConfiguration : IEntityTypeConfiguration<Stude
             .HasFilter($"[{nameof(StudentTrack.Status)}] = N'{StudentTrackStatus.Active}'");
     }
 }
+
+/// <summary>Track completion and capstone certificates the admin signs (26 Oct 2026).</summary>
+internal sealed class TrackCertificateConfiguration : IEntityTypeConfiguration<TrackCertificate>
+{
+    public void Configure(EntityTypeBuilder<TrackCertificate> builder)
+    {
+        builder.Property(x => x.Title).HasMaxLength(TrackCertificate.TitleMaxLength);
+        builder.Property(x => x.CredentialId).HasMaxLength(20);
+        builder.Property(x => x.RevokeReason).HasMaxLength(TrackCertificate.ReasonMaxLength);
+        builder.Property(x => x.SignerName).HasMaxLength(150);
+        builder.Property(x => x.SignerTitle).HasMaxLength(100);
+        builder.Property(x => x.Score).HasPrecision(5, 2);
+
+        builder.HasOne<JuniorHub.Domain.People.Student>().WithMany().HasForeignKey(x => x.StudentId);
+        builder.HasOne(x => x.Track).WithMany().HasForeignKey(x => x.TrackId);
+        builder.HasOne<JuniorHub.Domain.Interns.Squad>().WithMany().HasForeignKey(x => x.SquadId);
+
+        builder.HasIndex(x => x.CredentialId).IsUnique();
+        builder.HasIndex(x => new { x.StudentId, x.TrackId, x.Kind });
+        builder.HasIndex(x => x.Status);
+    }
+}

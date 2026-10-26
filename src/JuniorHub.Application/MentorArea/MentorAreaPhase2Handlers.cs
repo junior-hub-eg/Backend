@@ -420,10 +420,11 @@ public sealed class SetMentorCapacityHandler(IMentorAreaRepository2 repo2, IUnit
 {
     public async Task<Result<MentorCapacityDto>> HandleAsync(Guid mentorId, SetCapacityRequest request, CancellationToken cancellationToken)
     {
-        if (request.MaxStudents is not (>= 1 and <= 500) || request.MaxSquads is not (>= 1 and <= 50)) return MentorAreaErrors2.InvalidCapacity;
+        // maxSquads may be left out (the admin's Mentor Details page only edits the students): it keeps its value.
+        if (request.MaxStudents is not (>= 1 and <= 500) || request.MaxSquads is not (null or (>= 1 and <= 50))) return MentorAreaErrors2.InvalidCapacity;
         if (await repo2.FindMentorAsync(mentorId, cancellationToken) is not { } mentor) return MentorAreaErrors2.MentorNotFound;
         mentor.MaxStudents = request.MaxStudents.Value;
-        mentor.MaxSquads = request.MaxSquads.Value;
+        mentor.MaxSquads = request.MaxSquads ?? mentor.MaxSquads;
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new MentorCapacityDto(mentor.MaxStudents, mentor.MaxSquads, 0, 0);
     }

@@ -68,6 +68,38 @@ public sealed class MentorAreaPhase2ApiTests
     }
 
     [Fact]
+    public async Task A_group_session_moves_with_every_student_in_it()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var token = await client.LoginForTokenAsync("sara.elmasry@mentors.juniorhub.demo");
+        Guid id;
+        DateTime starts;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var mentorId = await db.Users.Where(u => u.Email == "sara.elmasry@mentors.juniorhub.demo").Select(u => u.Id).SingleAsync();
+            var now = DateTime.UtcNow;
+            var group = (await db.MentorSessions.Where(x => x.MentorId == mentorId && x.Type == MentorSessionType.Group && x.CancelledUtc == null && x.StartsUtc > now)
+                    .ToListAsync())
+                .GroupBy(x => x.StartsUtc).First(g => g.Count() >= 2);
+            id = group.First().Id;
+            starts = group.Key;
+        }
+
+        var to = DateTime.UtcNow.AddDays(40).Date.AddHours(14);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/move", token, new { startsUtc = to })).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var mentorId = await db.Users.Where(u => u.Email == "sara.elmasry@mentors.juniorhub.demo").Select(u => u.Id).SingleAsync();
+            Assert.False(await db.MentorSessions.AnyAsync(x => x.MentorId == mentorId && x.Type == MentorSessionType.Group && x.StartsUtc == starts && x.CancelledUtc == null));
+            Assert.True(await db.MentorSessions.CountAsync(x => x.MentorId == mentorId && x.StartsUtc == to) >= 2);
+        }
+    }
+
+    [Fact]
     public async Task The_calendar_moves_and_cancels_sessions_inside_the_slots_and_time_off_blocks_booking()
     {
         await using var factory = new ApiFactory();
@@ -85,8 +117,19 @@ public sealed class MentorAreaPhase2ApiTests
         if (upcoming.ValueKind == JsonValueKind.Object)
         {
             var id = upcoming.GetProperty("id").GetGuid();
+            // Any time the mentor picks (26 Oct 2026), not only a weekly slot; never in the past.
             await AssertErrorAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/move", token,
-                new { startsUtc = DateTime.UtcNow.AddDays(3).Date.AddHours(3).AddMinutes(17) }), HttpStatusCode.Conflict, "OUTSIDE_AVAILABILITY");
+                new { startsUtc = DateTime.UtcNow.AddHours(-2) }), HttpStatusCode.BadRequest, "TIME_IN_PAST");
+            var odd = DateTime.UtcNow.AddDays(30).Date.AddHours(3).AddMinutes(17);
+            Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/move", token,
+                new { startsUtc = odd })).StatusCode);
+            var moved = await OkAsync(await client.GetAsync($"/api/v1/monitor/calendar?from={odd.AddHours(-1):O}&to={odd.AddHours(1):O}", token));
+            Assert.Contains(moved.GetProperty("sessions").EnumerateArray(), x => x.GetProperty("id").GetGuid() == id);
+            // Another session can not take the same time.
+            var other = sessions.FirstOrDefault(x => x.GetProperty("id").GetGuid() != id && x.GetProperty("startsUtc").GetDateTime() > DateTime.UtcNow);
+            if (other.ValueKind == JsonValueKind.Object)
+                await AssertErrorAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{other.GetProperty("id").GetGuid()}/move", token,
+                    new { startsUtc = odd.AddMinutes(20) }), HttpStatusCode.Conflict, "SLOT_TAKEN");
             Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/cancel", token)).StatusCode);
         }
         Assert.True(availability.GetProperty("days").GetArrayLength() > 0);

@@ -24,6 +24,8 @@ public interface IMentorAreaRepository2
     Task<IReadOnlyList<StudentSessionDto>> GetSessionsWithAsync(Guid mentorId, Guid studentId, DateTime nowUtc, CancellationToken cancellationToken);
 
     Task<MentorSession?> GetSessionAsync(Guid sessionId, CancellationToken cancellationToken);
+    /// <summary>Every student's booking of a group session (the mentor's group sessions at that time), tracked.</summary>
+    Task<IReadOnlyList<MentorSession>> GetGroupSessionsAsync(Guid mentorId, DateTime startsUtc, CancellationToken cancellationToken);
     Task<IReadOnlyList<MentorSlot>> GetSlotsAsync(Guid mentorId, CancellationToken cancellationToken);
     Task<IReadOnlyList<MentorTimeOff>> GetTimeOffAsync(Guid mentorId, CancellationToken cancellationToken);
     Task<MentorTimeOff?> FindTimeOffAsync(Guid id, CancellationToken cancellationToken);

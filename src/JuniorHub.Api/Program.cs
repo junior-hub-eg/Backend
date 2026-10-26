@@ -26,6 +26,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentStudent, HttpCurrentStudent>();
 builder.Services.AddScoped<ICurrentMentor, HttpCurrentMentor>();
 builder.Services.AddScoped<ICurrentAdmin, HttpCurrentAdmin>();
+builder.Services.AddScoped<IRequestInfo, HttpRequestInfo>();
 builder.Services.AddScoped<JuniorHub.Application.Teachers.ICurrentTeacher, HttpCurrentTeacher>();
 
 // Student access tokens (JH-SRS §3.2). Read lazily from JwtOptions so tests and environments can override them.
@@ -238,6 +239,8 @@ app.UseSwaggerOutsideProduction();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
+// Before authorization, so refused admin requests are audited too.
+app.UseMiddleware<AdminAuditMiddleware>();
 app.UseMiddleware<MaintenanceMiddleware>();
 app.UseAuthorization();
 

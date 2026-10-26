@@ -27,3 +27,39 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         builder.HasIndex(x => new { x.RecipientId, x.ReadUtc });
     }
 }
+
+// Security and audit log of the admin pages (26 Oct 2026). No foreign keys: the log outlives the accounts it names.
+internal sealed class AdminAuditEntryConfiguration : IEntityTypeConfiguration<AdminAuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AdminAuditEntry> builder)
+    {
+        builder.ToTable("AdminAuditEntries");
+        builder.Property(x => x.ActorName).HasMaxLength(200);
+        builder.Property(x => x.ActorRole).HasMaxLength(30);
+        builder.Property(x => x.Action).HasMaxLength(300);
+        builder.Property(x => x.Module).HasMaxLength(50);
+        builder.Property(x => x.Summary).HasMaxLength(500);
+        builder.Property(x => x.Ip).HasMaxLength(64);
+        builder.Property(x => x.UserAgent).HasMaxLength(400);
+        builder.HasIndex(x => x.CreatedUtc);
+        builder.HasIndex(x => new { x.Module, x.CreatedUtc });
+        builder.HasIndex(x => new { x.Severity, x.CreatedUtc });
+        builder.HasIndex(x => new { x.ActorId, x.CreatedUtc });
+    }
+}
+
+internal sealed class LoginAttemptConfiguration : IEntityTypeConfiguration<LoginAttempt>
+{
+    public void Configure(EntityTypeBuilder<LoginAttempt> builder)
+    {
+        builder.ToTable("LoginAttempts");
+        builder.Property(x => x.Email).HasMaxLength(256);
+        builder.Property(x => x.Role).HasMaxLength(30);
+        builder.Property(x => x.FailureReason).HasMaxLength(60);
+        builder.Property(x => x.Ip).HasMaxLength(64);
+        builder.Property(x => x.UserAgent).HasMaxLength(400);
+        builder.HasIndex(x => x.CreatedUtc);
+        builder.HasIndex(x => new { x.Succeeded, x.CreatedUtc });
+        builder.HasIndex(x => new { x.UserId, x.CreatedUtc });
+    }
+}

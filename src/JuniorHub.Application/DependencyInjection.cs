@@ -41,6 +41,12 @@ public static class DependencyInjection
         services.AddScoped<Admin.GetAdminTracksHandler>();
         services.AddScoped<Admin.GetAdminsHandler>();
         services.AddScoped<Admin.CreateAdminHandler>();
+        services.AddScoped<Admin.Security.GetSecurityOverviewHandler>();
+        services.AddScoped<Admin.Security.GetAuditLogHandler>();
+        services.AddScoped<Admin.Security.ExportAuditLogHandler>();
+        services.AddScoped<Admin.Security.GetLoginAttemptsHandler>();
+        services.AddScoped<Admin.Security.GetAdminSessionsHandler>();
+        services.AddScoped<Admin.Security.RevokeAdminSessionHandler>();
         services.AddScoped<Admin.GetApprovalsHandler>();
         services.AddScoped<Admin.ApproveSignupHandler>();
         services.AddScoped<Admin.RejectSignupHandler>();

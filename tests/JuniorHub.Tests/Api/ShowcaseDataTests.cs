@@ -183,7 +183,7 @@ public sealed class ShowcaseDataTests
         string[] madeByPeople =
         [
             "Role", "RolePermission", "StoredRefreshToken", "StoredOneTimeCode", "SquadChatRead", "AssistantConversation", "AssistantMessage", "ReportExport",
-            "MentorNotificationSettings", "GrammarExercise",
+            "MentorNotificationSettings", "GrammarExercise", "AdminAuditEntry", "LoginAttempt",
         ];
         Assert.Empty(empty.Except(madeByPeople));
 

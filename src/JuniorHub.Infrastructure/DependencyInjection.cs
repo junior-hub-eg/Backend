@@ -70,6 +70,8 @@ public static class DependencyInjection
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.AddScoped<JuniorHub.Application.Admin.Security.IAdminSecurityRepository, AdminSecurityRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.Security.ILoginAttemptLog, LoginAttemptLog>();
         services.AddOptions<OneTimeCodeOptions>().Bind(configuration.GetSection(OneTimeCodeOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<IOneTimeCodeStore, OneTimeCodeStore>();
         var smtp = configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();

@@ -24,14 +24,31 @@ public sealed class LoginHandler(
     ITokenService tokens,
     IRefreshTokenStore refreshTokens,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    Admin.Security.ILoginAttemptLog loginAttempts)
 {
+    /// <summary>Signs in and records the attempt, successful or not, in the security log (26 Oct 2026).</summary>
     public async Task<Result<AuthSession>> HandleAsync(LoginRequest request, CancellationToken cancellationToken, bool adminOnly = false)
+    {
+        var attempt = new Attempt();
+        var result = await SignInAsync(request, attempt, adminOnly, cancellationToken);
+        await loginAttempts.RecordAsync(
+            request.Email?.Trim() ?? "", attempt.User, result.IsSuccess, result.Error?.Code, adminOnly, cancellationToken);
+        return result;
+    }
+
+    private sealed class Attempt
+    {
+        public User? User { get; set; }
+    }
+
+    private async Task<Result<AuthSession>> SignInAsync(LoginRequest request, Attempt attempt, bool adminOnly, CancellationToken cancellationToken)
     {
         if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var user = await users.FindByEmailAsync(request.Email!, cancellationToken);
+        attempt.User = user;
         if (user?.PasswordHash is null) return AuthErrors.InvalidCredentials; // unknown, or school account not activated yet
         if (user.IsLockedOut(now)) return Locked(user, now);
 

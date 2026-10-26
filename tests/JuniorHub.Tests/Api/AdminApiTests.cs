@@ -158,6 +158,18 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     // ---------- Dashboard ----------
 
     [Fact]
+    public async Task The_overview_shows_the_chosen_period()
+    {
+        var admin = await AdminTokenAsync();
+        var week = await OkAsync(await _client.GetAsync("/api/v1/admin/overview", admin));
+        var month = await OkAsync(await _client.GetAsync("/api/v1/admin/overview?days=30", admin));
+        Assert.Equal(7, week.GetProperty("activity").GetArrayLength());
+        Assert.Equal(30, month.GetProperty("activity").GetArrayLength());
+        Assert.True(month.GetProperty("activeStudents").GetInt32() >= week.GetProperty("activeStudents").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync("/api/v1/admin/overview?days=5", admin)).StatusCode);
+    }
+
+    [Fact]
     public async Task The_overview_counts_students_squads_reviews_and_levels()
     {
         var admin = await AdminTokenAsync();

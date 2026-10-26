@@ -61,6 +61,32 @@ public sealed class ShowcaseDataTests
         Assert.Equal(before, await CountsAsync(db));
     }
 
+    [Fact]
+    public async Task A_real_mentor_gets_notes_announcements_and_notifications_but_keeps_their_tracks_and_time_off()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var admin = await client.AdminTokenAsync();
+        var created = await TracksApiTests.SendAsync(client, HttpMethod.Post, "/api/v1/admin/mentors", admin, new
+        {
+            fullName = "Real Mentor", email = RealMentorEmail, password = RealMentorPassword, title = "Frontend developer", trackCode = "FRONTEND",
+        });
+        Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        await Service(db, [RealMentorEmail], scope.ServiceProvider.GetRequiredService<IPasswordHasher>()).FillAsync();
+        var mentorId = await db.Users.Where(u => u.Email == RealMentorEmail).Select(u => u.Id).SingleAsync();
+
+        Assert.True(await db.MentorStudentNotes.AnyAsync(n => n.MentorId == mentorId));
+        Assert.True(await db.MentorAnnouncements.AnyAsync(a => a.MentorId == mentorId && a.SentUtc != null));
+        Assert.True(await db.Notifications.AnyAsync(n => n.RecipientId == mentorId));
+        Assert.False(await db.MentorTimeOffs.AnyAsync(t => t.MentorId == mentorId));
+        Assert.False(await db.MentorTrackRequests.AnyAsync(r => r.MentorId == mentorId));
+        var demo = await db.Users.Where(u => u.Email.EndsWith("@" + DemoSeedBuilder.EmailDomain)).Select(u => u.Id).ToListAsync();
+        Assert.All(await db.MentorStudentNotes.Where(n => n.MentorId == mentorId).ToListAsync(), n => Assert.Contains(n.StudentId, demo));
+    }
+
     private sealed class MigratingFactory : ApiFactory
     {
         protected override IEnumerable<KeyValuePair<string, string>> ExtraSettings => [new("Database:MigrateOnStartup", "true")];

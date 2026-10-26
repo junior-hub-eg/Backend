@@ -1,5 +1,6 @@
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Admin;
+using JuniorHub.Application.MentorArea;
 using JuniorHub.Application.Mentorship;
 using JuniorHub.Application.Platform;
 using Microsoft.AspNetCore.Authorization;
@@ -27,6 +28,12 @@ public sealed class AdminManagementController : ControllerBase
     [HttpGet("squads/{id:guid}/full")]
     [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Squad(Guid id, [FromServices] GetAdminSquadDetailHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad as its monitor sees it: every sprint with its board, the members, links, reviews and delays.</summary>
+    [HttpGet("squads/{id:guid}/monitor-detail")]
+    [ProducesResponseType<SquadDetailDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MonitorDetail(Guid id, [FromServices] GetAdminSquadMonitorViewHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
     /// <summary>Edits the squad's name, project title and description (null keeps a field).</summary>

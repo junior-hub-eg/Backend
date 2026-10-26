@@ -345,6 +345,7 @@ public static class DependencyInjection
         services.AddScoped<MentorArea.GetMentorAreaBadgesHandler>();
         services.AddScoped<MentorArea.SearchMentorAreaHandler>();
         services.AddScoped<MentorArea.GetMentorSquadDetailHandler>();
+        services.AddScoped<MentorArea.GetAdminSquadMonitorViewHandler>();
         services.AddScoped<MentorArea.CheckSquadLinksHandler>();
         services.AddScoped<MentorArea.MarkSquadLateHandler>();
         services.AddScoped<MentorArea.ProposeDateChangeHandler>();

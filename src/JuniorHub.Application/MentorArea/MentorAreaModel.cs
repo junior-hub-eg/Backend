@@ -63,6 +63,9 @@ public interface IMentorAreaRepository
     /// <summary>The squads the mentor monitors, now and before (completed ones keep their former members).</summary>
     Task<IReadOnlyList<SquadSnapshot>> GetSquadsAsync(Guid mentorId, Guid? onlySquadId, CancellationToken cancellationToken);
 
+    /// <summary>One squad whatever its monitor (for the admin); null when there is no such squad.</summary>
+    Task<SquadSnapshot?> GetSquadAsync(Guid squadId, CancellationToken cancellationToken);
+
     /// <summary>Null when there is no such squad; otherwise its monitor (null when it has none).</summary>
     Task<(bool Exists, Guid? MonitorId)> GetMonitorAsync(Guid squadId, CancellationToken cancellationToken);
 

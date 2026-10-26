@@ -310,6 +310,8 @@ public static class DependencyInjection
 
         services.AddScoped<GetAdminSquadAvailableStudentsHandler>();
         services.AddScoped<AddAdminSquadStudentHandler>();
+        services.AddScoped<MentorArea.GetMentorSquadCandidatesHandler>();
+        services.AddScoped<MentorArea.AddMentorSquadStudentHandler>();
         services.AddScoped<RemoveAdminSquadStudentHandler>();
         services.AddScoped<GetAdminMentorStudentsHandler>();
         services.AddScoped<GetAdminAvailableMentorStudentsHandler>();

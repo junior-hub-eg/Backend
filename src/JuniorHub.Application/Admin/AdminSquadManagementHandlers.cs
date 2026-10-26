@@ -404,7 +404,7 @@ public sealed class DeleteAdminSquadHandler(
     }
 }
 
-/// <summary>Gets students from this school's roster who have no current squad.</summary>
+/// <summary>Gets the students of the squad's school, and independent students, who have no current squad.</summary>
 public sealed class GetAdminSquadAvailableStudentsHandler(
     IAdminRepository admin)
 {
@@ -452,7 +452,8 @@ public sealed class AddAdminSquadStudentHandler(
         if (student is null)
             return AdminErrors.StudentNotFound;
 
-        if (student.SchoolId != squad.SchoolId)
+        // An independent student (no school) can join any squad, as in matchmaking.
+        if (student.SchoolId is { } schoolId && schoolId != squad.SchoolId)
             return AdminSquadManagementErrors.StudentSchoolMismatch;
 
         var currentMember = await interns.GetCurrentMemberByStudentIdAsync(

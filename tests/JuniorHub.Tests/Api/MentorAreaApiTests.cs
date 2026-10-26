@@ -101,6 +101,37 @@ public sealed class MentorAreaApiTests
     }
 
     [Fact]
+    public async Task The_admin_reads_any_squad_as_its_monitor_sees_it_with_every_sprint_board()
+    {
+        await using var factory = new Factory();
+        var client = factory.CreateApiClient();
+        var (_, monitor) = await MonitorOfAsync(factory, client, Wedding);
+        var admin = await client.AdminTokenAsync();
+
+        var mentorView = await OkAsync(await client.GetAsync($"/api/v1/monitor/squads/{Wedding}/detail", monitor));
+        var adminView = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{Wedding}/monitor-detail", admin));
+        Assert.Equal(mentorView.GetProperty("sprints").GetRawText(), adminView.GetProperty("sprints").GetRawText());
+        Assert.Equal(mentorView.GetProperty("board").GetRawText(), adminView.GetProperty("board").GetRawText());
+        Assert.Equal(mentorView.GetProperty("members").GetArrayLength(), adminView.GetProperty("members").GetArrayLength());
+        var sprintIds = adminView.GetProperty("sprints").EnumerateArray().Select(s => s.GetProperty("id").GetGuid()).ToHashSet();
+        Assert.All(adminView.GetProperty("board").EnumerateArray(), t => Assert.Contains(t.GetProperty("sprintId").GetGuid(), sprintIds));
+
+        // A squad with no monitor yet still opens for the admin.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            (await db.Squads.SingleAsync(s => s.Id == Fitness)).MonitorId = null;
+            await db.SaveChangesAsync();
+        }
+        var unmonitored = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{Fitness}/monitor-detail", admin));
+        Assert.Equal(JsonValueKind.Null, unmonitored.GetProperty("info").GetProperty("monitorName").ValueKind);
+        Assert.NotEmpty(unmonitored.GetProperty("sprints").EnumerateArray());
+
+        await AssertErrorAsync(await client.GetAsync($"/api/v1/admin/squads/{Guid.NewGuid()}/monitor-detail", admin), HttpStatusCode.NotFound, "SQUAD_NOT_FOUND");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"/api/v1/admin/squads/{Wedding}/monitor-detail", monitor)).StatusCode);
+    }
+
+    [Fact]
     public async Task The_squad_detail_has_members_project_board_links_reviews_and_another_monitor_is_refused()
     {
         await using var factory = new Factory();

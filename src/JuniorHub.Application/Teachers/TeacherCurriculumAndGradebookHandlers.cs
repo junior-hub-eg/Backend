@@ -58,7 +58,8 @@ public sealed record CurriculumLessonDto(
     string? SummaryEn,
     int OrderIndex,
     string Status,
-    IReadOnlyList<CurriculumProblemDto> Problems);
+    IReadOnlyList<CurriculumProblemDto> Problems,
+    string? VideoUrl = null);
 
 public sealed record CurriculumUnitDto(
     Guid Id,
@@ -89,21 +90,34 @@ public sealed record UpdateCurriculumUnitRequest(
     int OrderIndex,
     string Status);
 
+/// <param name="VideoUrl">An http(s) link to the lesson's video (YouTube or a file); optional.</param>
 public sealed record CreateCurriculumLessonRequest(
     Guid UnitId,
     string TitleAr,
     string TitleEn,
     string? SummaryAr,
     string? SummaryEn,
-    int OrderIndex);
+    int OrderIndex,
+    string? VideoUrl = null);
 
+/// <param name="VideoUrl">The lesson's video link; null keeps it, an empty text removes it.</param>
 public sealed record UpdateCurriculumLessonRequest(
     string TitleAr,
     string TitleEn,
     string? SummaryAr,
     string? SummaryEn,
     int OrderIndex,
-    string Status);
+    string Status,
+    string? VideoUrl = null);
+
+internal static class LessonVideo
+{
+    public static readonly Error Invalid = Error.Validation(new Dictionary<string, string[]> { ["videoUrl"] = ["Use an http or https link of up to 500 characters."] });
+
+    public static bool IsValid(string? url) =>
+        string.IsNullOrWhiteSpace(url)
+        || (url.Trim().Length <= 500 && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && u.Scheme is "https" or "http");
+}
 
 public sealed record CreateCurriculumProblemRequest(
     Guid LessonId,
@@ -247,6 +261,7 @@ public sealed class CreateCurriculumLessonHandler(
         var unit = await repo.GetUnitTrackedAsync(request.UnitId, cancellationToken);
         if (unit is null) return new Error("UNIT_NOT_FOUND", "Unit not found.", ErrorType.NotFound);
         if (unit.TeacherId != currentTeacher.Id) return CurriculumOwnership.NotYours;
+        if (!LessonVideo.IsValid(request.VideoUrl)) return LessonVideo.Invalid;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var lesson = new CurriculumLesson(
@@ -259,10 +274,11 @@ public sealed class CreateCurriculumLessonHandler(
             "Published",
             now);
 
+        lesson.SetVideo(request.VideoUrl);
         repo.AddLesson(lesson);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new CurriculumLessonDto(lesson.Id, lesson.UnitId, lesson.TitleAr, lesson.TitleEn, lesson.SummaryAr, lesson.SummaryEn, lesson.OrderIndex, lesson.Status, []);
+        return new CurriculumLessonDto(lesson.Id, lesson.UnitId, lesson.TitleAr, lesson.TitleEn, lesson.SummaryAr, lesson.SummaryEn, lesson.OrderIndex, lesson.Status, [], lesson.VideoUrl);
     }
 }
 
@@ -277,10 +293,13 @@ public sealed class UpdateCurriculumLessonHandler(
         if (lesson is null) return new Error("LESSON_NOT_FOUND", "Lesson not found.", ErrorType.NotFound);
         if (await CurriculumOwnership.CheckUnitAsync(repo, lesson.UnitId, currentTeacher.Id, cancellationToken) is { } notYours) return notYours;
 
+        if (!LessonVideo.IsValid(request.VideoUrl)) return LessonVideo.Invalid;
+
         lesson.Update(request.TitleAr, request.TitleEn, request.SummaryAr, request.SummaryEn, request.OrderIndex, request.Status);
+        if (request.VideoUrl is not null) lesson.SetVideo(request.VideoUrl);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return new CurriculumLessonDto(lesson.Id, lesson.UnitId, lesson.TitleAr, lesson.TitleEn, lesson.SummaryAr, lesson.SummaryEn, lesson.OrderIndex, lesson.Status, []);
+        return new CurriculumLessonDto(lesson.Id, lesson.UnitId, lesson.TitleAr, lesson.TitleEn, lesson.SummaryAr, lesson.SummaryEn, lesson.OrderIndex, lesson.Status, [], lesson.VideoUrl);
     }
 }
 

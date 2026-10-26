@@ -102,6 +102,7 @@ internal sealed class CurriculumLessonConfiguration : IEntityTypeConfiguration<C
         builder.Property(x => x.SummaryAr).HasMaxLength(1000);
         builder.Property(x => x.SummaryEn).HasMaxLength(1000);
         builder.Property(x => x.Status).HasMaxLength(30);
+        builder.Property(x => x.VideoUrl).HasMaxLength(500);
         builder.HasIndex(x => new { x.UnitId, x.OrderIndex });
     }
 }

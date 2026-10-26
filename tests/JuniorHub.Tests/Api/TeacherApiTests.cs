@@ -48,6 +48,8 @@ public sealed class TeacherApiTests
         return (await OkAsync(await client.LoginAsync(email, Password))).GetProperty("accessToken").GetString()!;
     }
 
+    internal static Task<string> ApprovedTeacherAsync(HttpClient client, string email) => TeacherAsync(client, email);
+
     /// <summary>An independent student (no school), confirmed and signed in.</summary>
     private static async Task<string> IndependentStudentAsync(HttpClient client, string email)
     {

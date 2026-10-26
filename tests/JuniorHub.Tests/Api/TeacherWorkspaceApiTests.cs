@@ -309,4 +309,24 @@ public sealed class TeacherWorkspaceApiTests
         });
         Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
     }
+
+    [Fact]
+    public async Task Students_have_practice_and_a_real_teacher_of_the_school_gets_a_workspace_too()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        var mona = await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail);
+        var students = await OkAsync(await client.GetAsync("/api/v1/teacher/students", mona));
+        Assert.Contains(students.GetProperty("students").EnumerateArray(), s => s.GetProperty("timeSpentMinutes").GetInt32() > 0);
+        Assert.Contains(students.GetProperty("students").EnumerateArray(), s => s.GetProperty("problemsSolved").GetInt32() > 0);
+
+        // A teacher who signed up for the demo school, approved by the admin: the next fill gives them a workspace.
+        var real = await TeacherApiTests.ApprovedTeacherAsync(client, "real.teacher@example.com");
+        using (var fill = factory.Services.CreateScope())
+            await new TeacherWorkspaceSeed(fill.ServiceProvider.GetRequiredService<JuniorHubDbContext>(), TimeProvider.System).FillAsync(CancellationToken.None);
+        Assert.True((await OkAsync(await client.GetAsync("/api/v1/teacher/assignments", real))).GetArrayLength() > 0);
+        Assert.True((await OkAsync(await client.GetAsync("/api/v1/teacher/calendar", real))).GetProperty("items").GetArrayLength() > 0);
+        Assert.Contains((await OkAsync(await client.GetAsync("/api/v1/teacher/messages", real))).GetProperty("direct").EnumerateArray(),
+            d => d.GetProperty("lastText").ValueKind == JsonValueKind.String);
+    }
 }

@@ -45,6 +45,9 @@ public sealed class ShowcaseDataService(
         foreach (var email in showcaseOptions.Value.MentorEmails.Where(e => !string.IsNullOrWhiteSpace(e)))
             await TryAsync($"workspace of {email}", c => FillMentorAsync(email, c), cancellationToken);
         await TryAsync("platform activity", c => new PlatformActivitySeed(db, clock).FillAsync(c), cancellationToken);
+        await TryAsync("demo certificates", c => new TrackCertificateSeed(db, clock,
+            DemoSeedBuilder.Build(SeedContent.Load(), xpOptions.Value, "not-saved", clock.GetUtcNow().UtcDateTime).Students.Select(x => x.Id).ToList())
+            .FillAsync(c), cancellationToken);
     }
 
     private async Task TryAsync(string part, Func<CancellationToken, Task> fill, CancellationToken cancellationToken)

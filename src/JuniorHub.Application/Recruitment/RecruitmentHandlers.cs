@@ -255,18 +255,31 @@ public sealed class SubmitInterviewHandler(
     }
 }
 
-/// <summary>The student's simulation certificates (shown on Certification).</summary>
-public sealed class GetMyCertificatesHandler(ICurrentStudent currentStudent, IRecruitmentRepository recruitment)
+/// <summary>The student's simulation certificates and issued track / capstone certificates (shown on Certification), newest first.</summary>
+public sealed class GetMyCertificatesHandler(
+    ICurrentStudent currentStudent, IRecruitmentRepository recruitment, Certificates.ITrackCertificateRepository trackCertificates)
 {
-    public async Task<Result<IReadOnlyList<CertificateDto>>> HandleAsync(CancellationToken cancellationToken) =>
-        (await recruitment.GetCertificatesAsync(currentStudent.Id, cancellationToken)).Select(CertificateDto.From).ToList();
+    public async Task<Result<IReadOnlyList<CertificateDto>>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var simulations = (await recruitment.GetCertificatesAsync(currentStudent.Id, cancellationToken)).Select(CertificateDto.From);
+        var tracks = (await trackCertificates.GetIssuedForStudentAsync(currentStudent.Id, cancellationToken)).Select(CertificateDto.From);
+        return simulations.Concat(tracks).OrderByDescending(c => c.IssuedUtc).ToList();
+    }
 }
 
-/// <summary>Anyone can check a certificate by its code; it always says it is not a job offer.</summary>
-public sealed class VerifyCertificateHandler(IRecruitmentRepository recruitment)
+/// <summary>
+/// Anyone can check a certificate by its code: a simulation certificate (JH-SIM-..., always says it is not a job offer)
+/// or a track / capstone certificate the admin signed (JH-CRT-..., a revoked one shows as Revoked).
+/// </summary>
+public sealed class VerifyCertificateHandler(IRecruitmentRepository recruitment, Certificates.ITrackCertificateRepository trackCertificates)
 {
-    public async Task<Result<CertificateDto>> HandleAsync(string code, CancellationToken cancellationToken) =>
-        await recruitment.GetCertificateAsync(code.Trim(), cancellationToken) is { } c ? CertificateDto.From(c) : RecruitmentErrors.CertificateNotFound;
+    public async Task<Result<CertificateDto>> HandleAsync(string code, CancellationToken cancellationToken)
+    {
+        var trimmed = code.Trim();
+        if (trimmed.StartsWith("JH-CRT-", StringComparison.OrdinalIgnoreCase))
+            return await trackCertificates.GetPublicAsync(trimmed, cancellationToken) is { } t ? CertificateDto.From(t) : RecruitmentErrors.CertificateNotFound;
+        return await recruitment.GetCertificateAsync(trimmed, cancellationToken) is { } c ? CertificateDto.From(c) : RecruitmentErrors.CertificateNotFound;
+    }
 }
 
 public sealed record JobListDto(bool IsSimulation, string Label, string Disclaimer, IReadOnlyList<JobSummaryDto> Jobs);
@@ -298,10 +311,27 @@ public sealed record InterviewResultDto(
     int AttemptNo, int ScorePercent, bool Passed, int PassPercent, int XpAwarded, int TotalXp, IReadOnlyList<InterviewAnswerDto> Results,
     CertificateRefDto? Certificate, string? Disclaimer);
 
+/// <param name="Kind">Simulation, TrackCompletion or Capstone (added 26 Oct 2026; the fields before it are unchanged).</param>
+/// <param name="Status">Issued or Revoked.</param>
+/// <param name="Title">The certificate's title (track / capstone certificates); for a simulation, the role.</param>
 public sealed record CertificateDto(
     string Code, string StudentName, string Role, string CompanyName, string TrackName, int ScorePercent, DateTime IssuedUtc,
-    bool IsSimulation, string Disclaimer)
+    bool IsSimulation, string Disclaimer,
+    string Kind = "Simulation", string Status = "Issued", string? Title = null, string? TrackCode = null, DateTime? RevokedUtc = null,
+    string? SignerName = null, string? SignerTitle = null)
 {
+    public const string TrackDisclaimer = "Issued and signed by Junior Hub.";
+    public const string RevokedDisclaimer = "This certificate was revoked and is no longer valid.";
+
     internal static CertificateDto From(CertificateInfo c) =>
-        new(c.Code, c.StudentName, c.Role, c.CompanyName, c.TrackName, c.ScorePercent, c.IssuedUtc, true, SimulationCertificate.Disclaimer);
+        new(c.Code, c.StudentName, c.Role, c.CompanyName, c.TrackName, c.ScorePercent, c.IssuedUtc, true, SimulationCertificate.Disclaimer,
+            Title: c.Role);
+
+    internal static CertificateDto From(Certificates.PublicTrackCertificate c)
+    {
+        var revoked = c.Status == Domain.Tracks.TrackCertificateStatus.Revoked;
+        return new(c.CredentialId, c.StudentName, c.Title, "Junior Hub", c.TrackName, (int)Math.Round(c.Score ?? 0), c.IssuedUtc, false,
+            revoked ? RevokedDisclaimer : TrackDisclaimer, c.Kind.ToString(), revoked ? "Revoked" : "Issued", c.Title, c.TrackCode, c.RevokedUtc,
+            c.SignerName, c.SignerTitle);
+    }
 }

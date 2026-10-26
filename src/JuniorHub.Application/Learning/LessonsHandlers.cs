@@ -127,7 +127,8 @@ public sealed class SubmitLessonQuizHandler(
     IUnitOfWork unitOfWork,
     IOptions<XpOptions> xp,
     TimeProvider clock,
-    CourseAccess access)
+    CourseAccess access,
+    Certificates.TrackCertificateScanner? certificates = null)
 {
     public async Task<Result<LessonQuizResultDto>> HandleAsync(Guid lessonId, QuizAnswersRequest request, CancellationToken cancellationToken)
     {
@@ -169,6 +170,8 @@ public sealed class SubmitLessonQuizHandler(
         }
         student.RecordLearningDay(SchoolCalendar.Today(clock));
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        // The last lesson of a track makes a track completion certificate wait for the admin's approval.
+        if (justDone && certificates is not null) await certificates.TryScanAsync(student.Id, cancellationToken);
 
         return new LessonQuizResultDto(results, progress.IsDone, xpAwarded, student.TotalXp, badge, LessonSteps.Progress(progress, LessonSteps.HasTryIt(lesson)));
     }

@@ -25,6 +25,15 @@ public static class DependencyInjection
 
         services.AddScoped<LoginHandler>();
         services.AddScoped<Admin.GetAdminOverviewHandler>();
+        services.AddScoped<Certificates.TrackCertificateScanner>();
+        services.AddScoped<Certificates.CertificateSigner>();
+        services.AddScoped<Certificates.GetAdminCertificatesHandler>();
+        services.AddScoped<Certificates.GetAdminCertificateStatsHandler>();
+        services.AddScoped<Certificates.GetAdminCertificateHandler>();
+        services.AddScoped<Certificates.IssueCertificateHandler>();
+        services.AddScoped<Certificates.ApproveCertificateHandler>();
+        services.AddScoped<Certificates.RevokeCertificateHandler>();
+        services.AddScoped<Certificates.ScanCertificatesHandler>();
         services.AddScoped<Admin.GetAdminStudentsHandler>();
         services.AddScoped<Admin.GetAdminStudentHandler>();
         services.AddScoped<Admin.ChangeStudentMentorHandler>();

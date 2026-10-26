@@ -129,6 +129,7 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Admin.IAdminSubmissionsAndRolesRepository, AdminSubmissionsAndRolesRepository>();
         services.AddScoped<JuniorHub.Application.Teachers.ITeacherCurriculumRepository, TeacherCurriculumRepository>();
         services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
+        services.AddScoped<JuniorHub.Application.Certificates.ITrackCertificateRepository, TrackCertificateRepository>();
         services.AddScoped<JuniorHub.Application.Platform.INotificationRepository, NotificationRepository>();
 
         // Track Discovery: the in-process mock until the AI service is ready, then DiscoveryAi__Mode=Http.

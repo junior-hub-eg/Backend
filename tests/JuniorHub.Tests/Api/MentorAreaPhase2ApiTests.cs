@@ -68,6 +68,38 @@ public sealed class MentorAreaPhase2ApiTests
     }
 
     [Fact]
+    public async Task A_group_session_moves_with_every_student_in_it()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var token = await client.LoginForTokenAsync("sara.elmasry@mentors.juniorhub.demo");
+        Guid id;
+        DateTime starts;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var mentorId = await db.Users.Where(u => u.Email == "sara.elmasry@mentors.juniorhub.demo").Select(u => u.Id).SingleAsync();
+            var now = DateTime.UtcNow;
+            var group = (await db.MentorSessions.Where(x => x.MentorId == mentorId && x.Type == MentorSessionType.Group && x.CancelledUtc == null && x.StartsUtc > now)
+                    .ToListAsync())
+                .GroupBy(x => x.StartsUtc).First(g => g.Count() >= 2);
+            id = group.First().Id;
+            starts = group.Key;
+        }
+
+        var to = DateTime.UtcNow.AddDays(40).Date.AddHours(14);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/sessions/{id}/move", token, new { startsUtc = to })).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var mentorId = await db.Users.Where(u => u.Email == "sara.elmasry@mentors.juniorhub.demo").Select(u => u.Id).SingleAsync();
+            Assert.False(await db.MentorSessions.AnyAsync(x => x.MentorId == mentorId && x.Type == MentorSessionType.Group && x.StartsUtc == starts && x.CancelledUtc == null));
+            Assert.True(await db.MentorSessions.CountAsync(x => x.MentorId == mentorId && x.StartsUtc == to) >= 2);
+        }
+    }
+
+    [Fact]
     public async Task The_calendar_moves_and_cancels_sessions_inside_the_slots_and_time_off_blocks_booking()
     {
         await using var factory = new ApiFactory();

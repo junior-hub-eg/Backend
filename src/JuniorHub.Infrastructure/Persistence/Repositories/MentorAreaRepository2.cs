@@ -81,6 +81,10 @@ internal sealed class MentorAreaRepository2(JuniorHubDbContext db) : IMentorArea
     public Task<MentorSession?> GetSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
         db.MentorSessions.SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
 
+    public async Task<IReadOnlyList<MentorSession>> GetGroupSessionsAsync(Guid mentorId, DateTime startsUtc, CancellationToken cancellationToken) =>
+        await db.MentorSessions.Where(s => s.MentorId == mentorId && s.Type == MentorSessionType.Group && s.StartsUtc == startsUtc && s.CancelledUtc == null)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<MentorSlot>> GetSlotsAsync(Guid mentorId, CancellationToken cancellationToken) =>
         await db.MentorSlots.AsNoTracking().Where(s => s.MentorId == mentorId).ToListAsync(cancellationToken);
 

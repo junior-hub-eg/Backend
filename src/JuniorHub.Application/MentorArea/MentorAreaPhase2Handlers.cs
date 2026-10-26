@@ -152,16 +152,32 @@ public sealed class MoveMentorSessionHandler(
         if (when <= now) return MentorAreaErrors2.TimeInPast;
         var (day, time) = SchoolCalendar.FromUtc(when);
         if ((await repo2.GetTimeOffAsync(currentMentor.Id, cancellationToken)).Any(t => t.Covers(day))) return MentorAreaErrors2.OnTimeOff;
+        // A group session moves with every student in it.
+        var group = await SessionGroup.OfAsync(repo2, session, cancellationToken);
+        var ids = group.Select(g => g.Id).ToHashSet();
         var length = TimeSpan.FromMinutes(MentorSession.DurationMinutes);
         var others = await repo2.GetCalendarSessionsAsync(currentMentor.Id, when - length, when + length, cancellationToken);
-        if (others.Any(o => o.Id != session.Id && o.StartsUtc > when - length && o.StartsUtc < when + length)) return MentorAreaErrors2.SlotTaken;
+        if (others.Any(o => !ids.Contains(o.Id) && o.StartsUtc > when - length && o.StartsUtc < when + length)) return MentorAreaErrors2.SlotTaken;
 
-        session.Reschedule(when, now);
+        foreach (var s in group) s.Reschedule(when, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var at = $"{day:yyyy-MM-dd} {time:HH:mm}";
-        await notifications.SendAsync(session.StudentId, NotificationType.SessionBooked, "/learner/mentors", at,
-            $"موعد جلستك مع المنتور اتغير إلى {at}.", $"Your mentor moved your session to {at}.", cancellationToken);
+        foreach (var s in group)
+            await notifications.SendAsync(s.StudentId, NotificationType.SessionBooked, "/learner/mentors", at,
+                $"موعد جلستك مع المنتور اتغير إلى {at}.", $"Your mentor moved your session to {at}.", cancellationToken);
         return true;
+    }
+}
+
+/// <summary>A session with, for a group session, every student's booking at the same time: they move and cancel together.</summary>
+internal static class SessionGroup
+{
+    public static async Task<IReadOnlyList<MentorSession>> OfAsync(IMentorAreaRepository2 repo2, MentorSession session, CancellationToken cancellationToken)
+    {
+        if (session.Type != MentorSessionType.Group) return [session];
+        var all = (await repo2.GetGroupSessionsAsync(session.MentorId, session.StartsUtc, cancellationToken)).ToList();
+        if (!all.Contains(session)) all.Add(session);
+        return all;
     }
 }
 
@@ -173,12 +189,16 @@ public sealed class CancelMentorSessionHandler(
     {
         if (await repo2.GetSessionAsync(sessionId, cancellationToken) is not { } session || session.MentorId != currentMentor.Id)
             return MentorAreaErrors2.SessionNotFound;
-        session.Cancel(clock.GetUtcNow().UtcDateTime);
+        // A group session is cancelled for every student in it.
+        var group = await SessionGroup.OfAsync(repo2, session, cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var s in group.Where(g => g.IsBooked)) s.Cancel(now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var (day, time) = SchoolCalendar.FromUtc(session.StartsUtc);
         var at = $"{day:yyyy-MM-dd} {time:HH:mm}";
-        await notifications.SendAsync(session.StudentId, NotificationType.SessionCancelled, "/learner/mentors", at,
-            $"المنتور ألغى جلسة {at}.", $"Your mentor cancelled the session of {at}.", cancellationToken);
+        foreach (var s in group)
+            await notifications.SendAsync(s.StudentId, NotificationType.SessionCancelled, "/learner/mentors", at,
+                $"المنتور ألغى جلسة {at}.", $"Your mentor cancelled the session of {at}.", cancellationToken);
         return true;
     }
 }

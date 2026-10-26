@@ -20,4 +20,13 @@ public sealed class ProjectsController : ControllerBase
     [ProducesResponseType<ProjectDetailDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(Guid id, [FromServices] GetMyProjectHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// The project as a PRD: overview, goals, users, use cases, requirements, deliverables, acceptance criteria, the
+    /// project's links, and the links each teammate submits with their status. 404 PROJECT_NOT_FOUND for other squads.
+    /// </summary>
+    [HttpGet("{id:guid}/brief")]
+    [ProducesResponseType<ProjectBriefDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Brief(Guid id, [FromServices] GetMyProjectBriefHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 }

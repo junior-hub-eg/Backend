@@ -143,4 +143,13 @@ public sealed class StudentTeachingAiController : ControllerBase
     [ProducesResponseType<GrammarPassageDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AddPassage([FromBody] AddPassageRequest request, [FromServices] AddStudentPassageHandler handler, CancellationToken ct) =>
         (await handler.HandleAsync(request, ct)).ToActionResult(this);
+
+    /// <summary>Deletes one of the student's own passages; a passage their teacher published cannot be deleted. 404 PASSAGE_NOT_FOUND.</summary>
+    [HttpDelete("grammar/passages/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeletePassage(Guid id, [FromServices] DeleteStudentPassageHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
 }

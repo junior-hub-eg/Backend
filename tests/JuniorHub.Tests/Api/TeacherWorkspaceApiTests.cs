@@ -350,4 +350,20 @@ public sealed class TeacherWorkspaceApiTests
         Assert.Equal(["حرف ناسخ", "اسم إنّ", "خبر إنّ"], topics.Single(t => t.GetProperty("key").GetString() == "inna").GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
         Assert.Contains("أخت كان", topics.Single(t => t.GetProperty("key").GetString() == "kana").GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
     }
+
+    [Fact]
+    public async Task A_student_deletes_their_own_passage_but_not_a_teachers()
+    {
+        var (factory, client) = await SeededAsync();
+        await using var _ = factory;
+        var student = await client.LoginForTokenAsync();
+        var mine = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/student/grammar/passages", student, new { text = "إنّ العلمَ نورٌ." }));
+        var all = await OkAsync(await client.GetAsync("/api/v1/student/grammar/passages", student));
+        var teachers = all.EnumerateArray().First(p => p.GetProperty("byTeacher").GetBoolean()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/student/grammar/passages/{teachers}", student)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/student/grammar/passages/{mine.GetProperty("id").GetGuid()}", student)).StatusCode);
+        var after = await OkAsync(await client.GetAsync("/api/v1/student/grammar/passages", student));
+        Assert.DoesNotContain(after.EnumerateArray(), p => p.GetProperty("id").GetGuid() == mine.GetProperty("id").GetGuid());
+    }
 }

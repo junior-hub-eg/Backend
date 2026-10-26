@@ -32,6 +32,10 @@ public static class DependencyInjection
         services.AddScoped<Admin.SetSquadMonitorHandler>();
         services.AddScoped<Admin.GetAdminMentorsHandler>();
         services.AddScoped<Admin.GetAdminMentorHandler>();
+        services.AddScoped<Admin.GetAdminSessionsHandler>();
+        services.AddScoped<Admin.GetAdminMentorProfileHandler>();
+        services.AddScoped<Admin.GetAdminMentorFeedbackHandler>();
+        services.AddScoped<Admin.CancelSessionByAdminHandler>();
         services.AddScoped<Admin.CreateMentorHandler>();
         services.AddScoped<Admin.UpdateMentorHandler>();
         services.AddScoped<Admin.GetAdminTracksHandler>();

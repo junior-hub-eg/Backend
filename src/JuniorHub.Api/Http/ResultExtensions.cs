@@ -16,6 +16,12 @@ internal static class ResultExtensions
     public static IActionResult ToAcceptedResult<T>(this Result<T> result, ControllerBase controller) =>
         result.IsSuccess ? controller.Accepted(result.Value) : result.Error!.ToProblem(controller.HttpContext);
 
+    /// <summary>The file to download on success.</summary>
+    public static IActionResult ToFileResult(this Result<JuniorHub.Application.Reports.ReportFile> result, ControllerBase controller) =>
+        result.IsSuccess
+            ? controller.File(result.Value!.Content, result.Value.ContentType, result.Value.FileName)
+            : result.Error!.ToProblem(controller.HttpContext);
+
     public static IActionResult ToProblem(this Error error, HttpContext context)
     {
         var status = error.Type switch

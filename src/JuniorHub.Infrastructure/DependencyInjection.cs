@@ -102,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Platform.IAnnouncementRepository, AnnouncementRepository>();
         services.AddScoped<ISubmissionsReader, SubmissionsReader>();
         services.AddScoped<JuniorHub.Application.Admin.ISystemReportReader, SystemReportReader>();
+        services.AddScoped<JuniorHub.Application.Reports.IReportsReader, ReportsReader>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminRewardsRepository, AdminRewardsRepository>();
         services.AddScoped<IXpRules, XpRuleService>();
         services.AddScoped<JuniorHub.Application.Auth.Registration.ISignupRepository, SignupRepository>();

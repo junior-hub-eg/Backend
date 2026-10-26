@@ -124,6 +124,22 @@ public sealed class AdminController : ControllerBase
     public async Task<IActionResult> Reports([FromQuery] string? period, [FromServices] GetAdminReportHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(period, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Weekly trends of the platform (or one track's students) from..to (yyyy-MM-dd, the last 12 weeks by default), with the previous window.</summary>
+    [HttpGet("reports/trends")]
+    [ProducesResponseType<JuniorHub.Application.Reports.TrendsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReportTrends(
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? trackCode,
+        [FromServices] JuniorHub.Application.Reports.GetAdminTrendsHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(from, to, trackCode, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The report as an Excel file: Summary, Trends, Tracks, Squads, Mentors and System (lang=en|ar).</summary>
+    [HttpGet("reports/export")]
+    [Produces(JuniorHub.Application.Common.Xlsx.XlsxWriter.ContentType, "application/problem+json")]
+    public async Task<IActionResult> ExportReport(
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? trackCode, [FromQuery] string? lang,
+        [FromServices] JuniorHub.Application.Reports.ExportAdminReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(from, to, trackCode, lang, cancellationToken)).ToFileResult(this);
+
     /// <summary>System Settings.</summary>
     [HttpGet("settings")]
     [ProducesResponseType<JuniorHub.Application.Platform.PlatformSettingsDto>(StatusCodes.Status200OK)]

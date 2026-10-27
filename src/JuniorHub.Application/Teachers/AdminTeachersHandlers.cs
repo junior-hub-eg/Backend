@@ -1,3 +1,7 @@
+using FluentValidation;
+using JuniorHub.Application.Abstractions;
+using JuniorHub.Application.Auth;
+using JuniorHub.Application.Auth.Registration;
 using JuniorHub.Application.Common;
 using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.People;
@@ -89,4 +93,178 @@ public sealed class GetAdminTeacherHandler(ITeachingRepository teaching, TimePro
         await teaching.GetTeacherAsync(teacherId, cancellationToken) is { } t
             ? await AdminTeacherRow.LoadAsync(teaching, t, clock.GetUtcNow().UtcDateTime, cancellationToken)
             : AdminTeacherErrors.NotFound;
+}
+
+// ---------- The admin manages the teacher accounts (27 Oct 2026) ----------
+
+/// <summary>A teacher account the admin adds: active at once, with the password the admin chose.</summary>
+public sealed record CreateTeacherRequest(
+    string? FullName, string? Email, string? Password, string? Phone, Guid? SchoolId, IReadOnlyList<SchoolSubject>? Subjects, IReadOnlyList<int>? Grades);
+
+public sealed record UpdateTeacherRequest(string? FullName, Guid? SchoolId, IReadOnlyList<SchoolSubject>? Subjects, IReadOnlyList<int>? Grades);
+
+public sealed record SetTeacherActiveRequest(bool? IsActive);
+
+public sealed record SetTeacherPasswordRequest(string? Password);
+
+public static class AdminTeacherAccountErrors
+{
+    public static readonly Error HasWork = new("TEACHER_HAS_WORK",
+        "This teacher already has assignments, lessons, messages or content. Deactivate the account instead.", ErrorType.Conflict);
+
+    public static readonly Error NotActive = new("TEACHER_NOT_ACTIVE",
+        "Only an active teacher can be deactivated, and only a deactivated one activated. Approve a sign-up from Pending Requests.", ErrorType.Conflict);
+}
+
+internal static class TeacherRules
+{
+    public static void Subjects<T>(IRuleBuilder<T, IReadOnlyList<SchoolSubject>?> rule) =>
+        rule.Must(s => s is { Count: > 0 } && s.All(Enum.IsDefined)).WithMessage("Choose at least one subject.");
+
+    public static void Grades<T>(IRuleBuilder<T, IReadOnlyList<int>?> rule) =>
+        rule.Must(g => g is { Count: > 0 } && g.All(x => x is >= 1 and <= 12)).WithMessage("Choose at least one grade from 1 to 12.");
+}
+
+public sealed class CreateTeacherRequestValidator : AbstractValidator<CreateTeacherRequest>
+{
+    public CreateTeacherRequestValidator()
+    {
+        RuleFor(x => x.FullName).Must(v => !string.IsNullOrWhiteSpace(v) && v.Trim().Length <= 100).WithMessage("Write the teacher's name, up to 100 characters.");
+        RuleFor(x => x.Email).Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Email is required.")
+            .MaximumLength(256).WithMessage("Email is too long.")
+            .EmailAddress().WithMessage("Enter a valid email address.");
+        RuleFor(x => x.Password).StrongPassword();
+        RuleFor(x => x.Phone).MaximumLength(30);
+        RuleFor(x => x.SchoolId).NotNull().WithMessage("Choose the school.");
+        TeacherRules.Subjects(RuleFor(x => x.Subjects));
+        TeacherRules.Grades(RuleFor(x => x.Grades));
+    }
+}
+
+public sealed class UpdateTeacherRequestValidator : AbstractValidator<UpdateTeacherRequest>
+{
+    public UpdateTeacherRequestValidator()
+    {
+        RuleFor(x => x.FullName).Must(v => !string.IsNullOrWhiteSpace(v) && v.Trim().Length <= 100).WithMessage("Write the teacher's name, up to 100 characters.");
+        RuleFor(x => x.SchoolId).NotNull().WithMessage("Choose the school.");
+        TeacherRules.Subjects(RuleFor(x => x.Subjects));
+        TeacherRules.Grades(RuleFor(x => x.Grades));
+    }
+}
+
+public sealed class SetTeacherPasswordRequestValidator : AbstractValidator<SetTeacherPasswordRequest>
+{
+    public SetTeacherPasswordRequestValidator() => RuleFor(x => x.Password).StrongPassword();
+}
+
+/// <summary>POST admin/teachers: an active teacher account, as if the teacher had signed up and the admin approved.</summary>
+public sealed class CreateTeacherHandler(
+    IValidator<CreateTeacherRequest> validator, IUserRepository users, ISignupRepository signup, IPasswordHasher passwordHasher,
+    ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<AdminTeacherDto>> HandleAsync(CreateTeacherRequest request, CancellationToken cancellationToken)
+    {
+        if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
+        if (!await signup.SchoolExistsAsync(request.SchoolId!.Value, cancellationToken)) return RegistrationErrors.SchoolNotFound;
+        if (await users.FindByEmailAsync(request.Email!, cancellationToken) is not null) return RegistrationErrors.EmailTaken;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var user = User.Register(Guid.NewGuid(), request.Email!, passwordHasher.Hash(request.Password!), request.FullName!.Trim(),
+            request.Phone ?? "", now, UserRole.Teacher);
+        user.ConfirmEmail();
+        user.Approve();
+        users.Add(user);
+        signup.Add(new Teacher(user.Id, request.SchoolId.Value, request.Subjects!, request.Grades!));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await AdminTeacherRow.LoadAsync(teaching, (await teaching.GetTeacherAsync(user.Id, cancellationToken))!, now, cancellationToken);
+    }
+}
+
+/// <summary>PUT admin/teachers/{id}: the name, school, subjects and grades.</summary>
+public sealed class UpdateTeacherHandler(
+    IValidator<UpdateTeacherRequest> validator, ISignupRepository signup, ITeachingRepository teaching, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<AdminTeacherDto>> HandleAsync(Guid teacherId, UpdateTeacherRequest request, CancellationToken cancellationToken)
+    {
+        if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
+        var teacher = await teaching.FindTeacherAsync(teacherId, cancellationToken);
+        if (teacher is null) return AdminTeacherErrors.NotFound;
+        if (!await signup.SchoolExistsAsync(request.SchoolId!.Value, cancellationToken)) return RegistrationErrors.SchoolNotFound;
+
+        teacher.User.Rename(request.FullName!);
+        teacher.Update(request.SchoolId.Value, request.Subjects!, request.Grades!);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await AdminTeacherHandlers.RowAsync(teaching, teacherId, clock, cancellationToken);
+    }
+}
+
+/// <summary>PATCH admin/teachers/{id}: deactivates (signs the teacher out everywhere) or activates the account again.</summary>
+public sealed class SetTeacherActiveHandler(
+    ITeachingRepository teaching, IRefreshTokenStore refreshTokens, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<AdminTeacherDto>> HandleAsync(Guid teacherId, SetTeacherActiveRequest request, CancellationToken cancellationToken)
+    {
+        if (request.IsActive is not { } active)
+            return Error.Validation(new Dictionary<string, string[]> { ["isActive"] = ["Say whether the teacher is active."] });
+        var teacher = await teaching.FindTeacherAsync(teacherId, cancellationToken);
+        if (teacher is null) return AdminTeacherErrors.NotFound;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (active)
+        {
+            if (teacher.User.Status != UserStatus.Suspended) return AdminTeacherAccountErrors.NotActive;
+            teacher.User.Reinstate();
+        }
+        else
+        {
+            if (teacher.User.Status != UserStatus.Active) return AdminTeacherAccountErrors.NotActive;
+            teacher.User.Suspend();
+            await refreshTokens.RevokeAllAsync(teacherId, now, cancellationToken);
+        }
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await AdminTeacherHandlers.RowAsync(teaching, teacherId, clock, cancellationToken);
+    }
+}
+
+/// <summary>PUT admin/teachers/{id}/password: a new password; the teacher is signed out everywhere.</summary>
+public sealed class SetTeacherPasswordHandler(
+    IValidator<SetTeacherPasswordRequest> validator, ITeachingRepository teaching, IPasswordHasher passwordHasher,
+    IRefreshTokenStore refreshTokens, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<bool>> HandleAsync(Guid teacherId, SetTeacherPasswordRequest request, CancellationToken cancellationToken)
+    {
+        if (await validator.ValidateToErrorAsync(request, cancellationToken) is { } invalid) return invalid;
+        var teacher = await teaching.FindTeacherAsync(teacherId, cancellationToken);
+        if (teacher is null) return AdminTeacherErrors.NotFound;
+        if (!teacher.User.IsActive) return AdminTeacherAccountErrors.NotActive;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        teacher.User.ChangePassword(passwordHasher.Hash(request.Password!));
+        teacher.User.MarkPasswordChanged(now);
+        await refreshTokens.RevokeAllAsync(teacherId, now, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
+/// <summary>DELETE admin/teachers/{id}: only a teacher with no work yet (added by mistake); otherwise deactivate them.</summary>
+public sealed class DeleteTeacherHandler(ITeachingRepository teaching, IUnitOfWork unitOfWork)
+{
+    public async Task<Result<bool>> HandleAsync(Guid teacherId, CancellationToken cancellationToken)
+    {
+        if (await teaching.GetTeacherAsync(teacherId, cancellationToken) is null) return AdminTeacherErrors.NotFound;
+        if (await teaching.TeacherHasWorkAsync(teacherId, cancellationToken)) return AdminTeacherAccountErrors.HasWork;
+
+        await teaching.RemoveTeacherAsync(teacherId, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
+
+internal static class AdminTeacherHandlers
+{
+    public static async Task<AdminTeacherDto> RowAsync(ITeachingRepository teaching, Guid teacherId, TimeProvider clock, CancellationToken ct) =>
+        await AdminTeacherRow.LoadAsync(teaching, (await teaching.GetTeacherAsync(teacherId, ct))!, clock.GetUtcNow().UtcDateTime, ct);
 }

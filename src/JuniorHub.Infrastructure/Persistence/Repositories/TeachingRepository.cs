@@ -12,6 +12,34 @@ internal sealed class TeachingRepository(JuniorHubDbContext db) : ITeachingRepos
     public Task<Teacher?> GetTeacherAsync(Guid teacherId, CancellationToken cancellationToken) =>
         db.Teachers.AsNoTracking().Include(t => t.User).Include(t => t.School).SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken);
 
+    public Task<Teacher?> FindTeacherAsync(Guid teacherId, CancellationToken cancellationToken) =>
+        db.Teachers.Include(t => t.User).Include(t => t.School).SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken);
+
+    public async Task<bool> TeacherHasWorkAsync(Guid teacherId, CancellationToken cancellationToken) =>
+        await db.Assignments.AnyAsync(a => a.TeacherId == teacherId, cancellationToken)
+        || await db.LessonPlanItems.AnyAsync(p => p.TeacherId == teacherId, cancellationToken)
+        || await db.TeacherEvents.AnyAsync(e => e.TeacherId == teacherId, cancellationToken)
+        || await db.ClassChannelMessages.AnyAsync(m => m.SenderId == teacherId, cancellationToken)
+        || await db.StudentQuestions.AnyAsync(q => q.AnsweredById == teacherId, cancellationToken)
+        || await db.StudentNudges.AnyAsync(n => n.TeacherId == teacherId, cancellationToken)
+        || await db.CurriculumUnits.AnyAsync(u => u.TeacherId == teacherId, cancellationToken)
+        || await db.GrammarPassages.AnyAsync(p => p.OwnerId == teacherId, cancellationToken)
+        || await db.GrammarCorrections.AnyAsync(c => c.TeacherId == teacherId, cancellationToken)
+        || await db.DirectMessages.AnyAsync(m => m.SenderId == teacherId || m.RecipientId == teacherId, cancellationToken)
+        || await db.ChatMessages.AnyAsync(m => m.SenderId == teacherId, cancellationToken);
+
+    public async Task RemoveTeacherAsync(Guid teacherId, CancellationToken cancellationToken)
+    {
+        db.ConversationMembers.RemoveRange(await db.ConversationMembers.Where(m => m.UserId == teacherId).ToListAsync(cancellationToken));
+        db.Notifications.RemoveRange(await db.Notifications.Where(n => n.RecipientId == teacherId).ToListAsync(cancellationToken));
+        db.ReportSchedules.RemoveRange(await db.ReportSchedules.Where(r => r.UserId == teacherId).ToListAsync(cancellationToken));
+        db.RefreshTokens.RemoveRange(await db.RefreshTokens.Where(t => t.UserId == teacherId).ToListAsync(cancellationToken));
+        db.OneTimeCodes.RemoveRange(await db.OneTimeCodes.Where(c => c.UserId == teacherId).ToListAsync(cancellationToken));
+        db.TeacherSettings.RemoveRange(await db.TeacherSettings.Where(s => s.Id == teacherId).ToListAsync(cancellationToken));
+        db.Teachers.RemoveRange(await db.Teachers.Where(t => t.Id == teacherId).ToListAsync(cancellationToken));
+        db.Users.RemoveRange(await db.Users.Where(u => u.Id == teacherId).ToListAsync(cancellationToken));
+    }
+
     public async Task<IReadOnlyList<Teacher>> GetTeachersAsync(CancellationToken cancellationToken) =>
         await db.Teachers.AsNoTracking().Include(t => t.User).Include(t => t.School)
             .OrderBy(t => t.User.FullName)

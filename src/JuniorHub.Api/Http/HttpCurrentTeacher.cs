@@ -9,6 +9,8 @@ internal sealed class HttpCurrentTeacher(IHttpContextAccessor accessor) : ICurre
 {
     public const string ViewedTeacherKey = "JuniorHub.ViewedTeacher";
 
+    public bool IsAdminView => accessor.HttpContext?.Items[ViewedTeacherKey] is Guid;
+
     public Guid Id =>
         accessor.HttpContext?.Items[ViewedTeacherKey] is Guid viewed
             ? viewed

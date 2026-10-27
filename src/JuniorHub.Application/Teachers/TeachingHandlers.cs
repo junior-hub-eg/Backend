@@ -47,6 +47,8 @@ public sealed class TeacherScopeLoader(ICurrentTeacher current, ITeachingReposit
     {
         var teacher = await teaching.GetTeacherAsync(current.Id, cancellationToken);
         if (teacher is null) return TeacherErrors.NotFound;
+        // A teacher the admin deactivated keeps an access token for a few hours; it no longer opens their pages.
+        if (!current.IsAdminView && teacher.User.Status == UserStatus.Suspended) return TeacherErrors.Suspended;
         var grades = teacher.GradeList();
         await teaching.EnsureClassesAsync(teacher.SchoolId, grades, clock.GetUtcNow().UtcDateTime, cancellationToken);
         return new TeacherScope(teacher, await teaching.GetClassesAsync(teacher.SchoolId, grades, cancellationToken));

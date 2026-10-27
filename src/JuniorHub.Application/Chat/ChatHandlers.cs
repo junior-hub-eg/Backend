@@ -51,6 +51,57 @@ public sealed class ChatMapper(IChatRepository chat, IChatLinkSigner signer, Tim
         return new ChatAttachmentDto(a.Id, a.FileName, a.ContentType, a.SizeBytes, a.IsImage, url);
     }
 
+    /// <summary>
+    /// Conversations as the admins watch them: a direct one is titled with both names, a support one with its user, and the
+    /// members are listed (up to 10 unless <paramref name="allMembers"/>), except for a broadcast.
+    /// </summary>
+    public async Task<IReadOnlyList<AdminConversationDto>> AdminConversationsAsync(
+        IReadOnlyList<Conversation> conversations, bool withMembers, CancellationToken cancellationToken, bool allMembers = false)
+    {
+        if (conversations.Count == 0) return [];
+        var ids = conversations.Select(c => c.Id).ToList();
+        var members = withMembers
+            ? (await chat.GetActiveMembersAsync(conversations.Where(c => c.Kind != ConversationKind.Broadcast).Select(c => c.Id).ToList(), cancellationToken))
+                .ToLookup(m => m.ConversationId, m => m.UserId)
+            : Enumerable.Empty<ConversationMember>().ToLookup(m => m.ConversationId, m => m.UserId);
+        var counts = withMembers ? await chat.CountMembersAsync(ids, cancellationToken) : new Dictionary<Guid, int>();
+        var flags = withMembers ? await chat.CountOpenReportsAsync(ids, cancellationToken) : new Dictionary<Guid, int>();
+        var last = withMembers
+            ? (await MessagesAsync(await chat.GetLastMessagesAsync(ids, cancellationToken), cancellationToken)).ToDictionary(m => m.ConversationId)
+            : new Dictionary<Guid, ConversationMessageDto>();
+
+        var named = new List<Guid>();
+        foreach (var c in conversations)
+        {
+            if (c.Kind == ConversationKind.Direct && c.DirectKey is { } key) named.AddRange(key.Split(':').Select(Guid.Parse));
+            if (c.SupportUserId is { } user) named.Add(user);
+        }
+
+        var people = await chat.GetPeopleAsync(named.Concat(members.SelectMany(g => g)).Distinct().ToList(), cancellationToken);
+        string Name(Guid id) => people.TryGetValue(id, out var p) ? p.Name : "Former member";
+
+        return conversations.Select(c =>
+        {
+            var title = c.Kind switch
+            {
+                ConversationKind.Direct when c.DirectKey is { } key => string.Join(" ↔ ", key.Split(':').Select(Guid.Parse).Select(Name)),
+                ConversationKind.Support when c.SupportUserId is { } user => $"Support: {Name(user)}",
+                _ => c.Title ?? "Conversation",
+            };
+            var list = members[c.Id].Where(people.ContainsKey).Select(id => people[id]).OrderBy(p => p.Name);
+            return new AdminConversationDto(
+                c.Id, ChatNames.Kind(c.Kind), title,
+                (allMembers ? list : list.Take(10)).Select(Person).ToList(),
+                counts.GetValueOrDefault(c.Id),
+                flags.GetValueOrDefault(c.Id),
+                last.GetValueOrDefault(c.Id),
+                last.TryGetValue(c.Id, out var lm) ? lm.CreatedUtc : c.LastMessageUtc,
+                c.Audience is { } a ? ChatNames.Audience(a) : null,
+                c.SquadId,
+                c.ClassId);
+        }).ToList();
+    }
+
     /// <summary>The conversations as the person sees them, newest activity first.</summary>
     public async Task<IReadOnlyList<ConversationDto>> ConversationsAsync(
         IReadOnlyList<Conversation> conversations, Guid me, UserRole role, CancellationToken cancellationToken)
@@ -226,6 +277,7 @@ public sealed class SendChatMessageHandler(
     ChatMapper mapper,
     NotificationService notifications,
     INotificationRepository notificationRows,
+    ChatSafety safety,
     ILiveUpdates? live = null)
 {
     public async Task<Result<ConversationMessageDto>> HandleAsync(
@@ -284,12 +336,28 @@ public sealed class SendChatMessageHandler(
             });
         }
 
+        // Phone numbers, e-mail addresses and outside links go to the admins' moderation page; the admins' own messages pass.
+        var found = current.Role == UserRole.Admin ? [] : safety.Scan(text);
+        if (found.Count > 0)
+            chat.Add(new ChatReport
+            {
+                MessageId = message.Id, ConversationId = conversationId, ReporterId = ChatSafety.AutoReporterId, Reason = ChatSafety.Describe(found),
+                CreatedUtc = now,
+            });
+
         access.Conversation.LastMessageUtc = now;
         access.Member.LastReadUtc = now;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var dto = (await mapper.MessagesAsync([message], cancellationToken)).Single();
         await DeliverAsync(access.Conversation, dto, now, cancellationToken);
+        if (found.Count > 0)
+        {
+            var admins = await chat.GetActiveUserIdsAsync(UserRole.Admin, cancellationToken);
+            await notifications.SendToManyAsync(admins, NotificationType.SystemMessage, "/admin/moderation", $"{dto.Sender.Name}: {ChatSafety.Describe(found)}",
+                "رسالة فيها رقم تليفون أو لينك خارجي محتاجة مراجعة.", "A chat message with contact details or an outside link needs a look.", cancellationToken);
+        }
+
         return dto;
     }
 
@@ -364,7 +432,7 @@ public sealed class GetChatUnreadHandler(ICurrentUser current, ChatMembership me
     }
 }
 
-/// <summary>DELETE chat/messages/{id}: the sender takes back a message; it shows as deleted.</summary>
+/// <summary>DELETE chat/messages/{id} (and admin/chat/messages/{id}): the sender or an admin takes back a message; it shows as deleted.</summary>
 public sealed class DeleteChatMessageHandler(
     ICurrentUser current, IChatRepository chat, ChatMembership membership, IUnitOfWork unitOfWork, TimeProvider clock, ChatMapper mapper,
     ILiveUpdates? live = null)
@@ -374,7 +442,16 @@ public sealed class DeleteChatMessageHandler(
         if (await chat.FindMessageAsync(messageId, cancellationToken) is not { } message) return ChatErrors.MessageNotFound;
         if (message.SenderId != current.Id && current.Role != UserRole.Admin) return ChatErrors.NotYours;
         if (await chat.FindConversationAsync(message.ConversationId, cancellationToken) is not { } conversation) return ChatErrors.NotFound;
-        message.DeletedUtc ??= clock.GetUtcNow().UtcDateTime;
+        var now = clock.GetUtcNow().UtcDateTime;
+        message.DeletedUtc ??= now;
+        // An admin deleting a reported message has dealt with its reports.
+        if (current.Role == UserRole.Admin)
+            foreach (var report in await chat.GetOpenReportsAsync(messageId, cancellationToken))
+            {
+                report.ResolvedUtc = now;
+                report.ResolvedById = current.Id;
+            }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         if (live is not null)
@@ -457,13 +534,17 @@ public sealed class GetChatReportsHandler(IChatRepository chat, ChatMapper mappe
             .ToDictionary(m => m.Id);
         var conversations = (await chat.GetConversationsAsync(reports.Select(r => r.ConversationId).Distinct().ToList(), cancellationToken)).ToDictionary(c => c.Id);
         var people = await chat.GetPeopleAsync(reports.Select(r => r.ReporterId).Distinct().ToList(), cancellationToken);
+        var titles = (await mapper.AdminConversationsAsync(conversations.Values.ToList(), withMembers: false, cancellationToken)).ToDictionary(c => c.Id, c => c.Title);
+        var auto = new ChatContactDto(ChatSafety.AutoReporterId, ChatSafety.AutoReporterName, "system", null);
 
         return reports.Where(r => messages.ContainsKey(r.MessageId)).Select(r =>
         {
             var c = conversations.GetValueOrDefault(r.ConversationId);
-            return new ChatReportDto(r.Id, messages[r.MessageId], c is null ? "direct" : ChatNames.Kind(c.Kind), c?.Title ?? "",
-                people.TryGetValue(r.ReporterId, out var p) ? ChatMapper.Person(p) : new ChatContactDto(r.ReporterId, "Former member", "student", null),
-                r.Reason, r.CreatedUtc, r.ResolvedUtc);
+            var automatic = r.ReporterId == ChatSafety.AutoReporterId;
+            var reporter = automatic ? auto
+                : people.TryGetValue(r.ReporterId, out var p) ? ChatMapper.Person(p) : new ChatContactDto(r.ReporterId, "Former member", "student", null);
+            return new ChatReportDto(r.Id, messages[r.MessageId], c is null ? "direct" : ChatNames.Kind(c.Kind), titles.GetValueOrDefault(r.ConversationId, ""),
+                reporter, r.Reason, r.CreatedUtc, r.ResolvedUtc, r.ConversationId, automatic);
         }).OrderBy(r => r.ResolvedUtc is not null).ThenByDescending(r => r.CreatedUtc).ToList();
     }
 }
@@ -488,5 +569,76 @@ public sealed class GetAdminChatMessagesHandler(IChatRepository chat, ChatMapper
     {
         if (await chat.FindConversationAsync(conversationId, cancellationToken) is null) return ChatErrors.NotFound;
         return await GetChatMessagesHandler.PageAsync(chat, mapper, conversationId, beforeUtc, take, cancellationToken);
+    }
+}
+
+/// <summary>GET admin/chat/conversations: every conversation on the platform, for the admins to watch (students are 12 to 18).</summary>
+public sealed class GetAdminConversationsHandler(IChatRepository chat, ChatMapper mapper)
+{
+    public const int PageSize = 30;
+
+    public async Task<Result<AdminConversationPageDto>> HandleAsync(
+        string? kind, string? query, bool flaggedOnly, int? page, int? take, CancellationToken cancellationToken)
+    {
+        ConversationKind? filter = null;
+        if (!string.IsNullOrWhiteSpace(kind))
+        {
+            if (!Enum.TryParse<ConversationKind>(kind, ignoreCase: true, out var k) || !Enum.IsDefined(k))
+                return Error.Validation(new Dictionary<string, string[]> { ["kind"] = ["Choose direct, group, squad, class, support or broadcast."] });
+            filter = k;
+        }
+
+        var size = Math.Clamp(take ?? PageSize, 1, 100);
+        var skip = (Math.Max(page ?? 1, 1) - 1) * size;
+        var (items, total) = await chat.SearchConversationsAsync(filter, query, flaggedOnly, skip, size, cancellationToken);
+        return new AdminConversationPageDto(await mapper.AdminConversationsAsync(items, withMembers: true, cancellationToken), total);
+    }
+}
+
+/// <summary>GET admin/chat/conversations/{id}: one conversation with everyone in it.</summary>
+public sealed class GetAdminConversationHandler(IChatRepository chat, ChatMapper mapper)
+{
+    public async Task<Result<AdminConversationDto>> HandleAsync(Guid conversationId, CancellationToken cancellationToken)
+    {
+        if (await chat.FindConversationAsync(conversationId, cancellationToken) is not { } conversation) return ChatErrors.NotFound;
+        return (await mapper.AdminConversationsAsync([conversation], withMembers: true, cancellationToken, allMembers: true)).Single();
+    }
+}
+
+/// <summary>
+/// POST admin/chat/scan: runs the safety check on the messages sent before it existed (and the copied-in old chats), and
+/// flags those with a phone number, an e-mail address or an outside link. Each message is checked once.
+/// </summary>
+public sealed class ScanChatHandler(IChatRepository chat, ChatSafety safety, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    private const int Batch = 500;
+
+    public async Task<Result<ChatScanDto>> HandleAsync(CancellationToken cancellationToken)
+    {
+        var admins = (await chat.GetActiveUserIdsAsync(UserRole.Admin, cancellationToken)).ToHashSet();
+        var now = clock.GetUtcNow().UtcDateTime;
+        int checkedCount = 0, flagged = 0;
+        for (var skip = 0; ; skip += Batch)
+        {
+            var messages = await chat.GetUncheckedTextMessagesAsync(skip, Batch, cancellationToken);
+            foreach (var m in messages)
+            {
+                checkedCount++;
+                if (admins.Contains(m.SenderId)) continue;
+                var found = safety.Scan(m.Text);
+                if (found.Count == 0) continue;
+                chat.Add(new ChatReport
+                {
+                    MessageId = m.Id, ConversationId = m.ConversationId, ReporterId = ChatSafety.AutoReporterId, Reason = ChatSafety.Describe(found),
+                    CreatedUtc = now,
+                });
+                flagged++;
+            }
+
+            if (messages.Count < Batch) break;
+        }
+
+        if (flagged > 0) await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new ChatScanDto(checkedCount, flagged);
     }
 }

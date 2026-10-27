@@ -59,6 +59,25 @@ public interface IChatRepository
 
     Task<bool> HasReportedAsync(Guid messageId, Guid reporterId, CancellationToken cancellationToken);
 
+    /// <summary>The open reports of a message (tracked).</summary>
+    Task<IReadOnlyList<ChatReport>> GetOpenReportsAsync(Guid messageId, CancellationToken cancellationToken);
+
+    /// <summary>Open reports per conversation.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountOpenReportsAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every conversation for the admins, newest activity first: of one kind, with a member (name or e-mail) or title
+    /// matching the query, or with open reports only. Direct and group conversations without messages are left out.
+    /// </summary>
+    Task<(IReadOnlyList<Conversation> Items, int Total)> SearchConversationsAsync(
+        ConversationKind? kind, string? query, bool flaggedOnly, int skip, int take, CancellationToken cancellationToken);
+
+    /// <summary>The people still in each conversation.</summary>
+    Task<IReadOnlyList<ConversationMember>> GetActiveMembersAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken);
+
+    /// <summary>A page of messages with text that are not deleted and the safety check has not flagged, oldest first.</summary>
+    Task<IReadOnlyList<ChatMessage>> GetUncheckedTextMessagesAsync(int skip, int take, CancellationToken cancellationToken);
+
     void Add(Conversation conversation);
     void Add(ConversationMember member);
     void Add(ChatMessage message);

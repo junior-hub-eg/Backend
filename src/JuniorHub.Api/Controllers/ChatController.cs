@@ -132,7 +132,11 @@ public sealed class ChatController : ControllerBase
     }
 }
 
-/// <summary>The admins' side of the chat (27 Oct 2026): broadcasts to everyone or one role, and the reported messages.</summary>
+/// <summary>
+/// The admins' side of the chat (27 Oct 2026): broadcasts to everyone or one role, every conversation on the platform to
+/// watch, the reported messages (by people, or by the safety check: phone numbers, e-mail addresses, outside links) and
+/// deleting messages.
+/// </summary>
 [ApiController]
 [Route("api/v1/admin/chat")]
 [Authorize(Roles = "Admin")]
@@ -157,6 +161,34 @@ public sealed class AdminChatController : ControllerBase
         var result = await handler.HandleAsync(id, ct);
         return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
     }
+
+    /// <summary>Every conversation: kind (direct, group, squad, class, support, broadcast), q (a member's name or e-mail, or the title), flaggedOnly.</summary>
+    [HttpGet("conversations")]
+    [ProducesResponseType<AdminConversationPageDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Conversations(
+        [FromQuery] string? kind, [FromQuery] string? q, [FromQuery] bool flaggedOnly, [FromQuery] int? page, [FromQuery] int? take,
+        [FromServices] GetAdminConversationsHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(kind, q, flaggedOnly, page, take, ct)).ToActionResult(this);
+
+    [HttpGet("conversations/{id:guid}")]
+    [ProducesResponseType<AdminConversationDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Conversation(Guid id, [FromServices] GetAdminConversationHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(id, ct)).ToActionResult(this);
+
+    /// <summary>Deletes any message (it shows as deleted) and closes its open reports.</summary>
+    [HttpDelete("messages/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Delete(Guid id, [FromServices] DeleteChatMessageHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.IsSuccess ? NoContent() : result.Error!.ToProblem(HttpContext);
+    }
+
+    /// <summary>Runs the safety check on the older messages and flags those with contact details or outside links.</summary>
+    [HttpPost("scan")]
+    [ProducesResponseType<ChatScanDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Scan([FromServices] ScanChatHandler handler, CancellationToken ct) =>
+        (await handler.HandleAsync(ct)).ToActionResult(this);
 
     /// <summary>Any conversation's messages, for a report.</summary>
     [HttpGet("conversations/{id:guid}/messages")]

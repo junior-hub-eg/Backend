@@ -411,6 +411,9 @@ public static class DependencyInjection
         services.AddScoped<Chat.GetChatReportsHandler>();
         services.AddScoped<Chat.ResolveChatReportHandler>();
         services.AddScoped<Chat.GetAdminChatMessagesHandler>();
+        services.AddScoped<Chat.GetAdminConversationsHandler>();
+        services.AddScoped<Chat.GetAdminConversationHandler>();
+        services.AddScoped<Chat.ScanChatHandler>();
 
         return services;
     }

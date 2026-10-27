@@ -72,6 +72,7 @@ public sealed record ReportChatMessageRequest(string? Reason);
 /// <summary>A file sent with a message, as the request read it.</summary>
 public sealed record ChatUpload(string FileName, string? ContentType, long Length, Func<Stream> Open);
 
+/// <param name="Automatic">The safety check flagged it (a phone number, an e-mail address or an outside link), not a person.</param>
 public sealed record ChatReportDto(
     Guid Id,
     ConversationMessageDto Message,
@@ -80,7 +81,30 @@ public sealed record ChatReportDto(
     ChatContactDto Reporter,
     string? Reason,
     DateTime CreatedUtc,
-    DateTime? ResolvedUtc);
+    DateTime? ResolvedUtc,
+    Guid ConversationId,
+    bool Automatic);
+
+/// <summary>A conversation as the admins watch it: who is in it and how many open flags it has.</summary>
+/// <param name="Members">Up to 10 people in the list, everyone in the detail; none for a broadcast.</param>
+/// <param name="OpenFlags">Open reports on its messages, automatic ones included.</param>
+public sealed record AdminConversationDto(
+    Guid Id,
+    string Kind,
+    string Title,
+    IReadOnlyList<ChatContactDto> Members,
+    int MemberCount,
+    int OpenFlags,
+    ConversationMessageDto? LastMessage,
+    DateTime LastMessageUtc,
+    string? Audience,
+    Guid? SquadId,
+    Guid? ClassId);
+
+public sealed record AdminConversationPageDto(IReadOnlyList<AdminConversationDto> Items, int Total);
+
+/// <param name="Flagged">Old messages the safety check flagged now.</param>
+public sealed record ChatScanDto(int Checked, int Flagged);
 
 public sealed record ConversationMessageEvent(ConversationMessageDto Message, string ConversationKind);
 

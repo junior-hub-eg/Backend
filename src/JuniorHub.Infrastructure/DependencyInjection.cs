@@ -192,6 +192,10 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Chat.IChatRepository, ChatRepository>();
         services.AddSingleton<JuniorHub.Application.Chat.IChatFileStore, Chat.DiskChatFileStore>();
         services.AddSingleton<JuniorHub.Application.Chat.IChatLinkSigner, Chat.HmacChatLinkSigner>();
+        // Links to the site itself (its AllowedOrigins) and to ChatSafety:AllowedHosts pass the safety check.
+        services.AddSingleton(new JuniorHub.Application.Chat.ChatSafety(
+            (configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [])
+            .Concat(configuration.GetSection($"{JuniorHub.Application.Chat.ChatSafetyOptions.SectionName}:AllowedHosts").Get<string[]>() ?? [])));
         services.AddScoped<IAssistantContextReader, AssistantContextReader>();
 
         services.AddOptions<AssistantAiOptions>().Bind(configuration.GetSection(AssistantAiOptions.SectionName)).ValidateDataAnnotations();

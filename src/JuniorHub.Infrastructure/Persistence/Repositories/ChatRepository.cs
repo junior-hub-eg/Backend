@@ -122,6 +122,50 @@ internal sealed class ChatRepository(JuniorHubDbContext db) : IChatRepository
     public Task<bool> HasReportedAsync(Guid messageId, Guid reporterId, CancellationToken cancellationToken) =>
         db.ChatReports.AnyAsync(r => r.MessageId == messageId && r.ReporterId == reporterId, cancellationToken);
 
+    public async Task<IReadOnlyList<ChatReport>> GetOpenReportsAsync(Guid messageId, CancellationToken cancellationToken) =>
+        await db.ChatReports.Where(r => r.MessageId == messageId && r.ResolvedUtc == null).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountOpenReportsAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken) =>
+        conversationIds.Count == 0
+            ? new Dictionary<Guid, int>()
+            : await db.ChatReports.AsNoTracking().Where(r => conversationIds.Contains(r.ConversationId) && r.ResolvedUtc == null)
+                .GroupBy(r => r.ConversationId).Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+
+    public async Task<(IReadOnlyList<Conversation> Items, int Total)> SearchConversationsAsync(
+        ConversationKind? kind, string? query, bool flaggedOnly, int skip, int take, CancellationToken cancellationToken)
+    {
+        var conversations = db.Conversations.AsNoTracking()
+            .Where(c => !(c.Kind == ConversationKind.Direct || c.Kind == ConversationKind.Group) || db.ChatMessages.Any(m => m.ConversationId == c.Id));
+        if (kind is { } k) conversations = conversations.Where(c => c.Kind == k);
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var q = query.Trim();
+            var people = db.Users.Where(u => u.FullName.Contains(q) || u.Email.Contains(q)).Select(u => u.Id);
+            conversations = conversations.Where(c =>
+                (c.Title != null && c.Title.Contains(q))
+                || db.ConversationMembers.Any(m => m.ConversationId == c.Id && people.Contains(m.UserId)));
+        }
+
+        if (flaggedOnly) conversations = conversations.Where(c => db.ChatReports.Any(r => r.ConversationId == c.Id && r.ResolvedUtc == null));
+
+        var total = await conversations.CountAsync(cancellationToken);
+        var items = await conversations.OrderByDescending(c => c.LastMessageUtc).ThenBy(c => c.Id).Skip(skip).Take(take).ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
+    public async Task<IReadOnlyList<ConversationMember>> GetActiveMembersAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken) =>
+        conversationIds.Count == 0
+            ? []
+            : await db.ConversationMembers.AsNoTracking().Where(m => conversationIds.Contains(m.ConversationId) && m.LeftUtc == null)
+                .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ChatMessage>> GetUncheckedTextMessagesAsync(int skip, int take, CancellationToken cancellationToken) =>
+        await db.ChatMessages.AsNoTracking()
+            .Where(m => m.Text != null && m.DeletedUtc == null
+                && !db.ChatReports.Any(r => r.MessageId == m.Id && r.ReporterId == ChatSafety.AutoReporterId))
+            .OrderBy(m => m.CreatedUtc).ThenBy(m => m.Id).Skip(skip).Take(take).ToListAsync(cancellationToken);
+
     public void Add(Conversation conversation) => db.Conversations.Add(conversation);
     public void Add(ConversationMember member) => db.ConversationMembers.Add(member);
     public void Add(ChatMessage message) => db.ChatMessages.Add(message);

@@ -118,6 +118,11 @@ public static class DependencyInjection
         services.AddScoped<Teachers.GetTeacherDashboardHandler>();
         services.AddScoped<Teachers.GetAdminTeachersHandler>();
         services.AddScoped<Teachers.GetAdminTeacherHandler>();
+        services.AddScoped<Teachers.CreateTeacherHandler>();
+        services.AddScoped<Teachers.UpdateTeacherHandler>();
+        services.AddScoped<Teachers.SetTeacherActiveHandler>();
+        services.AddScoped<Teachers.SetTeacherPasswordHandler>();
+        services.AddScoped<Teachers.DeleteTeacherHandler>();
         services.AddScoped<Teachers.GetStudentClassesHandler>();
         services.AddScoped<Teachers.JoinClassHandler>();
         services.AddScoped<Teachers.GetStudentAssignmentsHandler>();

@@ -84,6 +84,9 @@ public static class DependencyInjection
         services.AddScoped<Admin.DeleteAdminRoleHandler>();
         services.AddScoped<Admin.AssignUserRoleHandler>();
         services.AddScoped<Admin.AdminAccessChecker>();
+        services.AddScoped<Admin.DashboardAccessChecker>();
+        services.AddSingleton<Admin.DashboardPermissionCache>();
+        services.AddScoped<Admin.GetMyDashboardPermissionsHandler>();
         services.AddScoped<Admin.GetMyAdminPermissionsHandler>();
         services.AddScoped<Platform.GetPlatformSettingsHandler>();
         services.AddScoped<Platform.UpdatePlatformSettingsHandler>();

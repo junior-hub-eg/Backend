@@ -63,6 +63,7 @@ public sealed class LoginHandler(
         if (user.Status == UserStatus.PendingEmailConfirmation) return AuthErrors.EmailNotConfirmed;
         if (user.Status == UserStatus.PendingApproval) return AuthErrors.AccountPendingApproval;
         if (user.Status == UserStatus.Rejected) return AuthErrors.AccountRejected;
+        if (user.Status == UserStatus.Suspended) return AuthErrors.AccountSuspended;
         if (adminOnly && user.Role != UserRole.Admin) return AuthErrors.NotAnAdmin;
         if (!adminOnly && user.Role == UserRole.Admin) return AuthErrors.InvalidCredentials;
 

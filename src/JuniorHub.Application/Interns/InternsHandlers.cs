@@ -44,8 +44,12 @@ public sealed class GetSprintHandler(ICurrentStudent currentStudent, IInternsRep
         var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
         if (sprint is null) return InternsErrors.NoActiveSprint;
 
+        return ToResponse(sprint, SchoolCalendar.Today(clock));
+    }
+
+    internal static SprintResponse ToResponse(SprintInfo sprint, DateOnly today)
+    {
         var done = sprint.Tasks.Where(t => t.Status == SquadTaskStatus.Done).ToList();
-        var today = SchoolCalendar.Today(clock);
         return new SprintResponse(sprint.Id, sprint.Name, sprint.StartDate, sprint.EndDate,
             Math.Max(0, sprint.EndDate.DayNumber - today.DayNumber),
             Sprint.CalculateProgressPercent(done.Count, sprint.Tasks.Count), done.Count, sprint.Tasks.Count,
@@ -144,16 +148,58 @@ public sealed class GetLeaderboardHandler(ICurrentStudent currentStudent, IInter
         if (squad is null) return InternsErrors.NoSquad;
         if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
 
-        var ranked = (await interns.GetStandingsAsync(squad.SchoolId, cancellationToken))
+        var ranked = Rank(await interns.GetStandingsAsync(squad.SchoolId, cancellationToken), squad.Id);
+
+        var top = ranked.Take(TopCount).ToList();
+        return new LeaderboardResponse(top, top.Any(e => e.IsMine) ? null : ranked.FirstOrDefault(e => e.IsMine));
+    }
+
+    internal static List<LeaderboardEntryDto> Rank(IReadOnlyList<SquadStanding> standings, Guid mySquadId) =>
+        standings
             .Select(s => (Standing: s, Progress: Sprint.CalculateProgressPercent(s.TasksDone, s.TasksTotal)))
             .OrderByDescending(s => s.Progress)
             .ThenBy(s => s.Standing.Name, StringComparer.Ordinal)
             .Select((s, i) => new LeaderboardEntryDto(i + 1, s.Standing.SquadId, s.Standing.Name, s.Progress, s.Standing.Xp,
-                s.Standing.SquadId == squad.Id))
+                s.Standing.SquadId == mySquadId))
             .ToList();
+}
 
-        var top = ranked.Take(TopCount).ToList();
-        return new LeaderboardResponse(top, top.Any(e => e.IsMine) ? null : ranked.FirstOrDefault(e => e.IsMine));
+/// <summary>
+/// The squad competition: one squad of the leaderboard in detail — its rank, project, members with the work each
+/// finished, and its sprint's tasks. Only squads of the student's school that are on the board.
+/// </summary>
+public sealed class GetCompetitorHandler(ICurrentStudent currentStudent, IInternsRepository interns, TimeProvider clock)
+{
+    public async Task<Result<CompetitorResponse>> HandleAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var mine = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
+        if (mine is null) return InternsErrors.NoSquad;
+        if (!mine.IsProjectRevealed) return InternsErrors.ProjectNotReady;
+
+        var entry = GetLeaderboardHandler.Rank(await interns.GetStandingsAsync(mine.SchoolId, cancellationToken), mine.Id)
+            .FirstOrDefault(e => e.SquadId == squadId);
+        var squad = entry is null ? null : await interns.GetSquadByIdAsync(squadId, cancellationToken);
+        var sprint = squad is null ? null : await interns.GetActiveSprintAsync(squadId, cancellationToken);
+        if (entry is null || squad is null || sprint is null) return InternsErrors.SquadNotOnBoard;
+
+        var members = squad.Members.ToDictionary(m => m.StudentId);
+        TaskDto ToDto(SprintTaskInfo t) => new(t.Id, t.Title, t.Status.ToString(), t.StoryPoints,
+            t.AssigneeStudentId is { } id && members.TryGetValue(id, out var m)
+                ? new TaskAssigneeDto(m.StudentId, Names.FirstName(m.FullName), m.PhotoUrl, m.Role.ToString())
+                : null,
+            t.AssigneeStudentId == currentStudent.Id);
+
+        var done = sprint.Tasks.Where(t => t.Status == SquadTaskStatus.Done).ToList();
+        return new CompetitorResponse(entry, squad.Level.ToString(), squad.ProjectTitle, squad.ProjectDescription,
+            SquadMonitorDto.From(squad.Monitor),
+            squad.Members.Select(m => new CompetitorMemberDto(m.StudentId, Names.FirstName(m.FullName), m.PhotoUrl, m.Role.ToString(),
+                done.Count(t => t.AssigneeStudentId == m.StudentId),
+                done.Where(t => t.AssigneeStudentId == m.StudentId).Sum(t => t.StoryPoints),
+                m.StudentId == currentStudent.Id)).ToList(),
+            GetSprintHandler.ToResponse(sprint, SchoolCalendar.Today(clock)),
+            Enum.GetValues<SquadTaskStatus>()
+                .Select(status => new TaskColumnDto(status.ToString(), sprint.Tasks.Where(t => t.Status == status).Select(ToDto).ToList()))
+                .ToList());
     }
 }
 
@@ -162,6 +208,7 @@ public static class InternsErrors
     public static readonly Error NoSquad = new("NO_SQUAD", "You are not in a squad yet.", ErrorType.NotFound);
     public static readonly Error ProjectNotFound = new("PROJECT_NOT_FOUND", "We could not find this project among yours.", ErrorType.NotFound);
     public static readonly Error NoActiveSprint = new("NO_ACTIVE_SPRINT", "Your squad has no sprint running right now.", ErrorType.NotFound);
+    public static readonly Error SquadNotOnBoard = new("SQUAD_NOT_ON_BOARD", "This squad is not on your school's leaderboard.", ErrorType.NotFound);
     public static readonly Error TaskNotFound = new("TASK_NOT_FOUND", "We could not find this task in your squad's sprint.", ErrorType.NotFound);
     public static readonly Error AlreadyInSquad = new("ALREADY_IN_SQUAD", "You are already in a squad.", ErrorType.Conflict);
     public static readonly Error LevelNotComplete = new(
@@ -228,3 +275,13 @@ public sealed record SprintProgressDto(decimal ProgressPercent, int TasksDone, i
 /// <summary>Mine: the student's squad when it is not in <see cref="Top"/>, otherwise null.</summary>
 public sealed record LeaderboardResponse(IReadOnlyList<LeaderboardEntryDto> Top, LeaderboardEntryDto? Mine);
 public sealed record LeaderboardEntryDto(int Rank, Guid SquadId, string Name, decimal ProgressPercent, int Xp, bool IsMine);
+
+/// <param name="Entry">The squad's row on the leaderboard (rank, progress, XP).</param>
+/// <param name="Columns">The active sprint's tasks in board order: ToDo, InProgress, Review, Done.</param>
+public sealed record CompetitorResponse(
+    LeaderboardEntryDto Entry, string Level, string ProjectTitle, string ProjectDescription, SquadMonitorDto? Monitor,
+    IReadOnlyList<CompetitorMemberDto> Members, SprintResponse Sprint, IReadOnlyList<TaskColumnDto> Columns);
+
+/// <param name="TasksDone">Tasks of the active sprint the member moved to Done.</param>
+public sealed record CompetitorMemberDto(
+    Guid StudentId, string FirstName, string? PhotoUrl, string Role, int TasksDone, int StoryPointsDone, bool IsMe);

@@ -164,12 +164,15 @@ public sealed class GetTeacherMessagesHandler(
     }
 }
 
-/// <summary>GET teacher/messages/students/{id}: the conversation, marked read, with the student's panel.</summary>
+/// <summary>
+/// GET teacher/messages/students/{id}: the conversation, marked read, with the student's panel. An admin looking at the
+/// teacher's messages leaves it unread (markRead false).
+/// </summary>
 public sealed class GetStudentThreadHandler(
     TeacherScopeLoader scopes, ITeachingRepository teaching, ITeacherWorkspaceRepository workspace, ITeachingAiRepository grammar,
     IMonitorDashboardRepository messages, ICurrentTeacher current, TimeProvider clock)
 {
-    public async Task<Result<StudentThreadDto>> HandleAsync(Guid studentId, CancellationToken cancellationToken)
+    public async Task<Result<StudentThreadDto>> HandleAsync(Guid studentId, CancellationToken cancellationToken, bool markRead = true)
     {
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
@@ -177,7 +180,7 @@ public sealed class GetStudentThreadHandler(
         var facts = await ClassFacts.LoadAsync(teaching, scope.Value!.Classes, now, cancellationToken, scope.Value.Teacher.SubjectList());
         if (TeacherReach.Student(facts, studentId) is not { } student) return TeachingErrors.StudentNotInClass;
 
-        await messages.MarkMessagesReadAsync(current.Id, studentId, now, cancellationToken);
+        if (markRead) await messages.MarkMessagesReadAsync(current.Id, studentId, now, cancellationToken);
         var thread = await messages.GetMessagesBetweenAsync(current.Id, studentId, cancellationToken);
         var teacherName = scope.Value.Teacher.User.FullName;
         var competencies = await Competencies.LoadAsync(scope.Value, facts, null, workspace, grammar, now, cancellationToken);

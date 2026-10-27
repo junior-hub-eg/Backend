@@ -87,6 +87,7 @@ public static class AdminAudit
         ["mentor-requests"] = "Mentors",
         ["mentor-track-requests"] = "Mentors",
         ["sprint-changes"] = "Mentors",
+        ["teachers"] = "Teachers",
         ["tracks"] = "Tracks",
         ["topics"] = "Tracks",
         ["grammar"] = "Tracks",

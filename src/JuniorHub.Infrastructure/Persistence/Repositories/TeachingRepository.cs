@@ -12,6 +12,11 @@ internal sealed class TeachingRepository(JuniorHubDbContext db) : ITeachingRepos
     public Task<Teacher?> GetTeacherAsync(Guid teacherId, CancellationToken cancellationToken) =>
         db.Teachers.AsNoTracking().Include(t => t.User).Include(t => t.School).SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken);
 
+    public async Task<IReadOnlyList<Teacher>> GetTeachersAsync(CancellationToken cancellationToken) =>
+        await db.Teachers.AsNoTracking().Include(t => t.User).Include(t => t.School)
+            .OrderBy(t => t.User.FullName)
+            .ToListAsync(cancellationToken);
+
     public async Task EnsureClassesAsync(Guid schoolId, IReadOnlyCollection<int> grades, DateTime nowUtc, CancellationToken cancellationToken)
     {
         var wanted = await db.Students.AsNoTracking()

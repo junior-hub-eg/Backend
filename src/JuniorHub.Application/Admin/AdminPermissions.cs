@@ -36,6 +36,7 @@ public static class AdminPermissions
         new("Student Management", ["students"]),
         new("Squads", ["squads", "use-cases", "tasks"]),
         new("Mentors", ["mentors", "sessions", "mentor-reports"]),
+        new("Teachers", ["teachers"]),
         new("Tracks", ["tracks"]),
         new("Notifications", ["announcements", "chat"]),
         new("Roles & Permissions", ["roles", "users"]),
@@ -124,7 +125,7 @@ public static class AdminPermissions
         }
         if (isSystemRole && roleName == MentorRole)
         {
-            var people = area is "Student Management" or "Squads" or "Mentors";
+            var people = area is "Student Management" or "Squads" or "Mentors" or "Teachers";
             return new(area, people || area is "Dashboard" or "Tracks" or "Projects" or "User Profile", people, false);
         }
         return new(area, true, false, false);

@@ -16,7 +16,18 @@ public interface ITeachingAiClient
     Task<AiCallResult<GrammarFeedback>> FeedbackAsync(string topicTitle, string sentence, IReadOnlyList<GrammarMistake> mistakes, CancellationToken cancellationToken);
     /// <summary>A short answer to a student's question about a grammar topic ("اسأل المساعد الذكي").</summary>
     Task<AiCallResult<string>> AskAsync(string topicTitle, string question, string context, IReadOnlyList<AskTurn> history, CancellationToken cancellationToken);
+
+    /// <summary>An AI concept video's transcript in 3 points; asked once per video and language.</summary>
+    Task<AiCallResult<VideoSummary>> VideoSummaryAsync(string videoTitle, string transcript, string language, CancellationToken cancellationToken);
+    /// <summary>3 ideas to link the summary to the teacher's subject; <paramref name="avoid"/> are the ideas already shown.</summary>
+    Task<AiCallResult<IReadOnlyList<string>>> LinkIdeasAsync(
+        string videoTitle, IReadOnlyList<string> summary, string subject, int? grade, IReadOnlyList<string> avoid, string language, CancellationToken cancellationToken);
+    /// <summary>The students' Quick Check on the summary and the link the teacher approved.</summary>
+    Task<AiCallResult<IReadOnlyList<QuizQuestion>>> ConceptQuickCheckAsync(
+        string videoTitle, IReadOnlyList<string> summary, string subject, string link, int? grade, int count, string language, CancellationToken cancellationToken);
 }
+
+public sealed record VideoSummary(string WhatItIs, string HowItWorks, string WhereUsed);
 
 /// <param name="Role">"student" or "coach".</param>
 public sealed record AskTurn(string Role, string Text);

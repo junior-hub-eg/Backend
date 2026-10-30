@@ -9,6 +9,9 @@ namespace JuniorHub.Application.Common;
 public interface IXpRules
 {
     Task<int> PointsAsync(Guid studentId, XpReason reason, CancellationToken cancellationToken);
+
+    /// <summary>The rule's points without a student's daily limit, to show what an action is worth (0 when inactive).</summary>
+    Task<int> RulePointsAsync(XpReason reason, CancellationToken cancellationToken);
 }
 
 /// <summary>The built-in amounts (the Xp settings): the seed of the rulebook and the fallback when a rule row is missing.</summary>

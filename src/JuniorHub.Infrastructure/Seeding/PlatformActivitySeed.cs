@@ -61,6 +61,7 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
         await AddReviewDraftsAsync(cancellationToken);
         await AddUseCasesAsync(cancellationToken);
         await AddVideoLinksAsync(cancellationToken);
+        await AddConceptLessonsAsync(cancellationToken);
         await AddNotificationsAsync(cancellationToken);
     }
 
@@ -590,6 +591,81 @@ internal sealed class PlatformActivitySeed(JuniorHubDbContext db, TimeProvider c
             }
         }
         await AddMissingAsync(links, cancellationToken);
+        await AddMissingAsync(checks, cancellationToken);
+    }
+
+    // AI concept videos ------------------------------------------------------------------------------
+
+    private static readonly string[] ComputerVisionSummary =
+    [
+        "الرؤية الحاسوبية بتخلّي الكمبيوتر يفهم الصور والفيديو زي ما الإنسان بيفهمها.",
+        "الكاميرا بتحوّل الصورة لأرقام (بكسلات)، ونموذج متدرّب بيدوّر فيها على حواف وأشكال لحد ما يعرف الأجسام.",
+        "فتح الموبايل بالوش، والعربيات اللي بتسوق نفسها، وقراءة الأشعة، واكتشاف أمراض النبات من صورة.",
+    ];
+
+    private static readonly (string Q, string[] Options, int Answer, string Why)[] ComputerVisionQuiz =
+    [
+        ("إيه الجزء في الكاميرا اللي بيجمّع الضوء؟", ["الشاشة", "العدسة", "البطارية", "الميكروفون"], 1, "العدسة بتجمّع الضوء وتركّزه، زي ما درسنا في البصريات."),
+        ("الكمبيوتر بيشوف الصورة إزاي؟", ["عين صغيرة", "لونين بس", "مصفوفة أرقام (بكسلات)", "صوت"], 2, "كل بكسل في الصورة أرقام، والذكاء الاصطناعي بيحسب عليها."),
+    ];
+
+    /// <summary>
+    /// The concept videos of the AI Integration page, and the demo teacher's Computer Vision ↔ Physics lesson (the example of
+    /// the page's brief) published to the Grade 9 classes, answered by most of the students.
+    /// </summary>
+    private async Task AddConceptLessonsAsync(CancellationToken cancellationToken)
+    {
+        var existing = await db.ConceptVideos.Select(v => v.Key).ToListAsync(cancellationToken);
+        foreach (var video in ConceptCatalog.NewDefaults(_now).Where(v => !existing.Contains(v.Key)))
+        {
+            if (video.Key == "computer-vision") video.SummaryArJson = TeachingJson.Write(ComputerVisionSummary);
+            db.ConceptVideos.Add(new ConceptVideo
+            {
+                Id = SeedIds.For("concept-video", video.Key), Key = video.Key, Title = video.Title, VideoUrl = video.VideoUrl, Minutes = video.Minutes,
+                Transcript = video.Transcript, IsAvailable = video.IsAvailable, Order = video.Order, SummaryArJson = video.SummaryArJson, UpdatedUtc = _now,
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        var schoolId = SeedIds.For("school", SeedContent.Load().School.School.Key);
+        var teacherId = SeedIds.For("teacher", "nour-adel");
+        if (!await db.Teachers.AnyAsync(t => t.Id == teacherId, cancellationToken)) return;
+        var cv = await db.ConceptVideos.SingleAsync(v => v.Key == "computer-vision", cancellationToken);
+        var classes = await db.SchoolClasses.Where(c => c.SchoolId == schoolId && c.Grade == Grade).ToListAsync(cancellationToken);
+        if (classes.Count == 0) return;
+
+        var published = _now.AddDays(-3);
+        var lesson = new ConceptLesson
+        {
+            Id = SeedIds.For("concept-lesson", $"{teacherId}/computer-vision"),
+            TeacherId = teacherId, SchoolId = schoolId, ConceptVideoId = cv.Id, Subject = SchoolSubject.Physics, Grade = Grade, Language = "ar",
+            SummaryJson = TeachingJson.Write(ComputerVisionSummary),
+            LinkText = "الكاميرا بتلتقط الضوء بالعدسات والانعكاس، وده نفس اللي بتدرسه في البصريات.", FromAi = true,
+            QuestionsJson = TeachingJson.Write(ComputerVisionQuiz.Select(q => new QuizQuestion(q.Q, q.Options, q.Answer, q.Why)).ToList()),
+            CreatedUtc = published.AddMinutes(-10), PublishedUtc = published,
+        };
+        await AddMissingAsync([lesson], cancellationToken);
+        await AddMissingAsync(classes.Select(c => new ConceptLessonClass
+        {
+            Id = SeedIds.For("concept-lesson-class", $"{lesson.Id}/{c.Id}"), LessonId = lesson.Id, ClassId = c.Id,
+        }).ToList(), cancellationToken);
+
+        var names = classes.Select(c => c.Name).ToList();
+        var students = await db.Students.Where(s => s.SchoolId == schoolId && s.Grade == Grade && s.ClassName != null && names.Contains(s.ClassName)
+                && s.User.Status == UserStatus.Active)
+            .OrderBy(s => s.User.FullName).Select(s => s.Id).ToListAsync(cancellationToken);
+        var checks = new List<ConceptLessonCheck>();
+        foreach (var (student, s) in students.Select((x, s) => (x, s)).Where(x => x.s % 3 != 0))
+        {
+            var answers = ComputerVisionQuiz.Select((q, k) => (s + k) % 4 == 0 ? (q.Answer + 1) % q.Options.Length : q.Answer).ToList();
+            checks.Add(new ConceptLessonCheck
+            {
+                Id = SeedIds.For("concept-lesson-check", $"{lesson.Id}/{student}"),
+                LessonId = lesson.Id, StudentId = student, Total = ComputerVisionQuiz.Length, AnswersJson = TeachingJson.Write(answers),
+                Correct = answers.Where((a, k) => a == ComputerVisionQuiz[k].Answer).Count(),
+                AnsweredUtc = Min(published.AddHours(4 + s * 2), _now.AddHours(-1)),
+            });
+        }
         await AddMissingAsync(checks, cancellationToken);
     }
 

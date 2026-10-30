@@ -36,6 +36,19 @@ public interface ITeachingAiRepository
     Task<IReadOnlyList<GrammarCorrection>> GetCorrectionsAsync(CancellationToken cancellationToken);
     Task<IReadOnlyDictionary<Guid, string>> GetPassageTitlesAsync(IReadOnlyCollection<Guid> passageIds, CancellationToken cancellationToken);
 
+    /// <summary>The AI concept videos in their order; tracked, to keep the summaries the AI writes.</summary>
+    Task<IReadOnlyList<ConceptVideo>> GetConceptVideosAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ConceptLesson>> GetConceptLessonsByTeacherAsync(Guid teacherId, CancellationToken cancellationToken);
+    /// <summary>Published lessons of these classes, newest first.</summary>
+    Task<IReadOnlyList<ConceptLesson>> GetPublishedConceptLessonsAsync(IReadOnlyCollection<Guid> classIds, CancellationToken cancellationToken);
+    /// <summary>Tracked, to publish or delete.</summary>
+    Task<ConceptLesson?> FindConceptLessonAsync(Guid lessonId, CancellationToken cancellationToken);
+    /// <summary>Tracked.</summary>
+    Task<IReadOnlyList<ConceptLessonClass>> GetConceptLessonClassesAsync(IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ConceptLessonCheck>> GetConceptChecksAsync(Guid studentId, IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken);
+    /// <summary>Students who answered each lesson's Quick Check.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountConceptChecksAsync(IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken);
+
     void Add(object entity);
     void Remove(object entity);
     /// <summary>Saves what was added (the default topics on a new database).</summary>

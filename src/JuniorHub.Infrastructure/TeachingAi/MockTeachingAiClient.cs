@@ -43,6 +43,22 @@ internal sealed class MockTeachingAiClient : ITeachingAiClient
 
     public Task<AiCallResult<string>> AskAsync(string topicTitle, string question, string context, IReadOnlyList<AskTurn> history, CancellationToken cancellationToken) =>
         Task.FromResult(AiCallResult<string>.Ok($"في {topicTitle}: الاسم بعد الفعل الناسخ يكون اسمه ومرفوعًا، والخبر منصوب. ({question})"));
+
+    public Task<AiCallResult<VideoSummary>> VideoSummaryAsync(string videoTitle, string transcript, string language, CancellationToken cancellationToken) =>
+        Task.FromResult(AiCallResult<VideoSummary>.Ok(language == "en"
+            ? new VideoSummary($"{videoTitle}: what it is.", "How it works.", "Where it is used.")
+            : new VideoSummary($"{videoTitle}: إيه هو.", "بيشتغل إزاي.", "بنستخدمه فين.")));
+
+    /// <summary>Ideas numbered after the ones already shown, so "new ideas" are new.</summary>
+    public Task<AiCallResult<IReadOnlyList<string>>> LinkIdeasAsync(
+        string videoTitle, IReadOnlyList<string> summary, string subject, int? grade, IReadOnlyList<string> avoid, string language, CancellationToken cancellationToken) =>
+        Task.FromResult(AiCallResult<IReadOnlyList<string>>.Ok(Enumerable.Range(avoid.Count + 1, 3)
+            .Select(i => $"ربط {videoTitle} بمادة {subject} للصف {grade} (فكرة {i})").ToList()));
+
+    public Task<AiCallResult<IReadOnlyList<QuizQuestion>>> ConceptQuickCheckAsync(
+        string videoTitle, IReadOnlyList<string> summary, string subject, string link, int? grade, int count, string language, CancellationToken cancellationToken) =>
+        Task.FromResult(AiCallResult<IReadOnlyList<QuizQuestion>>.Ok(Enumerable.Range(0, count)
+            .Select(i => new QuizQuestion($"سؤال {i + 1} عن {videoTitle} و{subject}؟", ["أ", "ب", "ج", "د"], i % 4, "لأن ده اللي في الربط.")).ToList()));
 }
 
 /// <summary>Production without TeachingAi settings: every call fails, so the pages say the AI is not available.</summary>
@@ -57,4 +73,9 @@ internal sealed class UnavailableTeachingAiClient : ITeachingAiClient
     public Task<AiCallResult<GrammarLesson>> LessonAsync(string a, IReadOnlyList<string> b, int c, CancellationToken d) => No<GrammarLesson>();
     public Task<AiCallResult<GrammarFeedback>> FeedbackAsync(string a, string b, IReadOnlyList<GrammarMistake> c, CancellationToken d) => No<GrammarFeedback>();
     public Task<AiCallResult<string>> AskAsync(string a, string b, string c, IReadOnlyList<AskTurn> d, CancellationToken e) => No<string>();
+    public Task<AiCallResult<VideoSummary>> VideoSummaryAsync(string a, string b, string c, CancellationToken d) => No<VideoSummary>();
+    public Task<AiCallResult<IReadOnlyList<string>>> LinkIdeasAsync(
+        string a, IReadOnlyList<string> b, string c, int? d, IReadOnlyList<string> e, string f, CancellationToken g) => No<IReadOnlyList<string>>();
+    public Task<AiCallResult<IReadOnlyList<QuizQuestion>>> ConceptQuickCheckAsync(
+        string a, IReadOnlyList<string> b, string c, string d, int? e, int f, string g, CancellationToken h) => No<IReadOnlyList<QuizQuestion>>();
 }

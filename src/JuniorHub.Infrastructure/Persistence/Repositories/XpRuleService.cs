@@ -31,4 +31,11 @@ internal sealed class XpRuleService(JuniorHubDbContext db, IOptions<XpOptions> x
         }
         return rule.Points;
     }
+
+    public async Task<int> RulePointsAsync(XpReason reason, CancellationToken cancellationToken)
+    {
+        _rules ??= await db.XpRules.AsNoTracking().ToDictionaryAsync(r => r.Reason, cancellationToken);
+        if (!_rules.TryGetValue(reason, out var rule)) return XpDefaults.For(xp.Value, reason);
+        return rule.IsActive ? Math.Max(rule.Points, 0) : 0;
+    }
 }

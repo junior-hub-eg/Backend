@@ -17,6 +17,7 @@ public static class ConceptErrors
 {
     public static readonly Error VideoNotFound = new("CONCEPT_VIDEO_NOT_FOUND", "We could not find this video.", ErrorType.NotFound);
     public static readonly Error ComingSoon = new("CONCEPT_VIDEO_COMING_SOON", "This video is coming soon.", ErrorType.Conflict);
+    public static readonly Error Locked = new("CONCEPT_VIDEO_LOCKED", "Finish the previous video first.", ErrorType.Conflict);
     public static readonly Error LessonNotFound = new("CONCEPT_LESSON_NOT_FOUND", "We could not find this lesson.", ErrorType.NotFound);
     public static readonly Error ChooseClass = Error.Validation(new Dictionary<string, string[]> { ["classIds"] = ["Choose at least one of your classes."] });
 
@@ -26,7 +27,9 @@ public static class ConceptErrors
     public static Error Grade() => Error.Validation(new Dictionary<string, string[]> { ["grade"] = ["Choose one of the grades you teach."] });
 }
 
-public sealed record ConceptVideoDto(Guid Id, string Key, string Title, string VideoUrl, int Minutes, bool Available);
+/// <param name="Available">The teacher can use it now (Status "Open").</param>
+/// <param name="Status">"Open"; "Locked" until the teacher publishes the video before it; "ComingSoon" while it has no transcript.</param>
+public sealed record ConceptVideoDto(Guid Id, string Key, string Title, string VideoUrl, int Minutes, bool Available, string Status);
 
 public sealed record ConceptClassDto(Guid Id, string Name, int Grade);
 
@@ -98,13 +101,49 @@ public static class ConceptCatalog
         It is a bit like our own eyes and brain: the eye collects the light, and the brain recognizes what we are looking at.
         """;
 
-    /// <summary>The videos of the page's design; added on first use, never overwritten (the team adds transcripts).</summary>
+    private const string MachineLearningTranscript = """
+        How does your phone know which videos you will like, or your email know which messages are spam? Nobody wrote a rule
+        for every case. The computer learned from examples. That is machine learning.
+        In normal programming, a person writes the rules. In machine learning, we give the computer lots of examples with the
+        right answers, called training data, and it finds the rules by itself. To teach it to tell cats from dogs, we show it
+        thousands of labelled photos. To predict the price of a house, we give it the size, the area and the real prices.
+        Learning works like practice. The model makes a guess, compares it with the right answer and measures how wrong it
+        was. Then it changes its numbers a little to be less wrong next time, and repeats this thousands of times. Finding the
+        pattern is a lot like drawing the best line through points on a graph.
+        Then we test it on examples it has never seen. If it only memorized the training data, it fails the test; a good model
+        has learned the pattern. More data and better examples usually make better guesses, but biased data makes biased guesses.
+        Machine learning is behind movie suggestions, spam filters, weather forecasts, translation apps, and doctors who use it
+        to spot illnesses early.
+        """;
+
+    private const string ChatbotsTranscript = """
+        You type a question and a chatbot answers in full sentences. How does a computer do that? With a language model.
+        A language model is trained on a huge amount of text: books, websites and articles. While training, it plays one game
+        again and again: guess the next word. "The sky is ..." - blue. After billions of guesses it learns grammar, facts and
+        how ideas connect.
+        The computer does not read words the way we do. It breaks the text into small pieces called tokens and turns each one
+        into numbers. The model uses probability: for every next token it calculates which one is most likely, picks one, adds
+        it, and repeats. That is how a whole answer is written one piece at a time.
+        To be a helpful chatbot, it is then trained with examples of good conversations and feedback from people, so it follows
+        instructions and answers politely.
+        But a chatbot does not really know things the way people do. It can sound sure and still be wrong, so we check
+        important facts. It also should not be given private information.
+        Chatbots help with homework explanations, customer service, translation and writing, and they are best used as a helper
+        that we think alongside, not as a replacement for thinking.
+        """;
+
+    /// <summary>
+    /// The videos of the page's design, in the order the teacher opens them; added on first use. A transcript is only filled in
+    /// where a row has none, so the team's own transcripts are never overwritten.
+    /// </summary>
     private static readonly ConceptVideo[] Defaults =
     [
         new() { Key = "computer-vision", Title = "Computer Vision", VideoUrl = "https://www.youtube.com/watch?v=-4E2-0sxVUM", Minutes = 3,
                 Transcript = ComputerVisionTranscript.Trim(), IsAvailable = true, Order = 1 },
-        new() { Key = "machine-learning", Title = "Machine Learning Basics", VideoUrl = "https://www.youtube.com/watch?v=jVwvnWRYcdk", Minutes = 4, Order = 2 },
-        new() { Key = "chatbots", Title = "Chatbots & Language Models", VideoUrl = "https://www.youtube.com/watch?v=puB-4LuRNys", Minutes = 4, Order = 3 },
+        new() { Key = "machine-learning", Title = "Machine Learning Basics", VideoUrl = "https://www.youtube.com/watch?v=jVwvnWRYcdk", Minutes = 4,
+                Transcript = MachineLearningTranscript.Trim(), IsAvailable = true, Order = 2 },
+        new() { Key = "chatbots", Title = "Chatbots & Language Models", VideoUrl = "https://www.youtube.com/watch?v=puB-4LuRNys", Minutes = 4,
+                Transcript = ChatbotsTranscript.Trim(), IsAvailable = true, Order = 3 },
     ];
 
     /// <summary>New rows of the default videos (the showcase seed gives them its own ids).</summary>
@@ -117,8 +156,18 @@ public static class ConceptCatalog
     public static async Task<IReadOnlyList<ConceptVideo>> LoadAsync(ITeachingAiRepository repo, TimeProvider clock, CancellationToken cancellationToken)
     {
         var videos = await repo.GetConceptVideosAsync(cancellationToken);
-        var missing = NewDefaults(clock.GetUtcNow().UtcDateTime).Where(d => videos.All(v => v.Key != d.Key)).ToList();
-        if (missing.Count == 0) return videos;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var defaults = NewDefaults(now);
+        var missing = defaults.Where(d => videos.All(v => v.Key != d.Key)).ToList();
+        var noTranscript = videos.Where(v => string.IsNullOrWhiteSpace(v.Transcript)).ToList();
+        foreach (var video in noTranscript)
+            if (defaults.FirstOrDefault(d => d.Key == video.Key && d.Transcript.Length > 0) is { } d)
+            {
+                video.Transcript = d.Transcript;
+                video.IsAvailable = true;
+                video.UpdatedUtc = now;
+            }
+        if (missing.Count == 0 && noTranscript.Count == 0) return videos;
         foreach (var video in missing) repo.Add(video);
         await repo.SaveAsync(cancellationToken);
         return await repo.GetConceptVideosAsync(cancellationToken);
@@ -126,9 +175,45 @@ public static class ConceptCatalog
 
     public static string Language(string? language) => language?.Trim().ToLowerInvariant() == "en" ? "en" : "ar";
 
-    public static bool Available(ConceptVideo v) => v.IsAvailable && !string.IsNullOrWhiteSpace(v.Transcript);
+    public static bool HasContent(ConceptVideo v) => v.IsAvailable && !string.IsNullOrWhiteSpace(v.Transcript);
 
-    public static ConceptVideoDto Dto(ConceptVideo v) => new(v.Id, v.Key, v.Title, v.VideoUrl, v.Minutes, Available(v));
+    /// <summary>
+    /// For one teacher: the first video with a transcript is open, and each next one opens once the teacher published a lesson
+    /// on the one before it. Videos without a transcript are "coming soon" and do not hold the others back.
+    /// </summary>
+    public static IReadOnlyDictionary<Guid, string> Statuses(IReadOnlyList<ConceptVideo> videos, IReadOnlyCollection<Guid> publishedVideoIds)
+    {
+        var statuses = new Dictionary<Guid, string>();
+        var previousDone = true;
+        foreach (var v in videos.OrderBy(v => v.Order))
+        {
+            if (!HasContent(v))
+            {
+                statuses[v.Id] = "ComingSoon";
+                continue;
+            }
+            statuses[v.Id] = previousDone ? "Open" : "Locked";
+            previousDone = publishedVideoIds.Contains(v.Id);
+        }
+        return statuses;
+    }
+
+    /// <summary>Null when the teacher may use the video, else why not.</summary>
+    public static async Task<Error?> CannotUseAsync(
+        ConceptVideo video, IReadOnlyList<ConceptVideo> videos, Guid teacherId, ITeachingAiRepository repo, CancellationToken cancellationToken)
+    {
+        if (!HasContent(video)) return ConceptErrors.ComingSoon;
+        var done = (await repo.GetConceptLessonsByTeacherAsync(teacherId, cancellationToken))
+            .Where(l => l.PublishedUtc is not null).Select(l => l.ConceptVideoId).ToHashSet();
+        return Statuses(videos, done)[video.Id] == "Open" ? null : ConceptErrors.Locked;
+    }
+
+    /// <summary>The video with its status for the teacher, or (students, lessons) "Open" when it has content.</summary>
+    public static ConceptVideoDto Dto(ConceptVideo v, string? status = null)
+    {
+        status ??= HasContent(v) ? "Open" : "ComingSoon";
+        return new(v.Id, v.Key, v.Title, v.VideoUrl, v.Minutes, status == "Open", status);
+    }
 
     public static ConceptClassDto Dto(SchoolClass c) => new(c.Id, c.Name, c.Grade);
 
@@ -163,7 +248,7 @@ public static class ConceptCatalog
         return lessons.Where(l => byVideo.ContainsKey(l.ConceptVideoId)).Select(l =>
         {
             var questions = TeachingJson.Read<List<QuizQuestion>>(l.QuestionsJson);
-            return new TeacherConceptLessonDto(l.Id, Dto(byVideo[l.ConceptVideoId]), l.Subject, l.Grade, l.Language,
+            return new TeacherConceptLessonDto(l.Id, Dto(byVideo[l.ConceptVideoId], "Open"), l.Subject, l.Grade, l.Language,
                 Points(TeachingJson.Read<List<string>>(l.SummaryJson)), l.LinkText, l.FromAi,
                 questions.Select(q => new TeacherConceptQuestionDto(q.Question, q.Options, q.AnswerIndex, q.Explanation)).ToList(),
                 questions.Count * xpPerAnswer, l.PublishedUtc is not null,
@@ -189,7 +274,8 @@ public sealed class GetConceptVideosHandler(TeacherScopeLoader scopes, ITeaching
         var perAnswer = await xpRules.RulePointsAsync(ConceptCatalog.Reason, cancellationToken);
         var published = (await repo.GetConceptLessonsByTeacherAsync(teacher.Id, cancellationToken)).Where(l => l.PublishedUtc is not null)
             .OrderByDescending(l => l.PublishedUtc).ToList();
-        return new ConceptVideosPageDto(videos.Select(ConceptCatalog.Dto).ToList(), teacher.SubjectList(), teacher.GradeList(),
+        var statuses = ConceptCatalog.Statuses(videos, published.Select(l => l.ConceptVideoId).ToHashSet());
+        return new ConceptVideosPageDto(videos.Select(v => ConceptCatalog.Dto(v, statuses[v.Id])).ToList(), teacher.SubjectList(), teacher.GradeList(),
             classes.OrderBy(c => c.Grade).ThenBy(c => c.Name).Select(ConceptCatalog.Dto).ToList(), ConceptCatalog.Questions * perAnswer,
             await ConceptCatalog.TeacherDtosAsync(repo, published, videos, classes, perAnswer, cancellationToken));
     }
@@ -202,9 +288,10 @@ public sealed class GetConceptSummaryHandler(TeacherScopeLoader scopes, ITeachin
     {
         var scope = await scopes.LoadAsync(cancellationToken);
         if (!scope.IsSuccess) return scope.Error!;
-        var video = (await ConceptCatalog.LoadAsync(repo, clock, cancellationToken)).SingleOrDefault(v => v.Id == videoId);
+        var videos = await ConceptCatalog.LoadAsync(repo, clock, cancellationToken);
+        var video = videos.SingleOrDefault(v => v.Id == videoId);
         if (video is null) return ConceptErrors.VideoNotFound;
-        if (!ConceptCatalog.Available(video)) return ConceptErrors.ComingSoon;
+        if (await ConceptCatalog.CannotUseAsync(video, videos, scope.Value!.Teacher.Id, repo, cancellationToken) is { } error) return error;
         var lang = ConceptCatalog.Language(language);
         var summary = await ConceptCatalog.SummaryAsync(video, lang, repo, ai, clock, cancellationToken);
         if (summary is null) return TeachingAiErrors.AiUnavailable;
@@ -223,9 +310,10 @@ public sealed class SuggestConceptIdeasHandler(TeacherScopeLoader scopes, ITeach
         if (request.Subject is not { } subject || !teacher.SubjectList().Contains(subject)) return TeachingErrors.NotYourSubject("subject");
         var grade = request.Grade ?? teacher.GradeList().FirstOrDefault();
         if (request.Grade is not null && !teacher.GradeList().Contains(grade)) return ConceptErrors.Grade();
-        var video = (await ConceptCatalog.LoadAsync(repo, clock, cancellationToken)).SingleOrDefault(v => v.Id == videoId);
+        var videos = await ConceptCatalog.LoadAsync(repo, clock, cancellationToken);
+        var video = videos.SingleOrDefault(v => v.Id == videoId);
         if (video is null) return ConceptErrors.VideoNotFound;
-        if (!ConceptCatalog.Available(video)) return ConceptErrors.ComingSoon;
+        if (await ConceptCatalog.CannotUseAsync(video, videos, teacher.Id, repo, cancellationToken) is { } error) return error;
 
         var lang = ConceptCatalog.Language(request.Language);
         var summary = await ConceptCatalog.SummaryAsync(video, lang, repo, ai, clock, cancellationToken);
@@ -257,7 +345,7 @@ public sealed class ApproveConceptLinkHandler(
         var videos = await ConceptCatalog.LoadAsync(repo, clock, cancellationToken);
         var video = videos.SingleOrDefault(v => v.Id == videoId);
         if (video is null) return ConceptErrors.VideoNotFound;
-        if (!ConceptCatalog.Available(video)) return ConceptErrors.ComingSoon;
+        if (await ConceptCatalog.CannotUseAsync(video, videos, teacher.Id, repo, cancellationToken) is { } error) return error;
 
         var lang = ConceptCatalog.Language(request.Language);
         var summary = await ConceptCatalog.SummaryAsync(video, lang, repo, ai, clock, cancellationToken);
@@ -340,7 +428,7 @@ public sealed class GetStudentConceptLessonsHandler(
         return lessons.Where(l => videos.ContainsKey(l.ConceptVideoId)).Select(l =>
         {
             var questions = TeachingJson.Read<List<QuizQuestion>>(l.QuestionsJson);
-            return new StudentConceptLessonDto(l.Id, ConceptCatalog.Dto(videos[l.ConceptVideoId]), l.Subject, names.GetValueOrDefault(l.TeacherId) ?? "",
+            return new StudentConceptLessonDto(l.Id, ConceptCatalog.Dto(videos[l.ConceptVideoId], "Open"), l.Subject, names.GetValueOrDefault(l.TeacherId) ?? "",
                 l.Language, ConceptCatalog.Points(TeachingJson.Read<List<string>>(l.SummaryJson)), l.LinkText,
                 questions.Select(q => new ConceptQuestionDto(q.Question, q.Options)).ToList(), questions.Count * perAnswer,
                 checks.TryGetValue(l.Id, out var c) ? ConceptCatalog.Result(c, questions) : null, l.PublishedUtc!.Value);

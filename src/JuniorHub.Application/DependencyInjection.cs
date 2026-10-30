@@ -266,6 +266,14 @@ public static class DependencyInjection
         services.AddScoped<Admin.GetPlatformActivityHandler>();
         services.AddScoped<Admin.AdminNotifier>();
         services.AddScoped<Teachers.GetTeacherStudentsHandler>();
+        services.AddScoped<TeachingAi.GetConceptVideosHandler>();
+        services.AddScoped<TeachingAi.GetConceptSummaryHandler>();
+        services.AddScoped<TeachingAi.SuggestConceptIdeasHandler>();
+        services.AddScoped<TeachingAi.ApproveConceptLinkHandler>();
+        services.AddScoped<TeachingAi.PublishConceptLessonHandler>();
+        services.AddScoped<TeachingAi.DeleteConceptLessonHandler>();
+        services.AddScoped<TeachingAi.GetStudentConceptLessonsHandler>();
+        services.AddScoped<TeachingAi.CheckConceptLessonHandler>();
         services.AddScoped<TeachingAi.GetTeacherTrackVideosHandler>();
         services.AddScoped<TeachingAi.SuggestVideoLinksHandler>();
         services.AddScoped<TeachingAi.SaveVideoLinkHandler>();

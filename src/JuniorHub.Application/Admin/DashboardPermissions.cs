@@ -46,6 +46,7 @@ public static class DashboardPermissions
     public static readonly IReadOnlyList<DashboardModule> Teacher =
     [
         new("Dashboard", ["teacher/dashboard"]),
+        new("AI Integration", ["teacher/concept-videos", "teacher/concept-lessons"]),
         new("Progress", ["teacher/classes/*/gradebook", "teacher/progress", "me/report-schedule"]),
         new("My Classes", ["teacher/classes", "teacher/plan"]),
         new("Students", ["teacher/students"]),
@@ -61,7 +62,7 @@ public static class DashboardPermissions
         new("Courses", ["tracks", "lessons", "student/track"]),
         new("AI Curriculum", [
             "learner/ai-curriculum", "curriculum", "student/curriculum", "student/my-class-curriculum", "student/problems",
-            "student/grammar", "student/video-links",
+            "student/grammar", "student/video-links", "student/concept-lessons",
         ]),
         new("Classes & Assignments", ["student/classes", "student/assignments", "student/questions", "student/calendar"]),
         new("AI Interview", ["discovery"]),

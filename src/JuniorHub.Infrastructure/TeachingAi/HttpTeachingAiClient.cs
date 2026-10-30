@@ -56,6 +56,31 @@ internal sealed class HttpTeachingAiClient(
             ? AiCallResult<string>.Ok(result.Value.Answer!) : AiCallResult<string>.Failed(result.FailureReason ?? "empty answer");
     }
 
+    public async Task<AiCallResult<VideoSummary>> VideoSummaryAsync(string videoTitle, string transcript, string language, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<VideoSummary>("v1/teaching/video-summary",
+            new { VideoTitle = videoTitle, Transcript = transcript, Language = language }, cancellationToken);
+        return result.Succeeded && new[] { result.Value!.WhatItIs, result.Value.HowItWorks, result.Value.WhereUsed }.All(p => !string.IsNullOrWhiteSpace(p))
+            ? result : AiCallResult<VideoSummary>.Failed(result.FailureReason ?? "empty summary");
+    }
+
+    public async Task<AiCallResult<IReadOnlyList<string>>> LinkIdeasAsync(
+        string videoTitle, IReadOnlyList<string> summary, string subject, int? grade, IReadOnlyList<string> avoid, string language, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<IdeasWire>("v1/teaching/link-ideas",
+            new { VideoTitle = videoTitle, Summary = summary, Subject = subject, Grade = grade, Avoid = avoid, Language = language }, cancellationToken);
+        return result.Succeeded && result.Value!.Ideas.Count > 0
+            ? AiCallResult<IReadOnlyList<string>>.Ok(result.Value.Ideas) : AiCallResult<IReadOnlyList<string>>.Failed(result.FailureReason ?? "no ideas");
+    }
+
+    public async Task<AiCallResult<IReadOnlyList<QuizQuestion>>> ConceptQuickCheckAsync(
+        string videoTitle, IReadOnlyList<string> summary, string subject, string link, int? grade, int count, string language, CancellationToken cancellationToken)
+    {
+        var result = await PostAsync<QuestionsWire>("v1/teaching/concept-quick-check",
+            new { VideoTitle = videoTitle, Summary = summary, Subject = subject, Link = link, Grade = grade, Count = count, Language = language }, cancellationToken);
+        return result.Succeeded ? AiCallResult<IReadOnlyList<QuizQuestion>>.Ok(result.Value!.Questions) : AiCallResult<IReadOnlyList<QuizQuestion>>.Failed(result.FailureReason!);
+    }
+
     private async Task<AiCallResult<T>> PostAsync<T>(string path, object body, CancellationToken cancellationToken) where T : class
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -87,6 +112,7 @@ internal sealed class HttpTeachingAiClient(
     }
 
     private sealed record QuestionsWire(List<QuizQuestion> Questions);
+    private sealed record IdeasWire(List<string> Ideas);
     private sealed record OcrWire(string? Text);
     private sealed record AnswerWire(string? Answer);
     private sealed record SentencesWire(List<ParsedSentence> Sentences);

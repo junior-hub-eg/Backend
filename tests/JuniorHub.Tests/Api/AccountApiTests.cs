@@ -237,3 +237,25 @@ public sealed class RateLimitApiTests(LowRateLimitApiFactory factory) : IClassFi
         Assert.Equal("TOO_MANY_REQUESTS", (await refused.JsonAsync()).GetProperty("code").GetString());
     }
 }
+
+public sealed class SessionRefreshLimitApiTests(LowRateLimitApiFactory factory) : IClassFixture<LowRateLimitApiFactory>
+{
+    [Fact]
+    public async Task Signed_in_students_of_one_school_keep_refreshing_after_the_sign_in_limit_is_reached()
+    {
+        var client = factory.CreateApiClient();
+        var cookie = (await client.LoginAsync(ApiFactory.DemoEmail, ApiFactory.Password, rememberMe: true)).RefreshCookie();
+        for (var i = 0; i < 2; i++) await client.LoginAsync("nobody@example.com", "wrong");
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.LoginAsync("nobody@example.com", "wrong")).StatusCode);
+
+        // Same IP, limit reached: the session still renews, the sign-up page still loads, and logging out still works.
+        for (var i = 0; i < 5; i++)
+        {
+            var refreshed = await client.PostWithCookieAsync("/api/v1/auth/refresh", cookie);
+            Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            cookie = refreshed.RefreshCookie() ?? cookie;
+        }
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/auth/signup-options")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostWithCookieAsync("/api/v1/auth/logout", cookie)).StatusCode);
+    }
+}

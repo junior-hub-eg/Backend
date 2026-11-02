@@ -14,6 +14,8 @@ public sealed record ChatAccess(Conversation Conversation, ConversationMember Me
 /// conversations follow the squads and classes: a person joins theirs when they open the chat and leaves it when they are no
 /// longer in the squad or class. Every admin is in every support and broadcast conversation, and everyone else in the
 /// broadcasts of their role.
+/// A person's page asks for the chat button and the conversation list at the same moment, so two requests can add the same
+/// member or start the same conversation together; the one that loses the race reads again and keeps the other's row.
 /// </summary>
 public sealed class ChatMembership(
     IChatRepository chat,
@@ -24,6 +26,13 @@ public sealed class ChatMembership(
 {
     /// <summary>Brings the person's squad, class, broadcast and support memberships up to date.</summary>
     public async Task SyncAsync(Guid userId, UserRole role, CancellationToken cancellationToken)
+    {
+        // Once more after losing a race; a second loss is left to the next call (this only keeps memberships current).
+        for (var attempt = 0; attempt < 2; attempt++)
+            if (await TrySyncAsync(userId, role, cancellationToken)) return;
+    }
+
+    private async Task<bool> TrySyncAsync(Guid userId, UserRole role, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var memberships = (await chat.GetMembershipsAsync(userId, cancellationToken)).ToDictionary(m => m.ConversationId);
@@ -53,13 +62,19 @@ public sealed class ChatMembership(
             if (follows || (c.Kind == ConversationKind.Support && c.SupportUserId != userId)) member.LeftUtc = now;
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return await unitOfWork.TrySaveChangesAsync(cancellationToken);
     }
 
     /// <summary>The person's way into a conversation, or null when they may not see it.</summary>
     public async Task<ChatAccess?> AccessAsync(Guid conversationId, Guid userId, UserRole role, CancellationToken cancellationToken)
     {
-        if (await chat.FindConversationAsync(conversationId, cancellationToken) is not { } conversation) return null;
+        var (saved, access) = await TryAccessAsync(conversationId, userId, role, cancellationToken);
+        return saved ? access : (await TryAccessAsync(conversationId, userId, role, cancellationToken)).Access;
+    }
+
+    private async Task<(bool Saved, ChatAccess? Access)> TryAccessAsync(Guid conversationId, Guid userId, UserRole role, CancellationToken cancellationToken)
+    {
+        if (await chat.FindConversationAsync(conversationId, cancellationToken) is not { } conversation) return (true, null);
         var members = await chat.GetMembersAsync(conversationId, cancellationToken);
         var member = members.FirstOrDefault(m => m.UserId == userId);
 
@@ -69,13 +84,13 @@ public sealed class ChatMembership(
             ConversationKind.Broadcast => conversation.Audience is { } a && ChatNames.Reaches(a, role),
             _ => member is { IsActive: true },
         };
-        if (!allowed) return null;
+        if (!allowed) return (true, null);
 
         if (member is null)
         {
             member = new ConversationMember { ConversationId = conversationId, UserId = userId, JoinedUtc = clock.GetUtcNow().UtcDateTime };
             chat.Add(member);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            if (!await unitOfWork.TrySaveChangesAsync(cancellationToken)) return (false, null);
         }
         else if (!member.IsActive)
         {
@@ -83,7 +98,7 @@ public sealed class ChatMembership(
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        return new ChatAccess(conversation, member, conversation.Kind != ConversationKind.Broadcast || role == UserRole.Admin);
+        return (true, new ChatAccess(conversation, member, conversation.Kind != ConversationKind.Broadcast || role == UserRole.Admin));
     }
 
     /// <summary>
@@ -139,8 +154,8 @@ public sealed class ChatMembership(
         chat.Add(conversation);
         chat.Add(new ConversationMember { ConversationId = conversation.Id, UserId = me, JoinedUtc = now, LastReadUtc = now });
         if (other != me) chat.Add(new ConversationMember { ConversationId = conversation.Id, UserId = other, JoinedUtc = now });
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return conversation;
+        if (await unitOfWork.TrySaveChangesAsync(cancellationToken)) return conversation;
+        return await chat.FindDirectAsync(key, cancellationToken) ?? throw new InvalidOperationException("The direct conversation was not saved.");
     }
 
     /// <summary>The person's conversation with the admins, started when missing.</summary>
@@ -154,8 +169,8 @@ public sealed class ChatMembership(
         };
         chat.Add(conversation);
         chat.Add(new ConversationMember { ConversationId = conversation.Id, UserId = userId, JoinedUtc = now, LastReadUtc = now });
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return conversation;
+        if (await unitOfWork.TrySaveChangesAsync(cancellationToken)) return conversation;
+        return await chat.FindSupportAsync(userId, cancellationToken) ?? throw new InvalidOperationException("The support conversation was not saved.");
     }
 
     /// <summary>The broadcast conversation of an audience, started when missing.</summary>
@@ -168,8 +183,8 @@ public sealed class ChatMembership(
             Kind = ConversationKind.Broadcast, Audience = audience, Title = BroadcastTitle(audience), CreatedById = adminId, CreatedUtc = now, LastMessageUtc = now,
         };
         chat.Add(conversation);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return conversation;
+        if (await unitOfWork.TrySaveChangesAsync(cancellationToken)) return conversation;
+        return await FindBroadcastAsync(audience, cancellationToken) ?? throw new InvalidOperationException("The broadcast conversation was not saved.");
     }
 
     public static string BroadcastTitle(BroadcastAudience audience) => audience switch
@@ -221,8 +236,16 @@ public sealed class ChatMembership(
     private async Task SetMembersAsync(
         Guid conversationId, IEnumerable<Guid> userIds, Func<Guid, bool> mayLeave, DateTime now, CancellationToken cancellationToken)
     {
-        var members = (await chat.GetMembersAsync(conversationId, cancellationToken)).ToDictionary(m => m.UserId);
         var wanted = userIds.ToHashSet();
+        // Two messages sent at once can add the same new members; the second sender reads again.
+        if (!await TrySetMembersAsync(conversationId, wanted, mayLeave, now, cancellationToken))
+            await TrySetMembersAsync(conversationId, wanted, mayLeave, now, cancellationToken);
+    }
+
+    private async Task<bool> TrySetMembersAsync(
+        Guid conversationId, HashSet<Guid> wanted, Func<Guid, bool> mayLeave, DateTime now, CancellationToken cancellationToken)
+    {
+        var members = (await chat.GetMembersAsync(conversationId, cancellationToken)).ToDictionary(m => m.UserId);
         var changed = false;
         foreach (var id in wanted)
         {
@@ -241,6 +264,6 @@ public sealed class ChatMembership(
             changed = true;
         }
 
-        if (changed) await unitOfWork.SaveChangesAsync(cancellationToken);
+        return !changed || await unitOfWork.TrySaveChangesAsync(cancellationToken);
     }
 }

@@ -315,6 +315,9 @@ public sealed class CreateAdminSquadHandler(
         };
 
         admin.Add(squad);
+        // Revealed at once (no seats to fill): the first sprint starts with it, so tasks can be added.
+        if (squad.ProjectRevealedUtc is not null)
+            interns.Add(Sprint.First(squad.Id, SchoolCalendar.Today(clock)));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return (await admin.GetSquadsAsync(
@@ -411,6 +414,7 @@ public sealed class UpdateAdminSquadHandler(
         {
             squad.ProjectRevealedUtc =
                 clock.GetUtcNow().UtcDateTime;
+            interns.Add(Sprint.First(squad.Id, SchoolCalendar.Today(clock)));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -548,7 +552,9 @@ public sealed class AddAdminSquadStudentHandler(
             (seats.Count == 0 ||
              AdminSquadSeats.IsFull(squad.Seats, membersAfterAddition)))
         {
+            // The last seat: reveal the project and start the first sprint, as when a student joins (it was missing).
             squad.ProjectRevealedUtc = now;
+            interns.Add(Sprint.First(squadId, SchoolCalendar.Today(clock)));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

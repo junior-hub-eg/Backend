@@ -298,7 +298,7 @@ public sealed class MoveStudentSquadHandler(IAdminSquadsRepository squads, IUnit
         {
             target.ProjectRevealedUtc = now;
             var today = SchoolCalendar.Today(clock);
-            squads.Add(new Sprint { SquadId = targetId, Name = "Sprint 01", StartDate = today, EndDate = today.AddDays(13), Status = SprintStatus.Active });
+            squads.Add(Sprint.First(targetId, today));
         }
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new MoveStudentSquadResult(await squads.GetSquadDetailAsync(targetId, cancellationToken));

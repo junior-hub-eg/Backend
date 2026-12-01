@@ -16,6 +16,19 @@ public sealed class Sprint : Entity
 
     public ICollection<SquadTask> Tasks { get; } = new List<SquadTask>();
 
+    /// <summary>How long the first sprint lasts, from the day the squad's project is revealed.</summary>
+    public const int FirstSprintDays = 14;
+
+    /// <summary>"Sprint 01", active from <paramref name="today"/>: every squad starts one when its project is revealed.</summary>
+    public static Sprint First(Guid squadId, DateOnly today) => new()
+    {
+        SquadId = squadId,
+        Name = "Sprint 01",
+        StartDate = today,
+        EndDate = today.AddDays(FirstSprintDays - 1),
+        Status = SprintStatus.Active,
+    };
+
     /// <summary>BR-11, FR-INT-02: done tasks ÷ all tasks × 100, rounded to one decimal.</summary>
     public static decimal CalculateProgressPercent(int doneTasks, int totalTasks)
     {

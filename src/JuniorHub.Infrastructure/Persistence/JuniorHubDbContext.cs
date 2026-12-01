@@ -162,6 +162,31 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();
     internal DbSet<StoredOneTimeCode> OneTimeCodes => Set<StoredOneTimeCode>();
 
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (LostRace(exception))
+        {
+            ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 2601/2627: a unique index or key already has this value (the other request's row is kept). 1205: SQL Server chose this
+    /// save as a deadlock victim and rolled it back. EF wraps the deadlock in an InvalidOperationException.
+    /// </summary>
+    private static bool LostRace(Exception exception)
+    {
+        for (var e = exception; e is not null; e = e.InnerException)
+            if (e is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 or 1205 }) return true;
+        return false;
+    }
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // JH-DCS §2: enums are stored as readable text, nvarchar(30).

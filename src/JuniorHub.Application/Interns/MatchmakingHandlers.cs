@@ -112,8 +112,6 @@ public sealed class JoinSquadHandler(
     ILiveUpdates live,
     TimeProvider clock, CourseAccess access)
 {
-    public const int SprintDays = 14;
-
     public async Task<Result<SquadResponse>> HandleAsync(CancellationToken cancellationToken)
     {
         var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
@@ -148,7 +146,7 @@ public sealed class JoinSquadHandler(
             var entity = (await interns.GetSquadEntityAsync(squadId, cancellationToken))!;
             entity.ProjectRevealedUtc = now;
             var today = SchoolCalendar.Today(clock);
-            interns.Add(new Sprint { SquadId = squadId, Name = "Sprint 01", StartDate = today, EndDate = today.AddDays(SprintDays - 1), Status = SprintStatus.Active });
+            interns.Add(Sprint.First(squadId, today));
             await unitOfWork.SaveChangesAsync(cancellationToken);
             squad = (await interns.GetSquadAsync(student.Id, cancellationToken))!;
         }

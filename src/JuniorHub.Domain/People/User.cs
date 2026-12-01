@@ -118,6 +118,26 @@ public sealed class User : Entity
         Status = UserStatus.Rejected;
     }
 
+    /// <summary>The admin turns an active account off; it can no longer sign in (27 Oct 2026).</summary>
+    public void Suspend()
+    {
+        if (Status != UserStatus.Active) throw new DomainException("ACCOUNT_NOT_ACTIVE", "Only an active account can be deactivated.");
+        Status = UserStatus.Suspended;
+    }
+
+    /// <summary>The admin turns a deactivated account on again.</summary>
+    public void Reinstate()
+    {
+        if (Status != UserStatus.Suspended) throw new DomainException("ACCOUNT_NOT_SUSPENDED", "This account is not deactivated.");
+        Status = UserStatus.Active;
+    }
+
+    public void Rename(string fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) throw new ArgumentException("Full name is required.", nameof(fullName));
+        FullName = fullName.Trim();
+    }
+
     private static DomainException NotWaiting() =>
         new("NOT_WAITING_FOR_APPROVAL", "This account is not waiting for approval.");
 

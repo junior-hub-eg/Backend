@@ -83,6 +83,156 @@ public sealed class TeachingAiApiTests
     }
 
     [Fact]
+    public async Task A_teacher_links_an_AI_concept_video_to_their_subject_and_publishes_it_to_a_class()
+    {
+        var (factory, client, teacher, student) = await StartAsync();
+        await using var owned = factory;
+
+        var page = await OkAsync(await client.GetAsync("/api/v1/teacher/concept-videos", teacher));
+        var videos = page.GetProperty("videos").EnumerateArray().ToList();
+        Assert.Equal(["computer-vision", "machine-learning", "chatbots"], videos.Select(v => v.GetProperty("key").GetString()));
+        Assert.Equal([true, false, false], videos.Select(v => v.GetProperty("available").GetBoolean()));
+        Assert.Equal(["Open", "Locked", "Locked"], videos.Select(v => v.GetProperty("status").GetString()));
+        Assert.Contains("Physics", page.GetProperty("subjects").EnumerateArray().Select(s => s.GetString()));
+        Assert.Equal(10, page.GetProperty("xp").GetInt32());
+        Assert.Equal(0, page.GetProperty("lessons").GetArrayLength());
+        var cv = videos[0].GetProperty("id").GetGuid();
+        var soon = videos[1].GetProperty("id").GetGuid();
+
+        // 1. The summary in 3 points, kept for the next teacher.
+        var summary = await OkAsync(await client.GetAsync($"/api/v1/teacher/concept-videos/{cv}/summary", teacher));
+        Assert.Equal(["What it is", "How it works", "Where it's used"],
+            summary.GetProperty("points").EnumerateArray().Select(p => p.GetProperty("title").GetString()));
+        Assert.Equal("ar", summary.GetProperty("language").GetString());
+        var locked = await client.GetAsync($"/api/v1/teacher/concept-videos/{soon}/summary", teacher);
+        Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
+        Assert.Equal("CONCEPT_VIDEO_LOCKED", (await locked.JsonAsync()).GetProperty("code").GetString());
+        var lockedLink = await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{soon}/lessons", teacher,
+            new { subject = "Physics", linkText = "A link long enough to be checked." });
+        Assert.Equal("CONCEPT_VIDEO_LOCKED", (await lockedLink.JsonAsync()).GetProperty("code").GetString());
+        using (var scope = factory.Services.CreateScope())
+        {
+            var kept = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>().ConceptVideos.Single(v => v.Id == cv);
+            Assert.NotNull(kept.SummaryArJson);
+            Assert.Null(kept.SummaryEnJson);
+        }
+
+        // 2. Three ideas for one of the teacher's subjects; "new ideas" are different.
+        var notMine = await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{cv}/link-ideas", teacher, new { subject = "Language" });
+        Assert.Equal(HttpStatusCode.BadRequest, notMine.StatusCode);
+        var ideas = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{cv}/link-ideas", teacher, new { subject = "Physics" }));
+        Assert.Equal(9, ideas.GetProperty("grade").GetInt32());
+        var first = ideas.GetProperty("ideas").EnumerateArray().Select(i => i.GetString()!).ToList();
+        Assert.Equal(3, first.Count);
+        var more = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{cv}/link-ideas", teacher,
+            new { subject = "Physics", avoid = first }));
+        Assert.Empty(more.GetProperty("ideas").EnumerateArray().Select(i => i.GetString()).Intersect(first));
+
+        // 3. The teacher approves a link: a draft with the 2-question Quick Check (the teacher sees the right answers).
+        var tooShort = await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{cv}/lessons", teacher, new { subject = "Physics", linkText = "short" });
+        Assert.Equal(HttpStatusCode.BadRequest, tooShort.StatusCode);
+        await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{cv}/lessons", teacher,
+            new { subject = "Physics", linkText = first[0], fromAi = true }));
+        const string link = "الكاميرا بتلتقط الضوء بالعدسات والانعكاس، وده نفس اللي بتدرسه في البصريات.";
+        var draft = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-videos/{cv}/lessons", teacher,
+            new { subject = "Physics", linkText = link }));
+        Assert.False(draft.GetProperty("published").GetBoolean());
+        Assert.False(draft.GetProperty("fromAi").GetBoolean());
+        Assert.Equal(2, draft.GetProperty("questions").GetArrayLength());
+        Assert.Equal(1, draft.GetProperty("questions")[1].GetProperty("answerIndex").GetInt32());
+        Assert.Equal(10, draft.GetProperty("xp").GetInt32());
+        using (var scope = factory.Services.CreateScope())
+            Assert.Equal(1, scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>().ConceptLessons.Count()); // the first draft was replaced
+        Assert.Equal(0, (await OkAsync(await client.GetAsync("/api/v1/student/concept-lessons", student))).GetArrayLength());
+
+        // 4. Published to the student's class.
+        var lessonId = draft.GetProperty("id").GetGuid();
+        var myClass = (await OkAsync(await client.GetAsync("/api/v1/student/classes", student)))[0].GetProperty("id").GetGuid();
+        Assert.Contains(myClass, page.GetProperty("classes").EnumerateArray().Select(c => c.GetProperty("id").GetGuid()));
+        var noClass = await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-lessons/{lessonId}/publish", teacher, new { classIds = Array.Empty<Guid>() });
+        Assert.Equal(HttpStatusCode.BadRequest, noClass.StatusCode);
+        var notTheirs = await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-lessons/{lessonId}/publish", teacher, new { classIds = new[] { Guid.NewGuid() } });
+        Assert.Equal(HttpStatusCode.BadRequest, notTheirs.StatusCode);
+        var published = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/concept-lessons/{lessonId}/publish", teacher,
+            new { classIds = new[] { myClass } }));
+        Assert.True(published.GetProperty("published").GetBoolean());
+        Assert.Equal(myClass, Assert.Single(published.GetProperty("classes").EnumerateArray()).GetProperty("id").GetGuid());
+        var after = await OkAsync(await client.GetAsync("/api/v1/teacher/concept-videos", teacher));
+        Assert.Single(after.GetProperty("lessons").EnumerateArray());
+        // Publishing Computer Vision opens the next video; the one after it waits for that one.
+        Assert.Equal(["Open", "Open", "Locked"], after.GetProperty("videos").EnumerateArray().Select(v => v.GetProperty("status").GetString()));
+        await OkAsync(await client.GetAsync($"/api/v1/teacher/concept-videos/{soon}/summary", teacher));
+
+        // 5. The student sees the video, the summary, the teacher's link and the questions without the answers.
+        var seen = Assert.Single((await OkAsync(await client.GetAsync("/api/v1/student/concept-lessons", student))).EnumerateArray());
+        Assert.Equal(link, seen.GetProperty("linkText").GetString());
+        Assert.Equal("Physics", seen.GetProperty("subject").GetString());
+        Assert.Equal("Nour Adel", seen.GetProperty("teacherName").GetString());
+        Assert.Equal("Computer Vision", seen.GetProperty("video").GetProperty("title").GetString());
+        Assert.Equal(3, seen.GetProperty("summary").GetArrayLength());
+        Assert.False(seen.GetProperty("questions")[0].TryGetProperty("answerIndex", out _));
+        Assert.Equal(10, seen.GetProperty("xp").GetInt32());
+
+        var xpBefore = await XpAsync(client, student);
+        var wrongCount = await SendAsync(client, HttpMethod.Post, $"/api/v1/student/concept-lessons/{lessonId}/check", student, new { answers = new[] { 0 } });
+        Assert.Equal("ANSWER_EVERY_QUESTION", (await wrongCount.JsonAsync()).GetProperty("code").GetString());
+        var result = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/student/concept-lessons/{lessonId}/check", student, new { answers = new[] { 0, 3 } }));
+        Assert.Equal(1, result.GetProperty("correct").GetInt32());
+        Assert.Equal([0, 1], result.GetProperty("rightAnswers").EnumerateArray().Select(a => a.GetInt32()));
+        Assert.Equal(5, result.GetProperty("xpAwarded").GetInt32());
+        Assert.Equal(xpBefore + 5, await XpAsync(client, student));
+        var again = await SendAsync(client, HttpMethod.Post, $"/api/v1/student/concept-lessons/{lessonId}/check", student, new { answers = new[] { 0, 1 } });
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        var answered = Assert.Single((await OkAsync(await client.GetAsync("/api/v1/student/concept-lessons", student))).EnumerateArray());
+        Assert.Equal(1, answered.GetProperty("myResult").GetProperty("correct").GetInt32());
+        Assert.Equal(1, (await OkAsync(await client.GetAsync("/api/v1/teacher/concept-videos", teacher))).GetProperty("lessons")[0].GetProperty("answered").GetInt32());
+
+        // Another school's teacher cannot touch it; the teacher deletes it and the student no longer sees it.
+        var mona = await client.LoginForTokenAsync(TeacherWorkspaceSeed.ArabicTeacherEmail);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/teacher/concept-lessons/{lessonId}", mona)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Delete, $"/api/v1/teacher/concept-lessons/{lessonId}", teacher)).StatusCode);
+        Assert.Equal(0, (await OkAsync(await client.GetAsync("/api/v1/student/concept-lessons", student))).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_concept_video_saved_without_a_transcript_gets_one_and_stays_in_order()
+    {
+        var (factory, client, teacher, _) = await StartAsync();
+        await using var owned = factory;
+        await OkAsync(await client.GetAsync("/api/v1/teacher/concept-videos", teacher));
+        using (var scope = factory.Services.CreateScope())
+        {
+            // A database from before the transcripts: the video was saved as "coming soon".
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var ml = db.ConceptVideos.Single(v => v.Key == "machine-learning");
+            ml.Transcript = "";
+            ml.IsAvailable = false;
+            await db.SaveChangesAsync();
+        }
+
+        var page = await OkAsync(await client.GetAsync("/api/v1/teacher/concept-videos", teacher));
+        Assert.Equal(["Open", "Locked", "Locked"], page.GetProperty("videos").EnumerateArray().Select(v => v.GetProperty("status").GetString()));
+        using (var scope = factory.Services.CreateScope())
+            Assert.Contains("training data", scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>().ConceptVideos.Single(v => v.Key == "machine-learning").Transcript);
+    }
+
+    [Fact]
+    public async Task Concept_videos_answer_AI_unavailable_when_the_AI_cannot_answer()
+    {
+        await using var factory = new ApiFactory();
+        await using var offline = factory.WithWebHostBuilder(b => b.UseSetting("TeachingAi:Mode", "Http"));
+        using (var scope = offline.Services.CreateScope())
+            await new TeacherWorkspaceSeed(scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>(), TimeProvider.System).FillAsync(CancellationToken.None);
+        var client = offline.CreateClient();
+        var teacher = await client.LoginForTokenAsync(TeacherWorkspaceSeed.TeacherEmail);
+
+        var cv = (await OkAsync(await client.GetAsync("/api/v1/teacher/concept-videos", teacher))).GetProperty("videos")[0].GetProperty("id").GetGuid();
+        var response = await client.GetAsync($"/api/v1/teacher/concept-videos/{cv}/summary", teacher);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("AI_UNAVAILABLE", (await response.JsonAsync()).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task The_grammar_coach_explains_corrects_and_masters_a_topic()
     {
         var (factory, client, teacherToken, student) = await StartAsync();

@@ -14,6 +14,9 @@ public interface ITeacherRepository
 public interface ICurrentTeacher
 {
     Guid Id { get; }
+
+    /// <summary>An admin looking at the teacher's pages (admin/teachers/{id}/...), not the teacher.</summary>
+    bool IsAdminView => false;
 }
 
 public sealed record TeacherProfileDto(
@@ -24,6 +27,7 @@ public sealed record TeacherSchoolDto(Guid Id, string Name);
 public static class TeacherErrors
 {
     public static readonly Error NotFound = new("TEACHER_NOT_FOUND", "We could not find your teacher profile.", ErrorType.NotFound);
+    public static readonly Error Suspended = new("ACCOUNT_SUSPENDED", "This account is turned off. Please contact Junior Hub.", ErrorType.Forbidden);
 }
 
 /// <summary>GET teacher/me: the signed-in teacher's profile.</summary>

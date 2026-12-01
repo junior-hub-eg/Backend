@@ -137,6 +137,7 @@ public static class DependencyInjection
         services.AddScoped<JuniorHub.Application.Mentorship.IMonitorDashboardRepository, MonitorDashboardRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminSubmissionsAndRolesRepository, AdminSubmissionsAndRolesRepository>();
         services.AddScoped<JuniorHub.Application.Admin.IAdminAccessRepository, AdminAccessRepository>();
+        services.AddScoped<JuniorHub.Application.Admin.IDashboardRoleReader, DashboardRoleReader>();
         services.AddScoped<JuniorHub.Application.Teachers.ITeacherCurriculumRepository, TeacherCurriculumRepository>();
         services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
         services.AddScoped<JuniorHub.Application.Certificates.ITrackCertificateRepository, TrackCertificateRepository>();
@@ -186,6 +187,16 @@ public static class DependencyInjection
     {
         services.Configure<AssistantOptions>(configuration.GetSection(AssistantOptions.SectionName));
         services.AddScoped<IAssistantRepository, AssistantRepository>();
+
+        // The one chat of every dashboard (27 Oct 2026)
+        services.Configure<Chat.ChatOptions>(configuration.GetSection(Chat.ChatOptions.SectionName));
+        services.AddScoped<JuniorHub.Application.Chat.IChatRepository, ChatRepository>();
+        services.AddSingleton<JuniorHub.Application.Chat.IChatFileStore, Chat.DiskChatFileStore>();
+        services.AddSingleton<JuniorHub.Application.Chat.IChatLinkSigner, Chat.HmacChatLinkSigner>();
+        // Links to the site itself (its AllowedOrigins) and to ChatSafety:AllowedHosts pass the safety check.
+        services.AddSingleton(new JuniorHub.Application.Chat.ChatSafety(
+            (configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [])
+            .Concat(configuration.GetSection($"{JuniorHub.Application.Chat.ChatSafetyOptions.SectionName}:AllowedHosts").Get<string[]>() ?? [])));
         services.AddScoped<IAssistantContextReader, AssistantContextReader>();
 
         services.AddOptions<AssistantAiOptions>().Bind(configuration.GetSection(AssistantAiOptions.SectionName)).ValidateDataAnnotations();

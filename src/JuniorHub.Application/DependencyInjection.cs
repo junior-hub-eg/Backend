@@ -84,6 +84,9 @@ public static class DependencyInjection
         services.AddScoped<Admin.DeleteAdminRoleHandler>();
         services.AddScoped<Admin.AssignUserRoleHandler>();
         services.AddScoped<Admin.AdminAccessChecker>();
+        services.AddScoped<Admin.DashboardAccessChecker>();
+        services.AddSingleton<Admin.DashboardPermissionCache>();
+        services.AddScoped<Admin.GetMyDashboardPermissionsHandler>();
         services.AddScoped<Admin.GetMyAdminPermissionsHandler>();
         services.AddScoped<Platform.GetPlatformSettingsHandler>();
         services.AddScoped<Platform.UpdatePlatformSettingsHandler>();
@@ -116,6 +119,13 @@ public static class DependencyInjection
         services.AddScoped<Teachers.GetTeacherQuestionsHandler>();
         services.AddScoped<Teachers.AnswerQuestionHandler>();
         services.AddScoped<Teachers.GetTeacherDashboardHandler>();
+        services.AddScoped<Teachers.GetAdminTeachersHandler>();
+        services.AddScoped<Teachers.GetAdminTeacherHandler>();
+        services.AddScoped<Teachers.CreateTeacherHandler>();
+        services.AddScoped<Teachers.UpdateTeacherHandler>();
+        services.AddScoped<Teachers.SetTeacherActiveHandler>();
+        services.AddScoped<Teachers.SetTeacherPasswordHandler>();
+        services.AddScoped<Teachers.DeleteTeacherHandler>();
         services.AddScoped<Teachers.GetStudentClassesHandler>();
         services.AddScoped<Teachers.JoinClassHandler>();
         services.AddScoped<Teachers.GetStudentAssignmentsHandler>();
@@ -256,6 +266,14 @@ public static class DependencyInjection
         services.AddScoped<Admin.GetPlatformActivityHandler>();
         services.AddScoped<Admin.AdminNotifier>();
         services.AddScoped<Teachers.GetTeacherStudentsHandler>();
+        services.AddScoped<TeachingAi.GetConceptVideosHandler>();
+        services.AddScoped<TeachingAi.GetConceptSummaryHandler>();
+        services.AddScoped<TeachingAi.SuggestConceptIdeasHandler>();
+        services.AddScoped<TeachingAi.ApproveConceptLinkHandler>();
+        services.AddScoped<TeachingAi.PublishConceptLessonHandler>();
+        services.AddScoped<TeachingAi.DeleteConceptLessonHandler>();
+        services.AddScoped<TeachingAi.GetStudentConceptLessonsHandler>();
+        services.AddScoped<TeachingAi.CheckConceptLessonHandler>();
         services.AddScoped<TeachingAi.GetTeacherTrackVideosHandler>();
         services.AddScoped<TeachingAi.SuggestVideoLinksHandler>();
         services.AddScoped<TeachingAi.SaveVideoLinkHandler>();
@@ -390,6 +408,30 @@ public static class DependencyInjection
         services.AddScoped<Reports.SendReportNowHandler>();
         services.AddScoped<Reports.ReportMailer>();
         services.AddScoped<Reports.DueReportSender>();
+
+        // The one chat of every dashboard (27 Oct 2026)
+        services.AddScoped<Chat.ChatMembership>();
+        services.AddScoped<Chat.ChatMapper>();
+        services.AddScoped<Chat.GetConversationsHandler>();
+        services.AddScoped<Chat.GetConversationHandler>();
+        services.AddScoped<Chat.SearchChatPeopleHandler>();
+        services.AddScoped<Chat.StartDirectHandler>();
+        services.AddScoped<Chat.CreateGroupHandler>();
+        services.AddScoped<Chat.GetSupportHandler>();
+        services.AddScoped<Chat.GetChatMessagesHandler>();
+        services.AddScoped<Chat.SendChatMessageHandler>();
+        services.AddScoped<Chat.MarkConversationReadHandler>();
+        services.AddScoped<Chat.GetChatUnreadHandler>();
+        services.AddScoped<Chat.DeleteChatMessageHandler>();
+        services.AddScoped<Chat.ReportChatMessageHandler>();
+        services.AddScoped<Chat.OpenChatAttachmentHandler>();
+        services.AddScoped<Chat.GetBroadcastHandler>();
+        services.AddScoped<Chat.GetChatReportsHandler>();
+        services.AddScoped<Chat.ResolveChatReportHandler>();
+        services.AddScoped<Chat.GetAdminChatMessagesHandler>();
+        services.AddScoped<Chat.GetAdminConversationsHandler>();
+        services.AddScoped<Chat.GetAdminConversationHandler>();
+        services.AddScoped<Chat.ScanChatHandler>();
 
         return services;
     }

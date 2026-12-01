@@ -16,4 +16,7 @@ public enum UserStatus
 
     /// <summary>A sign-up the admin turned down. It cannot sign in.</summary>
     Rejected,
+
+    /// <summary>An account the admin turned off (27 Oct 2026). It cannot sign in until the admin turns it on again.</summary>
+    Suspended,
 }

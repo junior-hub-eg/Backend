@@ -24,6 +24,18 @@ public interface ITeachingRepository
 {
     Task<Teacher?> GetTeacherAsync(Guid teacherId, CancellationToken cancellationToken);
 
+    /// <summary>The teacher with the account, tracked, for the admin to change.</summary>
+    Task<Teacher?> FindTeacherAsync(Guid teacherId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the teacher made anything students see or wrote anyone: assignments, plans, events, messages, answers, content.</summary>
+    Task<bool> TeacherHasWorkAsync(Guid teacherId, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the teacher, the account and what only belongs to it (settings, sign-in tokens, notifications).</summary>
+    Task RemoveTeacherAsync(Guid teacherId, CancellationToken cancellationToken);
+
+    /// <summary>Every teacher with the account and the school, for the admin (27 Oct 2026).</summary>
+    Task<IReadOnlyList<Teacher>> GetTeachersAsync(CancellationToken cancellationToken);
+
     /// <summary>Creates the classes the school's students are in (grade and class name) that do not exist yet.</summary>
     Task EnsureClassesAsync(Guid schoolId, IReadOnlyCollection<int> grades, DateTime nowUtc, CancellationToken cancellationToken);
 

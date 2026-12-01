@@ -44,6 +44,10 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<Domain.Teaching.StudentProblemAttempt> StudentProblemAttempts => Set<Domain.Teaching.StudentProblemAttempt>();
     public DbSet<Domain.Teaching.VideoSubjectLink> VideoSubjectLinks => Set<Domain.Teaching.VideoSubjectLink>();
     public DbSet<Domain.Teaching.VideoLinkCheck> VideoLinkChecks => Set<Domain.Teaching.VideoLinkCheck>();
+    public DbSet<Domain.Teaching.ConceptVideo> ConceptVideos => Set<Domain.Teaching.ConceptVideo>();
+    public DbSet<Domain.Teaching.ConceptLesson> ConceptLessons => Set<Domain.Teaching.ConceptLesson>();
+    public DbSet<Domain.Teaching.ConceptLessonClass> ConceptLessonClasses => Set<Domain.Teaching.ConceptLessonClass>();
+    public DbSet<Domain.Teaching.ConceptLessonCheck> ConceptLessonChecks => Set<Domain.Teaching.ConceptLessonCheck>();
     public DbSet<Domain.Teaching.GrammarPassage> GrammarPassages => Set<Domain.Teaching.GrammarPassage>();
     public DbSet<Domain.Teaching.GrammarProgress> GrammarProgress => Set<Domain.Teaching.GrammarProgress>();
     public DbSet<Domain.Teaching.GrammarExercise> GrammarExercises => Set<Domain.Teaching.GrammarExercise>();
@@ -140,6 +144,13 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
     public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
 
+    // The one chat of every dashboard (27 Oct 2026)
+    public DbSet<Domain.Chat.Conversation> Conversations => Set<Domain.Chat.Conversation>();
+    public DbSet<Domain.Chat.ConversationMember> ConversationMembers => Set<Domain.Chat.ConversationMember>();
+    public DbSet<Domain.Chat.ChatMessage> ChatMessages => Set<Domain.Chat.ChatMessage>();
+    public DbSet<Domain.Chat.ChatAttachment> ChatAttachments => Set<Domain.Chat.ChatAttachment>();
+    public DbSet<Domain.Chat.ChatReport> ChatReports => Set<Domain.Chat.ChatReport>();
+
     // Security and audit log of the admin pages (26 Oct 2026)
     public DbSet<Domain.Platform.AdminAuditEntry> AdminAuditEntries => Set<Domain.Platform.AdminAuditEntry>();
     public DbSet<Domain.Platform.LoginAttempt> LoginAttempts => Set<Domain.Platform.LoginAttempt>();
@@ -150,6 +161,31 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     // Technical tables, not in JH-DCS
     internal DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();
     internal DbSet<StoredOneTimeCode> OneTimeCodes => Set<StoredOneTimeCode>();
+
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (LostRace(exception))
+        {
+            ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 2601/2627: a unique index or key already has this value (the other request's row is kept). 1205: SQL Server chose this
+    /// save as a deadlock victim and rolled it back. EF wraps the deadlock in an InvalidOperationException.
+    /// </summary>
+    private static bool LostRace(Exception exception)
+    {
+        for (var e = exception; e is not null; e = e.InnerException)
+            if (e is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 or 1205 }) return true;
+        return false;
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

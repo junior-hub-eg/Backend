@@ -135,16 +135,9 @@ internal sealed class AdminSubmissionsAndRolesRepository(JuniorHubDbContext db) 
 
     public async Task<IReadOnlyList<AdminRoleDto>> GetRolesAsync(CancellationToken cancellationToken)
     {
+        await SystemRoles.EnsureAsync(db, cancellationToken);
         var roles = await db.Roles.AsNoTracking().OrderBy(r => r.CreatedUtc).ToListAsync(cancellationToken);
-        if (roles.Count == 0)
-        {
-            await SeedDefaultRolesAsync(cancellationToken);
-            roles = await db.Roles.AsNoTracking().OrderBy(r => r.CreatedUtc).ToListAsync(cancellationToken);
-        }
-
         var permissions = await db.RolePermissions.AsNoTracking().ToListAsync(cancellationToken);
-        if (await AddMissingModulesAsync(roles, permissions, cancellationToken))
-            permissions = await db.RolePermissions.AsNoTracking().ToListAsync(cancellationToken);
 
         var users = await db.Users.AsNoTracking()
             .Select(u => new { u.Role, u.CustomRoleId })
@@ -153,50 +146,22 @@ internal sealed class AdminSubmissionsAndRolesRepository(JuniorHubDbContext db) 
         var result = new List<AdminRoleDto>();
         foreach (var r in roles.OrderByDescending(AdminPermissions.IsSystemAdmin).ThenByDescending(r => r.IsSystemRole))
         {
-            // Admins without a custom role are System Admins; mentors and teachers count for the roles named after them.
+            // Admins without a custom role are System Admins; mentors, teachers and students count for their dashboard's role.
+            var audience = DashboardPermissions.AudienceOf(r);
             var userCount = users.Count(u => u.CustomRoleId == r.Id ||
                 (u.CustomRoleId is null && AdminPermissions.IsSystemAdmin(r) && u.Role == UserRole.Admin) ||
-                (u.CustomRoleId is null && r.IsSystemRole && r.Name.Contains("Mentor") && u.Role == UserRole.Mentor) ||
-                (u.CustomRoleId is null && r.IsSystemRole && r.Name.Contains("Teacher") && u.Role == UserRole.Teacher));
+                (audience != RoleAudience.Admin && DashboardPermissions.AudienceOf(u.Role) == audience));
 
+            var areas = DashboardPermissions.AreasOf(audience);
             var rPerms = permissions.Where(p => p.RoleId == r.Id)
-                .OrderBy(p => AdminPermissions.Order(p.Area))
+                .OrderBy(p => areas.ToList().FindIndex(a => a.Equals(p.Area, StringComparison.OrdinalIgnoreCase)))
                 .Select(p => AdminPermissions.IsSystemAdmin(r) ? AdminPermissions.Full(p.Area) : AdminPermissions.Dto(p))
                 .ToList();
 
-            result.Add(new AdminRoleDto(r.Id, r.Name, $"{r.Description} - {userCount} Users", r.IsSystemRole, rPerms));
+            result.Add(new AdminRoleDto(r.Id, r.Name, $"{r.Description} - {userCount} Users", r.IsSystemRole, rPerms, audience));
         }
 
         return result;
-    }
-
-    /// <summary>Gives every role a row for each module of the matrix it has none for yet (modules added later).</summary>
-    private async Task<bool> AddMissingModulesAsync(IReadOnlyList<Role> roles, IReadOnlyList<RolePermission> permissions, CancellationToken cancellationToken)
-    {
-        var added = false;
-        foreach (var r in roles)
-        {
-            foreach (var area in AdminPermissions.Areas)
-            {
-                if (permissions.Any(p => p.RoleId == r.Id && p.Area.Equals(area, StringComparison.OrdinalIgnoreCase))) continue;
-                var d = AdminPermissions.Default(r.Name, r.IsSystemRole, area);
-                db.RolePermissions.Add(new RolePermission(r.Id, area, d.CanView, d.CanEdit, d.CanDelete, d.CanCreate, d.CanApprove, d.CanExport));
-                added = true;
-            }
-        }
-        if (added) await db.SaveChangesAsync(cancellationToken);
-        return added;
-    }
-
-    private async Task SeedDefaultRolesAsync(CancellationToken cancellationToken)
-    {
-        var now = DateTime.UtcNow;
-        var admin = new Role(AdminPermissions.SystemAdminRole, "Full Access", true, now);
-        var content = new Role(AdminPermissions.ContentManagerRole, "Curriculum & Assignments", true, now.AddTicks(1));
-        var mentor = new Role(AdminPermissions.MentorRole, "Course & Squad Access", true, now.AddTicks(2));
-
-        db.Roles.AddRange(admin, content, mentor);
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     public Task<Role?> GetRoleTrackedAsync(Guid id, CancellationToken cancellationToken) =>
@@ -215,9 +180,11 @@ internal sealed class AdminSubmissionsAndRolesRepository(JuniorHubDbContext db) 
     public async Task UpdateRolePermissionsAsync(Guid roleId, IReadOnlyList<RolePermissionDto> permissions, CancellationToken cancellationToken)
     {
         var existing = await db.RolePermissions.Where(p => p.RoleId == roleId).ToListAsync(cancellationToken);
+        var role = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == roleId, cancellationToken);
+        var audience = DashboardPermissions.AudienceOf(role);
         foreach (var p in permissions)
         {
-            var area = AdminPermissions.AreaOf(p.Area) ?? p.Area;
+            var area = AdminPermissions.AreaOf(p.Area, audience) ?? p.Area;
             var row = existing.FirstOrDefault(x => x.Area.Equals(area, StringComparison.OrdinalIgnoreCase));
             if (row is null)
                 db.RolePermissions.Add(new RolePermission(roleId, area, p.CanView, p.CanEdit, p.CanDelete, p.CanCreate, p.CanApprove, p.CanExport));

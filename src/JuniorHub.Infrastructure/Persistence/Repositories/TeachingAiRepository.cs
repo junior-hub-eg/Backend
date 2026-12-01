@@ -78,6 +78,30 @@ internal sealed class TeachingAiRepository(JuniorHubDbContext db) : ITeachingAiR
     public async Task<IReadOnlyDictionary<Guid, string>> GetPassageTitlesAsync(IReadOnlyCollection<Guid> passageIds, CancellationToken cancellationToken) =>
         await db.GrammarPassages.AsNoTracking().Where(p => passageIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Title, cancellationToken);
 
+    public async Task<IReadOnlyList<ConceptVideo>> GetConceptVideosAsync(CancellationToken cancellationToken) =>
+        await db.ConceptVideos.OrderBy(v => v.Order).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ConceptLesson>> GetConceptLessonsByTeacherAsync(Guid teacherId, CancellationToken cancellationToken) =>
+        await db.ConceptLessons.AsNoTracking().Where(l => l.TeacherId == teacherId).OrderByDescending(l => l.CreatedUtc).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ConceptLesson>> GetPublishedConceptLessonsAsync(IReadOnlyCollection<Guid> classIds, CancellationToken cancellationToken) =>
+        await db.ConceptLessons.AsNoTracking()
+            .Where(l => l.PublishedUtc != null && db.ConceptLessonClasses.Any(c => c.LessonId == l.Id && classIds.Contains(c.ClassId)))
+            .OrderByDescending(l => l.PublishedUtc).ToListAsync(cancellationToken);
+
+    public Task<ConceptLesson?> FindConceptLessonAsync(Guid lessonId, CancellationToken cancellationToken) =>
+        db.ConceptLessons.SingleOrDefaultAsync(l => l.Id == lessonId, cancellationToken);
+
+    public async Task<IReadOnlyList<ConceptLessonClass>> GetConceptLessonClassesAsync(IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken) =>
+        await db.ConceptLessonClasses.Where(c => lessonIds.Contains(c.LessonId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ConceptLessonCheck>> GetConceptChecksAsync(Guid studentId, IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken) =>
+        await db.ConceptLessonChecks.AsNoTracking().Where(c => c.StudentId == studentId && lessonIds.Contains(c.LessonId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountConceptChecksAsync(IReadOnlyCollection<Guid> lessonIds, CancellationToken cancellationToken) =>
+        await db.ConceptLessonChecks.AsNoTracking().Where(c => lessonIds.Contains(c.LessonId))
+            .GroupBy(c => c.LessonId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+
     public void Add(object entity) => db.Add(entity);
 
     public void Remove(object entity) => db.Remove(entity);

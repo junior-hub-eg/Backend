@@ -26,6 +26,7 @@ public sealed record AdminModule(string Area, IReadOnlyList<string> Segments);
 public static class AdminPermissions
 {
     public const string SystemAdminRole = "System Admin";
+    /// <summary>A system role until 27 Oct 2026; now a custom role when admins still use it, otherwise removed.</summary>
     public const string ContentManagerRole = "Content Manager";
     public const string MentorRole = "Mentor / Instructor";
 
@@ -36,8 +37,9 @@ public static class AdminPermissions
         new("Student Management", ["students"]),
         new("Squads", ["squads", "use-cases", "tasks"]),
         new("Mentors", ["mentors", "sessions", "mentor-reports"]),
+        new("Teachers", ["teachers"]),
         new("Tracks", ["tracks"]),
-        new("Notifications", ["announcements"]),
+        new("Notifications", ["announcements", "chat"]),
         new("Roles & Permissions", ["roles", "users"]),
         new("Projects", ["submissions", "projects"]),
         new("Certificates", ["certificates"]),
@@ -56,7 +58,7 @@ public static class AdminPermissions
         .SelectMany(m => m.Segments.Select(s => (s, m.Area)))
         .ToDictionary(x => x.s, x => x.Area, StringComparer.OrdinalIgnoreCase);
 
-    private static readonly string[] ApproveVerbs = ["approve", "reject", "revoke"];
+    private static readonly string[] ApproveVerbs = ["approve", "reject", "revoke", "accept", "decline"];
 
     /// <summary>Where the module comes in the sidebar; unknown modules last.</summary>
     public static int Order(string area)
@@ -67,7 +69,11 @@ public static class AdminPermissions
     }
 
     /// <summary>The matching area name of the catalog, or null when there is none.</summary>
-    public static string? AreaOf(string area) => Areas.FirstOrDefault(a => a.Equals(area.Trim(), StringComparison.OrdinalIgnoreCase));
+    public static string? AreaOf(string area) => AreaOf(area, RoleAudience.Admin);
+
+    /// <summary>The matching module name of a dashboard's matrix, or null when there is none.</summary>
+    public static string? AreaOf(string area, RoleAudience audience) =>
+        DashboardPermissions.AreasOf(audience).FirstOrDefault(a => a.Equals(area.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The module and action a request needs; Exempt when every admin may make it (their own permissions, and the Admins
@@ -82,9 +88,17 @@ public static class AdminPermissions
             && segments[1].Equals("permissions", StringComparison.OrdinalIgnoreCase))
             return (true, null, AdminAction.View);
 
-        var area = AreaBySegment.GetValueOrDefault(segments[0]);
+        return (false, AreaBySegment.GetValueOrDefault(segments[0]), ActionOf(method, segments));
+    }
+
+    /// <summary>
+    /// The action of a request: GET = View (…/export = Export), POST = Create (approve/reject/revoke/accept/decline =
+    /// Approve), PUT/PATCH = Edit, DELETE = Delete. Shared with the dashboard roles (<see cref="DashboardPermissions"/>).
+    /// </summary>
+    public static AdminAction ActionOf(string method, IReadOnlyList<string> segments)
+    {
         var last = segments.LastOrDefault(s => !Guid.TryParse(s, out _)) ?? "";
-        var action = method.ToUpperInvariant() switch
+        return method.ToUpperInvariant() switch
         {
             "GET" or "HEAD" => segments.Any(s => s.Equals("export", StringComparison.OrdinalIgnoreCase)) ? AdminAction.Export : AdminAction.View,
             "POST" when ApproveVerbs.Contains(last, StringComparer.OrdinalIgnoreCase) => AdminAction.Approve,
@@ -95,7 +109,6 @@ public static class AdminPermissions
             "DELETE" => AdminAction.Delete,
             _ => AdminAction.View,
         };
-        return (false, area, action);
     }
 
     public static bool Allows(RolePermission permission, AdminAction action) => action switch
@@ -113,20 +126,14 @@ public static class AdminPermissions
 
     public static RolePermissionDto Full(string area) => new(area, true, true, true, true, true, true);
 
-    /// <summary>What a role gets on a module it has no row for yet (a new role, or a module added later).</summary>
+    /// <summary>
+    /// What a role gets on a module it has no row for yet (a new role, or a module added later). The dashboard roles (Mentor /
+    /// Instructor, Teacher, Student) start with every right, so their users keep what they had until the admin turns it off.
+    /// </summary>
     public static RolePermissionDto Default(string roleName, bool isSystemRole, string area)
     {
         if (isSystemRole && roleName == SystemAdminRole) return Full(area);
-        if (isSystemRole && roleName == ContentManagerRole)
-        {
-            var content = area is "Tracks" or "Projects" or "Grammar Coach" or "Notifications" or "Certificates";
-            return new(area, true, content || area is "Student Management" or "Squads", false, content, false, area == "Analytics");
-        }
-        if (isSystemRole && roleName == MentorRole)
-        {
-            var people = area is "Student Management" or "Squads" or "Mentors";
-            return new(area, people || area is "Dashboard" or "Tracks" or "Projects" or "User Profile", people, false);
-        }
+        if (DashboardPermissions.AudienceOf(roleName, isSystemRole) != RoleAudience.Admin) return Full(area);
         return new(area, true, false, false);
     }
 

@@ -32,6 +32,7 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>What the sign-up page offers (23 Oct 2026): tracks for mentors; schools, subjects and grades for teachers.</summary>
     [HttpGet("signup-options")]
+    [DisableRateLimiting]
     [ProducesResponseType<JuniorHub.Application.Auth.Registration.SignupOptionsDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SignupOptions(
         [FromServices] JuniorHub.Application.Auth.Registration.GetSignupOptionsHandler handler, CancellationToken cancellationToken) =>
@@ -49,8 +50,12 @@ public sealed class AuthController : ControllerBase
         return Ok(result.Value.Response);
     }
 
-    /// <summary>A new access token from the refresh cookie. The cookie is replaced each time.</summary>
+    /// <summary>
+    /// A new access token from the refresh cookie. The cookie is replaced each time. Not limited per IP: the cookie is a long
+    /// random secret that cannot be guessed, and every signed-in student of a school renews through the school's one IP.
+    /// </summary>
     [HttpPost("refresh")]
+    [DisableRateLimiting]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh([FromServices] RefreshHandler handler, CancellationToken cancellationToken)
     {
@@ -129,6 +134,7 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>Log out (US-03): revokes the refresh token and clears the cookie.</summary>
     [HttpPost("logout")]
+    [DisableRateLimiting]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout([FromServices] LogoutHandler handler, CancellationToken cancellationToken)
     {

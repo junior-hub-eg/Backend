@@ -4,7 +4,7 @@ namespace JuniorHub.Domain.People;
 
 /// <summary>
 /// A customizable role with granular permissions per area for the admin Roles & Permissions screen (24 Oct 2026).
-/// Default roles: "System Admin", "Content Manager", "Instructor / Mentor".
+/// System roles: "System Admin" (admin site) and one per dashboard, "Mentor / Instructor", "Teacher" and "Student" (27 Oct 2026).
 /// </summary>
 public sealed class Role : Entity
 {
@@ -23,6 +23,9 @@ public sealed class Role : Entity
     public string Description { get; private set; } = "";
     public bool IsSystemRole { get; private set; }
     public DateTime CreatedUtc { get; private set; }
+
+    /// <summary>A system role that is no longer one (Content Manager, 27 Oct 2026) stays for the admins who use it.</summary>
+    public void MakeCustom() => IsSystemRole = false;
 
     public void Update(string name, string description)
     {

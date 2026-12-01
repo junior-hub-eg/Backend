@@ -159,6 +159,54 @@ internal sealed class VideoLinkCheckConfiguration : IEntityTypeConfiguration<Vid
     }
 }
 
+internal sealed class ConceptVideoConfiguration : IEntityTypeConfiguration<ConceptVideo>
+{
+    public void Configure(EntityTypeBuilder<ConceptVideo> builder)
+    {
+        builder.Property(x => x.Key).HasMaxLength(40);
+        builder.Property(x => x.Title).HasMaxLength(120);
+        builder.Property(x => x.VideoUrl).HasMaxLength(500);
+        builder.Property(x => x.SummaryArJson).HasMaxLength(2000);
+        builder.Property(x => x.SummaryEnJson).HasMaxLength(2000);
+        builder.HasIndex(x => x.Key).IsUnique();
+    }
+}
+
+internal sealed class ConceptLessonConfiguration : IEntityTypeConfiguration<ConceptLesson>
+{
+    public void Configure(EntityTypeBuilder<ConceptLesson> builder)
+    {
+        builder.Property(x => x.Language).HasMaxLength(2);
+        builder.Property(x => x.SummaryJson).HasMaxLength(2000);
+        builder.Property(x => x.LinkText).HasMaxLength(1000);
+        builder.HasOne<Teacher>().WithMany().HasForeignKey(x => x.TeacherId);
+        builder.HasOne<ConceptVideo>().WithMany().HasForeignKey(x => x.ConceptVideoId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.TeacherId, x.CreatedUtc });
+    }
+}
+
+internal sealed class ConceptLessonClassConfiguration : IEntityTypeConfiguration<ConceptLessonClass>
+{
+    public void Configure(EntityTypeBuilder<ConceptLessonClass> builder)
+    {
+        builder.HasOne<ConceptLesson>().WithMany().HasForeignKey(x => x.LessonId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<SchoolClass>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.LessonId, x.ClassId }).IsUnique();
+        builder.HasIndex(x => x.ClassId);
+    }
+}
+
+internal sealed class ConceptLessonCheckConfiguration : IEntityTypeConfiguration<ConceptLessonCheck>
+{
+    public void Configure(EntityTypeBuilder<ConceptLessonCheck> builder)
+    {
+        builder.Property(x => x.AnswersJson).HasMaxLength(200);
+        builder.HasOne<ConceptLesson>().WithMany().HasForeignKey(x => x.LessonId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.LessonId, x.StudentId }).IsUnique();
+    }
+}
+
 internal sealed class GrammarPassageConfiguration : IEntityTypeConfiguration<GrammarPassage>
 {
     public void Configure(EntityTypeBuilder<GrammarPassage> builder)

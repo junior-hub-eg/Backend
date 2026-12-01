@@ -49,6 +49,9 @@ public static class AuthErrors
     public static readonly Common.Error AccountRejected = new("ACCOUNT_REJECTED",
         "This sign-up was not approved. Please contact Junior Hub.", Common.ErrorType.Forbidden);
 
+    public static readonly Common.Error AccountSuspended = new("ACCOUNT_SUSPENDED",
+        "This account is turned off. Please contact Junior Hub.", Common.ErrorType.Forbidden);
+
     public static readonly Common.Error NotAStudent =
         new("NOT_A_STUDENT", "This account is not linked to a student.", Common.ErrorType.Forbidden);
 

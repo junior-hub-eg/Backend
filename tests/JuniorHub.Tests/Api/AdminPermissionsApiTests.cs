@@ -62,17 +62,18 @@ public sealed class AdminPermissionsApiTests(ApiFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task Every_role_has_every_module_with_six_actions_and_the_system_admin_has_all()
+    public async Task Every_role_has_its_dashboards_modules_with_six_actions_and_the_system_admin_has_all()
     {
         var owner = await _client.AdminTokenAsync();
         var roles = await RolesAsync(owner);
 
-        Assert.Contains(roles, r => r.GetProperty("name").GetString() == "Content Manager");
-        Assert.Contains(roles, r => r.GetProperty("name").GetString() == "Mentor / Instructor");
+        // One system role per dashboard (27 Oct 2026); Content Manager is no longer one.
+        Assert.Equal(["System Admin", "Mentor / Instructor", "Teacher", "Student"],
+            roles.Where(r => r.GetProperty("isSystemRole").GetBoolean()).Select(r => r.GetProperty("name").GetString()));
         foreach (var role in roles)
         {
             var areas = role.GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("area").GetString()!).ToList();
-            Assert.Equal(AdminPermissions.Areas, areas);
+            Assert.Equal(DashboardPermissions.AreasOf(Enum.Parse<RoleAudience>(role.GetProperty("audience").GetString()!)), areas);
             Assert.All(role.GetProperty("permissions").EnumerateArray(), p => Assert.All(Actions, a => Assert.True(p.TryGetProperty(a, out _))));
         }
 
@@ -85,8 +86,8 @@ public sealed class AdminPermissionsApiTests(ApiFactory factory) : IClassFixture
     public async Task Create_approve_and_export_are_saved_and_audited()
     {
         var owner = await _client.AdminTokenAsync();
-        var role = (await RolesAsync(owner)).Single(r => r.GetProperty("name").GetString() == "Content Manager");
-        var id = role.GetProperty("id").GetGuid();
+        var id = (await OkAsync(await SendAsync(HttpMethod.Post, "/api/v1/admin/roles", owner, new { name = "Content Manager", description = "Curriculum" })))
+            .GetProperty("id").GetGuid();
 
         await OkAsync(await SendAsync(HttpMethod.Put, $"/api/v1/admin/roles/{id}", owner, new
         {

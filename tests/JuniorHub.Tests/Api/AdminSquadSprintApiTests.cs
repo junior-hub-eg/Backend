@@ -1,5 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using JuniorHub.Domain.Enums;
+using JuniorHub.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static JuniorHub.Tests.Api.TracksApiTests;
 
 namespace JuniorHub.Tests.Api;
@@ -62,5 +66,64 @@ public sealed class AdminSquadSprintApiTests
 
         var sprint = Assert.Single(await SprintsAsync(client, admin, squad.GetProperty("id").GetGuid()));
         Assert.Equal("Active", sprint.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Complete_sprint_closes_it_today_starts_the_next_and_moves_the_unfinished_tasks()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var admin = await client.AdminTokenAsync();
+        var squad = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/admin/squads", admin, NewSquad("Sprinters", "Frontend:1")));
+        var squadId = squad.GetProperty("id").GetGuid();
+        var student = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/admin/students", admin,
+            new { fullName = "Nada Etman", email = "nada.etman@example.com", password = "Strong-Pass-123!", gender = "Female" }));
+        var studentId = student.GetProperty("id").GetGuid();
+        await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/students", admin, new { studentId, role = "Frontend" }));
+        foreach (var title in new[] { "Design login", "Build weekly view" })
+            await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/tasks", admin,
+                new { title, assigneeStudentId = studentId, storyPoints = 3 }));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+            var sprintIds = await db.Sprints.Where(p => p.SquadId == squadId).Select(p => p.Id).ToListAsync();
+            var done = await db.SquadTasks.SingleAsync(t => t.Title == "Design login" && sprintIds.Contains(t.SprintId));
+            Assert.True(done.MoveTo(SquadTaskStatus.Done, studentId, DateTime.UtcNow));
+            await db.SaveChangesAsync();
+        }
+
+        var detail = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/sprints/complete", admin));
+
+        var sprints = detail.GetProperty("sprints").EnumerateArray().ToDictionary(p => p.GetProperty("name").GetString()!);
+        Assert.Equal(2, sprints.Count);
+        Assert.Equal("Closed", sprints["Sprint 01"].GetProperty("status").GetString());
+        Assert.Equal((1, 1), (sprints["Sprint 01"].GetProperty("tasksDone").GetInt32(), sprints["Sprint 01"].GetProperty("tasksTotal").GetInt32()));
+        Assert.Equal("Active", sprints["Sprint 02"].GetProperty("status").GetString());
+        Assert.Equal((0, 1), (sprints["Sprint 02"].GetProperty("tasksDone").GetInt32(), sprints["Sprint 02"].GetProperty("tasksTotal").GetInt32()));
+        var start = DateOnly.Parse(sprints["Sprint 02"].GetProperty("startDate").GetString()!);
+        Assert.Equal(start.AddDays(13), DateOnly.Parse(sprints["Sprint 02"].GetProperty("endDate").GetString()!));
+        Assert.Equal(start, DateOnly.Parse(sprints["Sprint 01"].GetProperty("endDate").GetString()!)); // closed early: ends today
+
+        // New tasks go to the new sprint, and the next completion makes Sprint 03.
+        await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/tasks", admin, new { title = "Test on phones" }));
+        var again = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/sprints/complete", admin));
+        var third = again.GetProperty("sprints").EnumerateArray().Single(p => p.GetProperty("status").GetString() == "Active");
+        Assert.Equal(("Sprint 03", 2), (third.GetProperty("name").GetString(), third.GetProperty("tasksTotal").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Complete_sprint_needs_an_active_sprint()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var admin = await client.AdminTokenAsync();
+        var squad = await OkAsync(await SendAsync(client, HttpMethod.Post, "/api/v1/admin/squads", admin, NewSquad("Still Filling", "Frontend:2")));
+
+        var response = await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squad.GetProperty("id").GetGuid()}/sprints/complete", admin);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("NO_ACTIVE_SPRINT", (await response.JsonAsync()).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{Guid.NewGuid()}/sprints/complete", admin)).StatusCode);
     }
 }

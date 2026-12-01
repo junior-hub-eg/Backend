@@ -247,6 +247,7 @@ public static class DependencyInjection
         services.AddScoped<Admin.UpdateUseCaseHandler>();
         services.AddScoped<Admin.DeleteUseCaseHandler>();
         services.AddScoped<Admin.AddSquadTaskHandler>();
+        services.AddScoped<Admin.CompleteSquadSprintHandler>();
         services.AddScoped<Admin.MoveStudentSquadHandler>();
         services.AddScoped<Admin.GetMyUseCasesHandler>();
         services.AddScoped<Platform.GetAnnouncementsForAdminHandler>();

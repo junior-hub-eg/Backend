@@ -68,6 +68,15 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] AddSquadTaskRequest request, [FromServices] AddSquadTaskHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>
+    /// Closes the squad's active sprint today and starts the next one (Sprint 02, …) for 14 days. Tasks not done yet
+    /// move to the new sprint. 409 NO_ACTIVE_SPRINT without an active sprint, SQUAD_COMPLETED for a finished project.
+    /// </summary>
+    [HttpPost("squads/{id:guid}/sprints/complete")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CompleteSprint(Guid id, [FromServices] CompleteSquadSprintHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
     /// <summary>Moves the student to another squad (squadId), or out of their squad (squadId null).</summary>
     [HttpPut("students/{id:guid}/move-squad")]
     [ProducesResponseType<MoveStudentSquadResult>(StatusCodes.Status200OK)]

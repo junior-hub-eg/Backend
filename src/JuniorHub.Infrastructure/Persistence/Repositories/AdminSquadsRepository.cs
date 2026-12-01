@@ -89,6 +89,9 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
     public Task<Sprint?> FindActiveSprintAsync(Guid squadId, CancellationToken cancellationToken) =>
         db.Sprints.Include(p => p.Tasks).FirstOrDefaultAsync(p => p.SquadId == squadId && p.Status == SprintStatus.Active, cancellationToken);
 
+    public Task<int> CountSprintsAsync(Guid squadId, CancellationToken cancellationToken) =>
+        db.Sprints.CountAsync(p => p.SquadId == squadId, cancellationToken);
+
     public Task<ProjectUseCase?> FindUseCaseAsync(Guid useCaseId, CancellationToken cancellationToken) =>
         db.ProjectUseCases.SingleOrDefaultAsync(u => u.Id == useCaseId, cancellationToken);
 

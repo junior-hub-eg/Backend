@@ -16,6 +16,7 @@ public interface IAdminSquadsRepository
     /// <summary>The student's current squad membership, tracked.</summary>
     Task<SquadMember?> FindCurrentMembershipAsync(Guid studentId, CancellationToken cancellationToken);
     Task<Sprint?> FindActiveSprintAsync(Guid squadId, CancellationToken cancellationToken);
+    Task<int> CountSprintsAsync(Guid squadId, CancellationToken cancellationToken);
     Task<ProjectUseCase?> FindUseCaseAsync(Guid useCaseId, CancellationToken cancellationToken);
     Task<IReadOnlyList<ProjectUseCase>> GetUseCasesAsync(Guid squadId, CancellationToken cancellationToken);
     Task<Guid?> FindStudentSchoolAsync(Guid studentId, CancellationToken cancellationToken);
@@ -241,6 +242,45 @@ public sealed class AddSquadTaskHandler(IValidator<AddSquadTaskRequest> validato
             SortOrder = sprint.Tasks.Count + 1,
             UpdatedUtc = clock.GetUtcNow().UtcDateTime,
         });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return (await squads.GetSquadDetailAsync(squadId, cancellationToken))!;
+    }
+}
+
+/// <summary>
+/// The admin's "Complete Sprint" (1 Dec 2026): the active sprint closes today and the next one ("Sprint 02", …) starts
+/// today for <see cref="Sprint.FirstSprintDays"/> days. Tasks not done yet move to the new sprint; done tasks stay with
+/// the closed one, so its progress is kept.
+/// </summary>
+public sealed class CompleteSquadSprintHandler(IAdminSquadsRepository squads, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task<Result<AdminSquadFullDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var squad = await squads.FindSquadAsync(squadId, cancellationToken);
+        if (squad is null) return AdminErrors.SquadNotFound;
+        if (squad.ProjectStatus == ProjectStatus.Completed) return SquadAdminErrors.SquadCompleted;
+        var sprint = await squads.FindActiveSprintAsync(squadId, cancellationToken);
+        if (sprint is null) return SquadAdminErrors.NoActiveSprint;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = SchoolCalendar.Today(clock);
+        sprint.Status = SprintStatus.Closed;
+        // Closed early: it ends today (never before it started).
+        if (sprint.EndDate > today) sprint.EndDate = today < sprint.StartDate ? sprint.StartDate : today;
+
+        var number = await squads.CountSprintsAsync(squadId, cancellationToken) + 1;
+        var next = Sprint.First(squadId, today);
+        next.Name = $"Sprint {number:00}";
+        squads.Add(next);
+
+        var order = 0;
+        foreach (var task in sprint.Tasks.Where(t => t.Status != SquadTaskStatus.Done).OrderBy(t => t.SortOrder).ToList())
+        {
+            task.SprintId = next.Id;
+            task.SortOrder = ++order;
+            task.UpdatedUtc = now;
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await squads.GetSquadDetailAsync(squadId, cancellationToken))!;
     }

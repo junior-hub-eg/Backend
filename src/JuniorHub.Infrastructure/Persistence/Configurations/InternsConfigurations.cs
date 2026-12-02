@@ -103,6 +103,7 @@ internal sealed class SquadWorkLinkConfiguration : IEntityTypeConfiguration<Squa
 {
     public void Configure(EntityTypeBuilder<SquadWorkLink> builder)
     {
+        builder.Property(x => x.AccessNote).HasMaxLength(SquadWorkLink.AccessNoteMaxLength);
         builder.Property(x => x.Url).HasMaxLength(SquadWorkLink.UrlMaxLength);
         builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);

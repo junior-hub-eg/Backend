@@ -215,8 +215,6 @@ public sealed class TaskWorkflowApiTests
         var locked = (await InternTaskFlow.MyTasksAsync(client, student)).Single(t => t.GetProperty("id").GetGuid() == id);
         Assert.False(locked.GetProperty("canExtend").GetBoolean());
 
-        (await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", student,
-            new { links = new[] { new { kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" } } })).EnsureSuccessStatusCode();
         foreach (var task in (await InternTaskFlow.MyTasksAsync(client, student))
                      .Where(t => t.GetProperty("id").GetGuid() != id && t.GetProperty("status").GetString() != "Done"))
         {
@@ -241,8 +239,6 @@ public sealed class TaskWorkflowApiTests
 
         foreach (var token in tokens)
         {
-            (await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token,
-                new { links = new[] { new { kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" } } })).EnsureSuccessStatusCode();
             await InternTaskFlow.FinishMyTasksAsync(client, token, monitor);
             (await SendAsync(client, HttpMethod.Post, "/api/v1/interns/project/submit", token)).EnsureSuccessStatusCode();
         }

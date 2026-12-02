@@ -41,6 +41,21 @@ public sealed class SquadWorkLink : Entity
 
     public void RecordCheck(LinkCheckStatus status, DateTime nowUtc) => (CheckStatus, CheckedUtc) = (status, nowUtc);
 
+    public const int AccessNoteMaxLength = 300;
+
+    /// <summary>The member's access to it (2 Dec 2026): a GitHub invite, or the Figma file shared by the admin.</summary>
+    public LinkAccess Access { get; private set; }
+    public string? AccessNote { get; private set; }
+    public DateTime? AccessUpdatedUtc { get; private set; }
+
+    public void SetAccess(LinkAccess access, string? note, DateTime nowUtc)
+    {
+        note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (note is { Length: > AccessNoteMaxLength }) note = note[..AccessNoteMaxLength];
+        if (Access == access && AccessNote == note) return;
+        (Access, AccessNote, AccessUpdatedUtc) = (access, note, nowUtc);
+    }
+
     public const int MaxPerMember = 10;
 
     /// <summary>The links each role usually shares, suggested first.</summary>

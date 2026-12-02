@@ -1120,6 +1120,18 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Access")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("AccessNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("AccessUpdatedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("CheckStatus")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2431,9 +2443,17 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("FigmaEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("Gender")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("GithubUsername")
+                        .HasMaxLength(39)
+                        .HasColumnType("nvarchar(39)");
 
                     b.Property<int?>("Grade")
                         .HasColumnType("int");

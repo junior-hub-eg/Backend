@@ -185,6 +185,13 @@ public static class DependencyInjection
         services.AddScoped<ReviewProjectHandler>();
         services.AddScoped<GetWorkLinksHandler>();
         services.AddScoped<SaveWorkLinksHandler>();
+        services.AddScoped<ProjectAccessSync>();
+        services.AddScoped<GetProjectLinksHandler>();
+        services.AddScoped<SaveProjectLinksHandler>();
+        services.AddScoped<SyncProjectAccessHandler>();
+        services.AddScoped<MarkLinkAccessHandler>();
+        services.AddScoped<GetStudentAccountsHandler>();
+        services.AddScoped<SaveStudentAccountsHandler>();
         services.AddScoped<GetSprintHandler>();
         services.AddScoped<GetTasksHandler>();
         services.AddScoped<MoveTaskHandler>();

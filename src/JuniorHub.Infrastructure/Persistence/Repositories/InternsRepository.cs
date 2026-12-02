@@ -12,6 +12,28 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
     public async Task<IReadOnlyList<SquadWorkLink>> GetWorkLinksAsync(Guid squadId, CancellationToken cancellationToken) =>
         await db.SquadWorkLinks.Where(l => l.SquadId == squadId).ToListAsync(cancellationToken);
 
+    public Task<SquadWorkLink?> FindWorkLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
+        db.SquadWorkLinks.SingleOrDefaultAsync(l => l.Id == linkId, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, string?>> GetGithubUsernamesAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken) =>
+        await db.Students.AsNoTracking().Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.GithubUsername, cancellationToken);
+
+    public async Task<IReadOnlyList<SquadLinkPerson>> GetSquadLinkPeopleAsync(Guid squadId, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from m in db.SquadMembers.AsNoTracking()
+            where m.SquadId == squadId
+            join st in db.Students on m.StudentId equals st.Id
+            join u in db.Users on st.Id equals u.Id
+            select new { m.StudentId, u.FullName, st.PhotoUrl, m.Role, m.JoinedUtc, m.LeftUtc, st.GithubUsername, st.FigmaEmail })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(r => r.StudentId)
+            .Select(g => g.OrderByDescending(r => r.LeftUtc == null).ThenByDescending(r => r.JoinedUtc).First())
+            .OrderBy(r => r.LeftUtc != null).ThenBy(r => r.JoinedUtc)
+            .Select(r => new SquadLinkPerson(r.StudentId, r.FullName, r.PhotoUrl, r.Role, r.LeftUtc == null, r.GithubUsername, r.FigmaEmail))
+            .ToList();
+    }
+
     public async Task<IReadOnlyDictionary<Guid, int>> GetTotalXpAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken) =>
         await db.Students.AsNoTracking().Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.TotalXp, cancellationToken);
 

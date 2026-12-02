@@ -26,6 +26,11 @@ public interface IInternsRepository
 
     /// <summary>The squad's work links, tracked for changes.</summary>
     Task<IReadOnlyList<SquadWorkLink>> GetWorkLinksAsync(Guid squadId, CancellationToken cancellationToken);
+    /// <summary>Tracked.</summary>
+    Task<SquadWorkLink?> FindWorkLinkAsync(Guid linkId, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, string?>> GetGithubUsernamesAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken);
+    /// <summary>Everyone who was in the squad (their latest membership), with their GitHub and Figma accounts.</summary>
+    Task<IReadOnlyList<SquadLinkPerson>> GetSquadLinkPeopleAsync(Guid squadId, CancellationToken cancellationToken);
 
     /// <summary>Total XP of each student, for their level on the session page.</summary>
     Task<IReadOnlyDictionary<Guid, int>> GetTotalXpAsync(IReadOnlyList<Guid> studentIds, CancellationToken cancellationToken);

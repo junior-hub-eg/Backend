@@ -115,6 +115,32 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] UpdateSprintRequest request, [FromServices] UpdateSprintHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>The squad's project links for each member, with their GitHub and Figma accounts and access (2 Dec 2026).</summary>
+    [HttpGet("squads/{id:guid}/links")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ProjectLinks(Guid id, [FromServices] GetProjectLinksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Replaces the squad's links (each for one member). GitHub links send the member a repository invite.</summary>
+    [HttpPut("squads/{id:guid}/links")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveProjectLinks(
+        Guid id, [FromBody] SaveProjectLinksRequest request, [FromServices] SaveProjectLinksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Sends the squad's GitHub invites again.</summary>
+    [HttpPost("squads/{id:guid}/links/sync")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SyncProjectLinks(Guid id, [FromServices] SyncProjectAccessHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Marks a link (the Figma file) as shared with its member, or not. 409 ACCESS_BY_INVITE for GitHub.</summary>
+    [HttpPut("links/{id:guid}/access")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MarkLinkAccess(
+        Guid id, [FromBody] MarkLinkAccessRequest request, [FromServices] MarkLinkAccessHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
     /// <summary>Moves the student to another squad (squadId), or out of their squad (squadId null).</summary>
     [HttpPut("students/{id:guid}/move-squad")]
     [ProducesResponseType<MoveStudentSquadResult>(StatusCodes.Status200OK)]

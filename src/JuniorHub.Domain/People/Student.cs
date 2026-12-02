@@ -61,6 +61,21 @@ public sealed class Student : Entity
 
     public void SetActiveTrack(Guid trackId) => ActiveTrackId = trackId;
 
+    public const int GithubUsernameMaxLength = 39;
+    public const int FigmaEmailMaxLength = 256;
+
+    /// <summary>The student's GitHub account, for the invite to the project's repository (2 Dec 2026).</summary>
+    public string? GithubUsername { get; private set; }
+
+    /// <summary>The e-mail of the student's Figma account, for the admin to share the Figma file with.</summary>
+    public string? FigmaEmail { get; private set; }
+
+    /// <summary>GitHub's rule: letters, digits and single hyphens, not at the start or end, up to 39 characters.</summary>
+    public static bool IsValidGithubUsername(string value) =>
+        value.Length <= GithubUsernameMaxLength && System.Text.RegularExpressions.Regex.IsMatch(value, "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9]))*$");
+
+    public void SetAccounts(string? githubUsername, string? figmaEmail) => (GithubUsername, FigmaEmail) = (githubUsername, figmaEmail);
+
     /// <summary>
     /// Creates the XP transaction and adds its points in one step, so TotalXp stays equal to the
     /// sum of transactions (DR-12). "Once per source" is enforced by the unique index (DR-04).

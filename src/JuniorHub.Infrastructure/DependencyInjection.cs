@@ -66,6 +66,9 @@ public static class DependencyInjection
         // Redirects are not followed, so a link cannot lead the check to the private network (a 3xx counts as reachable).
         services.AddHttpClient<JuniorHub.Application.MentorArea.ILinkChecker, JuniorHub.Infrastructure.MentorArea.HttpLinkChecker>()
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        // The Junior Hub GitHub App gives students access to their project's repositories (2 Dec 2026).
+        services.Configure<JuniorHub.Infrastructure.Interns.GitHubOptions>(configuration.GetSection(JuniorHub.Infrastructure.Interns.GitHubOptions.SectionName));
+        services.AddHttpClient<JuniorHub.Application.Interns.IGitHubAccess, JuniorHub.Infrastructure.Interns.GitHubAppAccess>(c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<IAdminOwner, AdminOwner>();
 
         services.AddOptions<JwtOptions>().Bind(configuration.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();

@@ -20,11 +20,9 @@ public sealed class ProjectReviewApiTests
     private static async Task<string> TokenAsync(HttpClient client, string email) =>
         email == ApiFactory.DemoEmail ? await client.LoginWithTrackAsync(trackCode: "FRONTEND") : await client.LoginForTokenAsync(email);
 
-    /// <summary>A link shared and every own task Done (evidence, then the monitor approves), as a member does before submitting.</summary>
+    /// <summary>Every own task Done (evidence, then the monitor approves), as a member does before submitting.</summary>
     private static async Task GetReadyAsync(ApiFactory factory, HttpClient client, string token)
     {
-        (await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token,
-            new { links = new[] { new { kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" } } })).EnsureSuccessStatusCode();
         var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, (await InternTaskFlow.SquadAsync(client, token)).MonitorId);
         await InternTaskFlow.FinishMyTasksAsync(client, token, monitor);
     }
@@ -47,17 +45,17 @@ public sealed class ProjectReviewApiTests
     }
 
     [Fact]
-    public async Task Submit_needs_links_and_done_tasks_then_the_monitor_reviews_and_completes_the_project()
+    public async Task Submit_needs_done_tasks_then_the_monitor_reviews_and_completes_the_project()
     {
         await using var factory = new ApiFactory();
         var client = factory.CreateApiClient();
         var tokens = new List<string>();
         foreach (var email in Members) tokens.Add(await TokenAsync(client, email));
 
-        // Not ready yet: no link shared.
+        // Not ready yet: tasks still open (links are the admin's since 2 Dec 2026, so they no longer block).
         var early = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/project/submit", tokens[0]);
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
-        Assert.Equal("SUBMIT_NEEDS_LINKS", (await early.JsonAsync()).GetProperty("code").GetString());
+        Assert.Equal("SUBMIT_TASKS_OPEN", (await early.JsonAsync()).GetProperty("code").GetString());
 
         foreach (var token in tokens) await GetReadyAsync(factory, client, token);
         var first = await SubmitAsync(client, tokens[0]);
@@ -77,7 +75,8 @@ public sealed class ProjectReviewApiTests
         var listed = await (await client.GetAsync("/api/v1/monitor/squads", monitor)).JsonAsync();
         Assert.Equal("InReview", listed.EnumerateArray().Single(s => s.GetProperty("squadId").GetGuid() == squadId).GetProperty("status").GetString());
         var detail = await (await client.GetAsync($"/api/v1/monitor/squads/{squadId}", monitor)).JsonAsync();
-        Assert.All(detail.GetProperty("members").EnumerateArray(), m => Assert.NotEmpty(m.GetProperty("links").EnumerateArray()));
+        // Links are the admin's (2 Dec 2026): the review lists every member, with links or not.
+        Assert.Equal(Members.Length, detail.GetProperty("members").GetArrayLength());
 
         // Changes requested: back to the squad with the feedback, everyone submits again.
         var changes = await (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/review", monitor,

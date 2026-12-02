@@ -13,7 +13,7 @@ namespace JuniorHub.Application.Interns;
 /// with a link and a screenshot; only the monitor marks it Done (with the TaskDone XP) or returns it with a comment. A task
 /// past its deadline is Late: the student cannot move it, and the monitor may extend it once.
 /// </summary>
-internal static class TaskViews
+public static class TaskViews
 {
     public static readonly TimeSpan EvidenceLinkLifetime = TimeSpan.FromHours(12);
 
@@ -126,13 +126,13 @@ public sealed record ExtendTaskRequest(DateOnly? DueDate);
 internal static class MonitorTasks
 {
     public static async Task<Result<(SquadTask Task, SquadInfo Squad)>> FindAsync(
-        IInternsRepository interns, ICurrentMentor mentor, Guid taskId, CancellationToken cancellationToken)
+        IInternsRepository interns, ICurrentMentor mentor, Guid taskId, CancellationToken cancellationToken, bool asAdmin = false)
     {
         var task = await interns.FindTaskAsync(taskId, cancellationToken);
         if (task is null) return InternsErrors.TaskNotFound;
         var squadId = await interns.GetTaskSquadIdAsync(task.Id, cancellationToken);
         if (squadId is null || await interns.GetSquadByIdAsync(squadId.Value, cancellationToken) is not { } squad
-            || squad.Monitor?.Id != mentor.Id) return InternsErrors.TaskNotFound;
+            || (!asAdmin && squad.Monitor?.Id != mentor.Id)) return InternsErrors.TaskNotFound;
         return (task, squad);
     }
 }
@@ -190,9 +190,10 @@ public sealed class ApproveTaskHandler(
     ICurrentMentor currentMentor, IInternsRepository interns, IStudentRepository students, IUnitOfWork unitOfWork,
     IXpRules xpRules, ILiveUpdates live, TimeProvider clock)
 {
-    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, CancellationToken cancellationToken)
+    /// <param name="asAdmin">The admin acts on any squad (decision of 2 Dec 2026).</param>
+    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, CancellationToken cancellationToken, bool asAdmin = false)
     {
-        var found = await MonitorTasks.FindAsync(interns, currentMentor, taskId, cancellationToken);
+        var found = await MonitorTasks.FindAsync(interns, currentMentor, taskId, cancellationToken, asAdmin);
         if (!found.IsSuccess) return found.Error!;
         var (task, squad) = found.Value!;
         var now = clock.GetUtcNow().UtcDateTime;
@@ -217,12 +218,12 @@ public sealed class ApproveTaskHandler(
 /// <summary>The monitor returns a task in Review to In progress with what to change.</summary>
 public sealed class ReturnTaskHandler(ICurrentMentor currentMentor, IInternsRepository interns, IUnitOfWork unitOfWork, ILiveUpdates live, TimeProvider clock)
 {
-    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, ReturnTaskRequest request, CancellationToken cancellationToken)
+    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, ReturnTaskRequest request, CancellationToken cancellationToken, bool asAdmin = false)
     {
         var comment = request.Comment?.Trim() ?? "";
         if (comment.Length is 0 or > SquadTask.ReturnCommentMaxLength)
             return TaskErrors.Invalid("comment", $"Write what to change in 1 to {SquadTask.ReturnCommentMaxLength} characters.");
-        var found = await MonitorTasks.FindAsync(interns, currentMentor, taskId, cancellationToken);
+        var found = await MonitorTasks.FindAsync(interns, currentMentor, taskId, cancellationToken, asAdmin);
         if (!found.IsSuccess) return found.Error!;
         var (task, squad) = found.Value!;
         task.Return(comment, clock.GetUtcNow().UtcDateTime);
@@ -234,11 +235,11 @@ public sealed class ReturnTaskHandler(ICurrentMentor currentMentor, IInternsRepo
 /// <summary>The monitor gives a late task a new deadline, once (decision of 2 Dec 2026).</summary>
 public sealed class ExtendTaskHandler(ICurrentMentor currentMentor, IInternsRepository interns, IUnitOfWork unitOfWork, ILiveUpdates live, TimeProvider clock)
 {
-    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, ExtendTaskRequest request, CancellationToken cancellationToken)
+    public async Task<Result<MoveTaskResponse>> HandleAsync(Guid taskId, ExtendTaskRequest request, CancellationToken cancellationToken, bool asAdmin = false)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         if (request.DueDate is not { } due || due < DateOnly.FromDateTime(now)) return TaskErrors.Invalid("dueDate", "Choose today or a later day.");
-        var found = await MonitorTasks.FindAsync(interns, currentMentor, taskId, cancellationToken);
+        var found = await MonitorTasks.FindAsync(interns, currentMentor, taskId, cancellationToken, asAdmin);
         if (!found.IsSuccess) return found.Error!;
         var (task, squad) = found.Value!;
         task.Extend(SquadTask.EndOfDay(due), now);

@@ -62,6 +62,7 @@ public sealed class RepositorySqlTranslationTests
         var services = new ServiceCollection()
             .AddDbContext<JuniorHubDbContext>(o => o.UseSqlServer(NoServer))
             .AddSingleton(TimeProvider.System)
+            .AddSingleton<JuniorHub.Application.Chat.IChatLinkSigner>(new NoSigner())
             .AddSingleton(Microsoft.Extensions.Options.Options.Create(new JuniorHub.Application.Common.XpOptions()))
             .BuildServiceProvider();
         using var scope = services.CreateScope();
@@ -75,5 +76,12 @@ public sealed class RepositorySqlTranslationTests
 
         // No error: the method answered without a query (for example an empty input).
         if (error is not null) Assert.True(error is SqlException, $"{signature}: {error.GetType().Name}: {error.Message}");
+    }
+
+    /// <summary>Repositories that build signed links (the task screenshot) need a signer; it is never called here.</summary>
+    private sealed class NoSigner : JuniorHub.Application.Chat.IChatLinkSigner
+    {
+        public string Sign(Guid attachmentId, DateTime expiresUtc) => "";
+        public bool IsValid(Guid attachmentId, long expires, string? signature, DateTime nowUtc) => false;
     }
 }

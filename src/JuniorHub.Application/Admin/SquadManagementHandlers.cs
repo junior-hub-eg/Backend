@@ -20,6 +20,10 @@ public interface IAdminSquadsRepository
     Task<ProjectUseCase?> FindUseCaseAsync(Guid useCaseId, CancellationToken cancellationToken);
     Task<IReadOnlyList<ProjectUseCase>> GetUseCasesAsync(Guid squadId, CancellationToken cancellationToken);
     Task<Guid?> FindStudentSchoolAsync(Guid studentId, CancellationToken cancellationToken);
+    /// <summary>Tracked.</summary>
+    Task<SquadTask?> FindTaskAsync(Guid taskId, CancellationToken cancellationToken);
+    /// <summary>Tracked.</summary>
+    Task<Sprint?> FindSprintAsync(Guid sprintId, CancellationToken cancellationToken);
     Task<bool> StudentExistsAsync(Guid studentId, CancellationToken cancellationToken);
     void Add(object entity);
     void Remove(object entity);
@@ -43,9 +47,13 @@ public sealed record AdminSquadMemberDto(
     DateOnly? LastActiveDate);
 
 /// <summary>A task of the active sprint (the latest sprint when none is active), for the admin's board.</summary>
+/// <param name="DueDate">The deadline (2 Dec 2026); DaysLeft is negative once past.</param>
+/// <param name="CanExtend">Late and not extended yet.</param>
 public sealed record AdminSquadTaskDto(
     Guid Id, string Title, string? Description, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId, string? AssigneeName,
-    DateTime UpdatedUtc, DateTime? CompletedUtc);
+    DateTime UpdatedUtc, DateTime? CompletedUtc,
+    DateOnly? DueDate = null, int? DaysLeft = null, bool IsLate = false, bool CanExtend = false, bool Extended = false,
+    string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null);
 
 public sealed record AdminSprintDto(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, SprintStatus Status, int TasksDone, int TasksTotal, decimal Progress);
 

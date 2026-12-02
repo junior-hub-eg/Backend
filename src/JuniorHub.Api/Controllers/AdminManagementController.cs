@@ -1,5 +1,6 @@
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Admin;
+using JuniorHub.Application.Interns;
 using JuniorHub.Application.MentorArea;
 using JuniorHub.Application.Mentorship;
 using JuniorHub.Application.Platform;
@@ -76,6 +77,43 @@ public sealed class AdminManagementController : ControllerBase
     [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CompleteSprint(Guid id, [FromServices] CompleteSquadSprintHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Edits or reassigns any task (decision of 2 Dec 2026: the admin controls everything in a squad).</summary>
+    [HttpPut("tasks/{id:guid}")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateTask(
+        Guid id, [FromBody] UpdateAdminTaskRequest request, [FromServices] UpdateAdminTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    [HttpDelete("tasks/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteTask(Guid id, [FromServices] DeleteAdminTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    /// <summary>Approves a task in Review, like the monitor (Done, with the TaskDone XP).</summary>
+    [HttpPost("tasks/{id:guid}/approve")]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApproveTask(Guid id, [FromServices] ApproveTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken, asAdmin: true)).ToActionResult(this);
+
+    [HttpPost("tasks/{id:guid}/return")]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReturnTask(
+        Guid id, [FromBody] ReturnTaskRequest request, [FromServices] ReturnTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken, asAdmin: true)).ToActionResult(this);
+
+    [HttpPost("tasks/{id:guid}/extend")]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExtendTask(
+        Guid id, [FromBody] ExtendTaskRequest request, [FromServices] ExtendTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken, asAdmin: true)).ToActionResult(this);
+
+    /// <summary>Renames a sprint or changes its dates.</summary>
+    [HttpPut("sprints/{id:guid}")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateSprint(
+        Guid id, [FromBody] UpdateSprintRequest request, [FromServices] UpdateSprintHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
     /// <summary>Moves the student to another squad (squadId), or out of their squad (squadId null).</summary>
     [HttpPut("students/{id:guid}/move-squad")]

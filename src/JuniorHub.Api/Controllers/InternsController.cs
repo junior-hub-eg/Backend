@@ -93,6 +93,12 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Links([FromServices] GetWorkLinksHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>The squad's code and design activity from GitHub and Figma, with your XP from it today and the daily most.</summary>
+    [HttpGet("squad/activity")]
+    [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Activity([FromServices] GetWorkActivityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.MineAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>Save your own links, one per kind of your role. An empty url removes it.</summary>
     [HttpPut("squad/links")]
     [ProducesResponseType<SquadLinksResponse>(StatusCodes.Status200OK)]

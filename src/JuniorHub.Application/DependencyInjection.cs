@@ -186,6 +186,8 @@ public static class DependencyInjection
         services.AddScoped<GetWorkLinksHandler>();
         services.AddScoped<SaveWorkLinksHandler>();
         services.AddScoped<ProjectAccessSync>();
+        services.AddScoped<RecordWorkActivityHandler>();
+        services.AddScoped<GetWorkActivityHandler>();
         services.AddScoped<GetProjectLinksHandler>();
         services.AddScoped<SaveProjectLinksHandler>();
         services.AddScoped<SyncProjectAccessHandler>();

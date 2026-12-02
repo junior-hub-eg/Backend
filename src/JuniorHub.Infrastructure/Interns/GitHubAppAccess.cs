@@ -25,7 +25,45 @@ public sealed class GitHubOptions
     /// <summary>The App's private key (PEM). "\n" written as two characters is accepted.</summary>
     public string? PrivateKey { get; set; }
 
+    /// <summary>The secret of the organisation's webhook (GitHub__WebhookSecret): every delivery is signed with it.</summary>
+    public string? WebhookSecret { get; set; }
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(AppId) && !string.IsNullOrWhiteSpace(InstallationId) && !string.IsNullOrWhiteSpace(PrivateKey);
+}
+
+/// <summary>
+/// The Figma webhooks of the Junior Hub team (Figma__WebhookPasscode): Figma sends the passcode chosen when the webhook was
+/// created in every delivery.
+/// </summary>
+public sealed class FigmaOptions
+{
+    public const string SectionName = "Figma";
+
+    public string? WebhookPasscode { get; set; }
+}
+
+/// <summary>Checks that a webhook delivery really comes from GitHub or Figma.</summary>
+public static class WebhookSignature
+{
+    /// <summary>X-Hub-Signature-256: "sha256=" and the HMAC-SHA256 of the raw body with the webhook secret.</summary>
+    public static bool IsValidGitHub(string secret, byte[] body, string? header)
+    {
+        if (header is null || !header.StartsWith("sha256=", StringComparison.Ordinal)) return false;
+        byte[] given;
+        try
+        {
+            given = Convert.FromHexString(header["sha256=".Length..]);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body);
+        return CryptographicOperations.FixedTimeEquals(expected, given);
+    }
+
+    public static bool IsValidPasscode(string expected, string? given) =>
+        given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(given));
 }
 
 /// <summary>

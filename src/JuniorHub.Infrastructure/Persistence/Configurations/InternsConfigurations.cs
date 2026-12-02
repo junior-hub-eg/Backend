@@ -113,6 +113,24 @@ internal sealed class SquadWorkLinkConfiguration : IEntityTypeConfiguration<Squa
     }
 }
 
+internal sealed class ProjectActivityConfiguration : IEntityTypeConfiguration<ProjectActivity>
+{
+    public void Configure(EntityTypeBuilder<ProjectActivity> builder)
+    {
+        builder.Property(x => x.ExternalId).HasMaxLength(ProjectActivity.ExternalIdMaxLength);
+        builder.Property(x => x.Title).HasMaxLength(ProjectActivity.TitleMaxLength);
+        builder.Property(x => x.Url).HasMaxLength(ProjectActivity.UrlMaxLength);
+        builder.Property(x => x.Actor).HasMaxLength(ProjectActivity.ActorMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+
+        // A webhook sent again counts once.
+        builder.HasIndex(x => new { x.SquadId, x.Source, x.ExternalId }).IsUnique();
+        builder.HasIndex(x => new { x.SquadId, x.CreatedUtc });
+        builder.HasIndex(x => new { x.StudentId, x.CreatedUtc });
+    }
+}
+
 internal sealed class SprintConfiguration : IEntityTypeConfiguration<Sprint>
 {
     public void Configure(EntityTypeBuilder<Sprint> builder)

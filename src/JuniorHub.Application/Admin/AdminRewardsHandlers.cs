@@ -265,7 +265,7 @@ public sealed class XpRulesHandler(
             var fallback = XpDefaults.For(xp.Value, reason);
             return rows.TryGetValue(reason, out var r)
                 ? new XpRuleDto(reason, r.Points, r.DailyLimit, r.IsActive, fallback, r.UpdatedUtc)
-                : new XpRuleDto(reason, fallback, null, true, fallback, null);
+                : new XpRuleDto(reason, fallback, XpDefaults.DailyLimitFor(xp.Value, reason), true, fallback, null);
         }).ToList();
     }
 

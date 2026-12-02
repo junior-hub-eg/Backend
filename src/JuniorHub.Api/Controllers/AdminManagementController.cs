@@ -115,6 +115,12 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] UpdateSprintRequest request, [FromServices] UpdateSprintHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>The squad's code and design activity from GitHub and Figma (2 Dec 2026).</summary>
+    [HttpGet("squads/{id:guid}/activity")]
+    [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadActivity(Guid id, [FromServices] GetWorkActivityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ForSquadAsync(id, asAdmin: true, cancellationToken)).ToActionResult(this);
+
     /// <summary>The squad's project links for each member, with their GitHub and Figma accounts and access (2 Dec 2026).</summary>
     [HttpGet("squads/{id:guid}/links")]
     [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]

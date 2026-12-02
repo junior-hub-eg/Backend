@@ -772,10 +772,12 @@ internal sealed partial class DemoSeedBuilder
                     && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
                 foreach (var kind in SquadWorkLink.For(member.Role))
                 {
-                    _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, WorkLink(squad, member.Role, kind), linkedAt)
+                    var url = WorkLink(squad, member.Role, kind);
+                    _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, url, linkedAt)
                     {
                         Id = SeedIds.For("work-link", $"{squad.Id}/{member.StudentId}/{kind}"),
                     });
+                    AddWorkActivity(squad, member.StudentId, kind, url, linkedAt);
                 }
             }
 
@@ -787,6 +789,30 @@ internal sealed partial class DemoSeedBuilder
                     Id = SeedIds.For("squad-review", squad.Id.ToString()),
                 });
             }
+        }
+    }
+
+    /// <summary>
+    /// What the GitHub and Figma webhooks would have reported on the links (2 Dec 2026): two commits on a repository, a
+    /// saved version of a design. No XP, so each student's total stays the sum of their XP transactions.
+    /// </summary>
+    private void AddWorkActivity(Squad squad, Guid studentId, WorkLinkKind kind, string url, DateTime linkedAt)
+    {
+        string[] titles = kind switch
+        {
+            WorkLinkKind.GitHub => ["Set up the project structure", "Add the first screens"],
+            WorkLinkKind.Figma => ["First wireframes"],
+            _ => [],
+        };
+        foreach (var (title, i) in titles.Select((x, i) => (x, i)))
+        {
+            var id = SeedIds.For("work-activity", $"{squad.Id}/{studentId}/{kind}/{i}");
+            var at = linkedAt.AddHours(2 + i * 5);
+            _seed.ProjectActivities.Add(kind == WorkLinkKind.GitHub
+                ? new ProjectActivity(squad.Id, studentId, WorkActivitySource.GitHub, WorkActivityKind.Commit, id.ToString("N"), title,
+                    $"{url}/commit/{id:N}", null, at, at) { Id = id }
+                : new ProjectActivity(squad.Id, studentId, WorkActivitySource.Figma, WorkActivityKind.FigmaVersion, $"version:{id:N}", title,
+                    url, null, at, at) { Id = id });
         }
     }
 

@@ -68,6 +68,7 @@ public static class DependencyInjection
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         // The Junior Hub GitHub App gives students access to their project's repositories (2 Dec 2026).
         services.Configure<JuniorHub.Infrastructure.Interns.GitHubOptions>(configuration.GetSection(JuniorHub.Infrastructure.Interns.GitHubOptions.SectionName));
+        services.Configure<JuniorHub.Infrastructure.Interns.FigmaOptions>(configuration.GetSection(JuniorHub.Infrastructure.Interns.FigmaOptions.SectionName));
         services.AddHttpClient<JuniorHub.Application.Interns.IGitHubAccess, JuniorHub.Infrastructure.Interns.GitHubAppAccess>(c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<IAdminOwner, AdminOwner>();
 
@@ -130,6 +131,7 @@ public static class DependencyInjection
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IStudentProjectsReader, StudentProjectsReader>();
         services.AddScoped<IInternsRepository, InternsRepository>();
+        services.AddScoped<IWorkActivityRepository, WorkActivityRepository>();
         services.AddScoped<IProjectsRepository, ProjectsRepository>();
         services.AddSingleton<IPlacementQuestions, PlacementQuestions>();
         services.AddSingleton<ILevelExams, LevelExams>();

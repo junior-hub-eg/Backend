@@ -151,6 +151,14 @@ public sealed class TaskWorkflowApiTests
         Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
         Assert.Equal(InternTaskFlow.Png, await opened.Content.ReadAsByteArrayAsync());
 
+        // The monitor's board shows the deadline, the link and the screenshot.
+        var detail = await (await client.GetAsync($"/api/v1/monitor/squads/{squadId}/detail", monitor)).JsonAsync();
+        var row = detail.GetProperty("board").EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == id);
+        Assert.Equal("Review", row.GetProperty("status").GetString());
+        Assert.Equal("https://github.com/x/y/pull/2", row.GetProperty("evidenceUrl").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(row.GetProperty("evidenceImageUrl").GetString()!)).StatusCode);
+        Assert.Equal(JsonValueKind.String, row.GetProperty("dueDate").ValueKind);
+
         // The monitor returns it with a comment, then approves it: Done, with the TaskDone XP.
         var returned = await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{id}/return", monitor, new { comment = "Make it work on phones too." });
         Assert.Equal(HttpStatusCode.OK, returned.StatusCode);

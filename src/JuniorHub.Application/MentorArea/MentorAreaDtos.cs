@@ -84,8 +84,12 @@ public sealed record DeliverableDto(string Title, string Status);
 /// <param name="Progress">Story points done, 0 to 100.</param>
 public sealed record SprintDto(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, string Status, decimal Progress, int TasksDone, int TasksTotal);
 
+/// <param name="DueDate">The deadline (2 Dec 2026); DaysLeft is negative once past.</param>
+/// <param name="CanExtend">Late and not extended yet: the monitor may extend it once.</param>
 public sealed record BoardTaskDto(
-    Guid Id, Guid SprintId, string Title, string Status, int StoryPoints, Guid? AssigneeId, string? AssigneeName, string? AssigneePhotoUrl, string? Role);
+    Guid Id, Guid SprintId, string Title, string Status, int StoryPoints, Guid? AssigneeId, string? AssigneeName, string? AssigneePhotoUrl, string? Role,
+    string? Description = null, DateOnly? DueDate = null, int? DaysLeft = null, bool IsLate = false, bool CanExtend = false, bool Extended = false,
+    string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null);
 
 /// <param name="Status">Unknown, Reachable, Expired or NotReachable.</param>
 public sealed record LinkRowDto(

@@ -40,7 +40,10 @@ public sealed record MemberSnapshot(
 
 public sealed record SprintSnapshot(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, SprintStatus Status, IReadOnlyList<TaskSnapshot> Tasks);
 
-public sealed record TaskSnapshot(Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeId, DateTime UpdatedUtc, DateTime? CompletedUtc);
+public sealed record TaskSnapshot(
+    Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeId, DateTime UpdatedUtc, DateTime? CompletedUtc,
+    DateTime? DueUtc = null, bool ExtensionUsed = false, string? EvidenceUrl = null, string? EvidenceImagePath = null,
+    string? ReturnComment = null, string? Description = null);
 
 public sealed record LinkSnapshot(Guid Id, Guid StudentId, WorkLinkKind Kind, string Url, DateTime UpdatedUtc, LinkCheckStatus CheckStatus, DateTime? CheckedUtc);
 

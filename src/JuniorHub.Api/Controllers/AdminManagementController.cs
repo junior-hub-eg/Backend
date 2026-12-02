@@ -120,6 +120,18 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> UnblockTask(Guid id, [FromServices] UnblockTaskHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, asAdmin: true, cancellationToken)).ToNoContent(this);
 
+    /// <summary>The project clock: a segment per sprint, filled by its tasks done (phase F).</summary>
+    [HttpGet("squads/{id:guid}/clock")]
+    [ProducesResponseType<ProjectClockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Clock(Guid id, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ClockAsync(id, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>One sprint of the clock: what each member did, its delays and reviews (phase F).</summary>
+    [HttpGet("squads/{id:guid}/sprints/{sprintId:guid}")]
+    [ProducesResponseType<SprintReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SprintReport(Guid id, Guid sprintId, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.SprintAsync(id, sprintId, asAdmin: true, cancellationToken)).ToActionResult(this);
+
     /// <summary>The squad's demo video and its members' anonymous peer evaluations, averaged (phase E).</summary>
     [HttpGet("squads/{id:guid}/submission")]
     [ProducesResponseType<SubmissionExtrasDto>(StatusCodes.Status200OK)]

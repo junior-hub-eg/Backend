@@ -195,6 +195,8 @@ public static class DependencyInjection
         services.AddScoped<DemoVideoHandler>();
         services.AddScoped<StudentPeerReviewHandler>();
         services.AddScoped<SubmissionExtrasHandler>();
+        services.AddScoped<StudentClockHandler>();
+        services.AddScoped<StaffClockHandler>();
         services.AddScoped<StudentPortfolioHandler>();
         services.AddScoped<PublicPortfolioHandler>();
         services.AddScoped<SquadsReportHandler>();

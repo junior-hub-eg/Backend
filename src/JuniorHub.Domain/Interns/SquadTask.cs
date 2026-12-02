@@ -36,6 +36,9 @@ public sealed class SquadTask : Entity
     /// <summary>What the monitor asked for when they returned the task.</summary>
     public string? ReturnComment { get; private set; }
 
+    /// <summary>How many times the monitor sent it back (phase F: the sprint history keeps it after approval clears the comment).</summary>
+    public int ReturnCount { get; private set; }
+
     /// <summary>The end of a due day, the moment the task becomes late.</summary>
     public static DateTime EndOfDay(DateOnly day) => day.ToDateTime(new TimeOnly(23, 59, 59), DateTimeKind.Utc);
 
@@ -74,6 +77,7 @@ public sealed class SquadTask : Entity
         if (Status != SquadTaskStatus.Review) throw new DomainException("TASK_NOT_IN_REVIEW", "Only a task in Review can be returned.");
         Status = SquadTaskStatus.InProgress;
         ReturnComment = comment;
+        ReturnCount++;
         UpdatedUtc = nowUtc;
     }
 

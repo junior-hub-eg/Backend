@@ -134,6 +134,30 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> SetDemo([FromBody] SetDemoVideoRequest request, [FromServices] DemoVideoHandler handler, CancellationToken cancellationToken) =>
         (await handler.SetAsync(request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Your current project's clock: a segment per sprint, filled by its tasks done (phase F).</summary>
+    [HttpGet("clock")]
+    [ProducesResponseType<ProjectClockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Clock([FromServices] StudentClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.CurrentAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every project you were in, newest first; finished ones stay viewable.</summary>
+    [HttpGet("projects")]
+    [ProducesResponseType<IReadOnlyList<MyProjectDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Projects([FromServices] StudentClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ProjectsAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>The clock of a project you are or were in.</summary>
+    [HttpGet("squads/{squadId:guid}/clock")]
+    [ProducesResponseType<ProjectClockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadClock(Guid squadId, [FromServices] StudentClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ClockAsync(squadId, cancellationToken)).ToActionResult(this);
+
+    /// <summary>One sprint of a project you are or were in: what each member did, its delays and reviews.</summary>
+    [HttpGet("squads/{squadId:guid}/sprints/{sprintId:guid}")]
+    [ProducesResponseType<SprintReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SprintReport(Guid squadId, Guid sprintId, [FromServices] StudentClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.SprintAsync(squadId, sprintId, cancellationToken)).ToActionResult(this);
+
     /// <summary>Your teammates and your own evaluation of each (optional, anonymous: only the monitor and the admin see them).</summary>
     [HttpGet("peer-reviews")]
     [ProducesResponseType<IReadOnlyList<MyPeerReviewDto>>(StatusCodes.Status200OK)]

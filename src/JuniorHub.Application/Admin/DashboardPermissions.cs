@@ -35,7 +35,7 @@ public static class DashboardPermissions
         new("Overview", ["monitor/overview", "monitor/home", "monitor/badges", "monitor/search"]),
         new("Reviews", ["monitor/reviews", "monitor/squads/*/review-sheet", "monitor/squads/*/review", "monitor/submissions"]),
         new("Messages", ["monitor/conversations", "monitor/squads/*/chat", "chat"]),
-        new("My Squads", ["monitor/squad-list", "monitor/squads", "monitor/tasks", "monitor/track-requests"]),
+        new("My Squads", ["monitor/squad-list", "monitor/squads", "monitor/tasks", "monitor/track-requests", "monitor/leave-requests"]),
         new("My Students", ["monitor/my-students", "monitor/students", "monitor/unassigned-students"]),
         new("Calendar", ["monitor/calendar", "monitor/sessions", "monitor/time-off", "monitor/availability", "monitor/feedback"]),
         new("Announcements", ["monitor/announcements"]),

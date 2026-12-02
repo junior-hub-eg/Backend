@@ -27,7 +27,9 @@ public sealed record SquadRowDto(
     int MemberCount,
     int SubmittedCount,
     int Warnings,
-    IReadOnlyList<PersonRefDto> Members);
+    IReadOnlyList<PersonRefDto> Members,
+    DateTime? AtRiskSinceUtc = null,
+    IReadOnlyList<string>? RiskReasons = null);
 
 // ---------- Overview (M1) ----------
 
@@ -89,7 +91,7 @@ public sealed record SprintDto(Guid Id, string Name, DateOnly StartDate, DateOnl
 public sealed record BoardTaskDto(
     Guid Id, Guid SprintId, string Title, string Status, int StoryPoints, Guid? AssigneeId, string? AssigneeName, string? AssigneePhotoUrl, string? Role,
     string? Description = null, DateOnly? DueDate = null, int? DaysLeft = null, bool IsLate = false, bool CanExtend = false, bool Extended = false,
-    string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null);
+    string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null, string? BlockedReason = null, DateTime? BlockedUtc = null);
 
 /// <param name="Status">Unknown, Reachable, Expired or NotReachable.</param>
 public sealed record LinkRowDto(

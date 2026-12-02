@@ -53,7 +53,7 @@ public sealed record AdminSquadTaskDto(
     Guid Id, string Title, string? Description, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId, string? AssigneeName,
     DateTime UpdatedUtc, DateTime? CompletedUtc,
     DateOnly? DueDate = null, int? DaysLeft = null, bool IsLate = false, bool CanExtend = false, bool Extended = false,
-    string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null);
+    string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null, string? BlockedReason = null, DateTime? BlockedUtc = null);
 
 public sealed record AdminSprintDto(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, SprintStatus Status, int TasksDone, int TasksTotal, decimal Progress);
 
@@ -89,7 +89,9 @@ public sealed record AdminSquadFullDto(
     IReadOnlyList<UseCaseDto> UseCases,
     DateTime? ProjectRevealedUtc,
     DateTime? CompletedUtc,
-    IReadOnlyList<AdminSquadTaskDto>? Tasks = null);
+    IReadOnlyList<AdminSquadTaskDto>? Tasks = null,
+    DateTime? AtRiskSinceUtc = null,
+    IReadOnlyList<string>? RiskReasons = null);
 
 /// <param name="Name">The squad's name; null keeps it.</param>
 public sealed record UpdateSquadProjectRequest(string? Name, string? ProjectTitle, string? ProjectDescription);

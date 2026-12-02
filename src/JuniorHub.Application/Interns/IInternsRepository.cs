@@ -128,7 +128,7 @@ public sealed record SprintInfo(Guid Id, string Name, DateOnly StartDate, DateOn
 public sealed record SprintTaskInfo(
     Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId,
     DateTime? DueUtc = null, bool ExtensionUsed = false, string? EvidenceUrl = null, string? EvidenceImagePath = null,
-    string? ReturnComment = null, string? Description = null)
+    string? ReturnComment = null, string? Description = null, string? BlockedReason = null, DateTime? BlockedUtc = null)
 {
     /// <summary>Past its deadline and not yet sent to Review (see <see cref="SquadTask.IsLate"/>).</summary>
     public bool IsLate(DateTime nowUtc) => DueUtc is { } due && nowUtc > due && Status is SquadTaskStatus.ToDo or SquadTaskStatus.InProgress;

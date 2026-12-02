@@ -93,6 +93,35 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Links([FromServices] GetWorkLinksHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
+    /// <summary>Marks your task blocked with what stops you; your monitor is told (phase D).</summary>
+    [HttpPost("tasks/{id:guid}/block")]
+    [ProducesResponseType<TaskBlockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Block(Guid id, [FromBody] BlockTaskRequest request, [FromServices] BlockTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.BlockAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Clears the block on your task.</summary>
+    [HttpDelete("tasks/{id:guid}/block")]
+    [ProducesResponseType<TaskBlockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Unblock(Guid id, [FromServices] BlockTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.UnblockAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Your leave requests, newest first (phase D).</summary>
+    [HttpGet("leave")]
+    [ProducesResponseType<IReadOnlyList<LeaveRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Leaves([FromServices] StudentLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ListAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Ask for days off (up to 14); your monitor answers. Approved, your deadlines move later by its length.</summary>
+    [HttpPost("leave")]
+    [ProducesResponseType<LeaveRequestDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> AskLeave([FromBody] LeaveRequestInput request, [FromServices] StudentLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.AskAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Withdraw a leave request not answered yet.</summary>
+    [HttpDelete("leave/{id:guid}")]
+    public async Task<IActionResult> CancelLeave(Guid id, [FromServices] StudentLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.CancelAsync(id, cancellationToken)).ToNoContent(this);
+
     /// <summary>The squad's code and design activity from GitHub and Figma, with your XP from it today and the daily most.</summary>
     [HttpGet("squad/activity")]
     [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]

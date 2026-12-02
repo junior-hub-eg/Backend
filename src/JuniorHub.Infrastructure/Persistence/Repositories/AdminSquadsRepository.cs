@@ -15,7 +15,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSign
             .Select(s => new
             {
                 s.Id, s.Name, s.ProjectTitle, s.ProjectDescription, s.Level, s.ProjectStatus, s.Seats, s.MonitorId,
-                s.ProjectRevealedUtc, s.CompletedUtc,
+                s.ProjectRevealedUtc, s.CompletedUtc, s.AtRiskSinceUtc, s.RiskReasons,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
@@ -34,7 +34,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSign
             .ToListAsync(cancellationToken);
         var sprintIds = sprints.Select(p => p.Id).ToList();
         var tasks = await db.SquadTasks.AsNoTracking().Where(t => sprintIds.Contains(t.SprintId))
-            .Select(t => new { t.Id, t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints, t.Title, t.Description, t.SortOrder, t.UpdatedUtc, t.CompletedUtc, t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment })
+            .Select(t => new { t.Id, t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints, t.Title, t.Description, t.SortOrder, t.UpdatedUtc, t.CompletedUtc, t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.BlockedReason, t.BlockedUtc })
             .ToListAsync(cancellationToken);
 
         AdminPersonDto? monitor = null;
@@ -58,7 +58,8 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSign
                 return new AdminSquadTaskDto(t.Id, t.Title, t.Description, t.Status, t.StoryPoints, t.AssigneeStudentId,
                     t.AssigneeStudentId is { } a && names.TryGetValue(a, out var n) ? n : null, t.UpdatedUtc, t.CompletedUtc,
                     due, due is { } day ? day.DayNumber - today.DayNumber : null, late, late && !t.ExtensionUsed, t.ExtensionUsed,
-                    t.EvidenceUrl, t.EvidenceImagePath is null ? null : TaskViews.EvidenceImageUrl(t.Id, signer, now), t.ReturnComment);
+                    t.EvidenceUrl, t.EvidenceImagePath is null ? null : TaskViews.EvidenceImageUrl(t.Id, signer, now), t.ReturnComment,
+                    t.BlockedReason, t.BlockedUtc);
             })
             .ToList();
         var progress = squad.ProjectStatus == ProjectStatus.Completed
@@ -88,7 +89,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSign
                     Sprint.CalculateProgressPercent(done, sprintTasks.Count));
             }).ToList(),
             useCases.Select(UseCaseDto.From).ToList(),
-            squad.ProjectRevealedUtc, squad.CompletedUtc, board);
+            squad.ProjectRevealedUtc, squad.CompletedUtc, board, squad.AtRiskSinceUtc, SquadRisk.Parse(squad.RiskReasons));
     }
 
     public Task<Squad?> FindSquadAsync(Guid squadId, CancellationToken cancellationToken) =>

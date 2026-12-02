@@ -53,6 +53,7 @@ public sealed class SquadTask : Entity
         if (IsLate(nowUtc)) throw new DomainException("TASK_LATE", "This task is past its deadline.");
         EvidenceUrl = url;
         EvidenceImagePath = imagePath;
+        (BlockedReason, BlockedUtc) = (null, null);
         Status = SquadTaskStatus.Review;
         UpdatedUtc = nowUtc;
     }
@@ -76,6 +77,57 @@ public sealed class SquadTask : Entity
         UpdatedUtc = nowUtc;
     }
 
+    // ---------- Phase D (decisions of 1 Dec 2026) ----------
+
+    public const int BlockedReasonMaxLength = 500;
+
+    /// <summary>The student pressed Blocked with what stops them; the monitor is told. Null when not blocked.</summary>
+    public string? BlockedReason { get; private set; }
+    public DateTime? BlockedUtc { get; private set; }
+
+    /// <summary>The deadline reminders sent to the assignee: the day before and the day itself.</summary>
+    public DateTime? DueSoonRemindedUtc { get; private set; }
+    public DateTime? DueTodayRemindedUtc { get; private set; }
+
+    public void Block(string reason, Guid actingStudentId, DateTime nowUtc)
+    {
+        if (AssigneeStudentId != actingStudentId) throw new DomainException("NOT_TASK_OWNER", "Only the assignee can mark this task blocked.");
+        if (Status is SquadTaskStatus.Done or SquadTaskStatus.Review)
+            throw new DomainException("TASK_NOT_OPEN", "Only a task in To Do or In progress can be blocked.");
+        reason = reason.Trim();
+        if (reason.Length is 0 or > BlockedReasonMaxLength)
+            throw new DomainException("INVALID_BLOCK_REASON", $"Say what blocks you in 1 to {BlockedReasonMaxLength} characters.");
+        BlockedReason = reason;
+        BlockedUtc = nowUtc;
+        UpdatedUtc = nowUtc;
+    }
+
+    /// <summary>The student, the monitor or the admin clears the block.</summary>
+    public bool Unblock(DateTime nowUtc)
+    {
+        if (BlockedUtc is null) return false;
+        (BlockedReason, BlockedUtc) = (null, null);
+        UpdatedUtc = nowUtc;
+        return true;
+    }
+
+    public void MarkDueSoonReminded(DateTime nowUtc) => DueSoonRemindedUtc ??= nowUtc;
+
+    public void MarkDueTodayReminded(DateTime nowUtc)
+    {
+        DueSoonRemindedUtc ??= nowUtc;
+        DueTodayRemindedUtc ??= nowUtc;
+    }
+
+    /// <summary>An approved leave moves the deadline later; the reminders are sent again for the new day.</summary>
+    public void PushDeadline(int days, DateTime nowUtc)
+    {
+        if (DueUtc is not { } due || days <= 0) return;
+        DueUtc = due.AddDays(days);
+        (DueSoonRemindedUtc, DueTodayRemindedUtc) = (null, null);
+        UpdatedUtc = nowUtc;
+    }
+
     /// <summary>The monitor gives a late task a new deadline, once.</summary>
     public void Extend(DateTime newDueUtc, DateTime nowUtc)
     {
@@ -83,6 +135,7 @@ public sealed class SquadTask : Entity
         if (!IsLate(nowUtc)) throw new DomainException("TASK_NOT_LATE", "Only a late task can be extended.");
         DueUtc = newDueUtc;
         ExtensionUsed = true;
+        (DueSoonRemindedUtc, DueTodayRemindedUtc) = (null, null);
         UpdatedUtc = nowUtc;
     }
 

@@ -31,7 +31,7 @@ public static class TaskViews
         var late = t.IsLate(nowUtc);
         return new TaskDto(t.Id, t.Title, t.Status.ToString(), t.StoryPoints, assignee, isMine,
             t.Description, due, daysLeft, late, late && !t.ExtensionUsed, t.ExtensionUsed, t.EvidenceUrl,
-            t.EvidenceImagePath is null ? null : EvidenceImageUrl(t.Id, signer, nowUtc), t.ReturnComment);
+            t.EvidenceImagePath is null ? null : EvidenceImageUrl(t.Id, signer, nowUtc), t.ReturnComment, t.BlockedReason, t.BlockedUtc);
     }
 }
 

@@ -265,7 +265,8 @@ public sealed record TaskColumnDto(string Status, IReadOnlyList<TaskDto> Tasks);
 public sealed record TaskDto(
     Guid Id, string Title, string Status, int StoryPoints, TaskAssigneeDto? Assignee, bool IsMine,
     string? Description = null, DateOnly? DueDate = null, int? DaysLeft = null, bool IsLate = false, bool CanExtend = false,
-    bool Extended = false, string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null);
+    bool Extended = false, string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null,
+    string? BlockedReason = null, DateTime? BlockedUtc = null);
 public sealed record TaskAssigneeDto(Guid StudentId, string FirstName, string? PhotoUrl, string Role);
 
 public sealed record MoveTaskRequest(SquadTaskStatus Status);

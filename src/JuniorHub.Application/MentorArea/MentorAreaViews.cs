@@ -18,7 +18,8 @@ internal static class MentorAreaViews
             MentorAreaRules.SubmittedUtc(squad), MentorAreaRules.ReviewDueUtc(squad), squad.CompletedUtc,
             squad.Members.Count, squad.Members.Count(m => m.SubmittedUtc is not null),
             squad.Members.Count(m => MentorAreaRules.Warning(squad, m, nowUtc, today) is not null),
-            squad.Members.Select(m => new PersonRefDto(m.StudentId, m.FullName, m.PhotoUrl)).ToList());
+            squad.Members.Select(m => new PersonRefDto(m.StudentId, m.FullName, m.PhotoUrl)).ToList(),
+            current ? squad.AtRiskSinceUtc : null, current ? Interns.SquadRisk.Parse(squad.RiskReasons) : []);
     }
 
     public static SquadDetailDto Detail(
@@ -48,7 +49,7 @@ internal static class MentorAreaViews
                 t.AssigneeId, who?.FullName, who?.PhotoUrl, who?.Role.ToString(),
                 t.Description, due, due is { } day ? day.DayNumber - DateOnly.FromDateTime(nowUtc).DayNumber : null, late, late && !t.ExtensionUsed,
                 t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath is not null && evidenceImageUrl is not null ? evidenceImageUrl(t.Id) : null,
-                t.ReturnComment);
+                t.ReturnComment, t.BlockedReason, t.BlockedUtc);
         }).ToList();
 
         var links = squad.Links.OrderByDescending(l => l.UpdatedUtc).Select(l =>

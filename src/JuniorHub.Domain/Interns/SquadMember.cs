@@ -20,4 +20,8 @@ public sealed class SquadMember : Entity
     /// <summary>When the student submitted their work for the monitor's review; cleared when changes are requested.</summary>
     public DateTime? SubmittedUtc { get; set; }
     public DateTime? LeftUtc { get; set; }
+
+    /// <summary>Inactivity alerts (phase D): the nudge to the student, then the alert to the monitor; sent again only after new activity.</summary>
+    public DateTime? InactiveNudgedUtc { get; set; }
+    public DateTime? InactiveAlertedUtc { get; set; }
 }

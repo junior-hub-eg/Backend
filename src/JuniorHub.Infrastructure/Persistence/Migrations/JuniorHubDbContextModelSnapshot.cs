@@ -489,6 +489,55 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("DiscoveryRecommendations", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Interns.LeaveRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SquadId", "Status");
+
+                    b.HasIndex("StudentId", "StartDate");
+
+                    b.ToTable("LeaveRequests", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Interns.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -841,6 +890,9 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("AtRiskSinceUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("CompletedUtc")
                         .HasColumnType("datetime2");
 
@@ -882,6 +934,10 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("RiskReasons")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<Guid>("SchoolId")
                         .HasColumnType("uniqueidentifier");
@@ -1005,6 +1061,12 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("InactiveAlertedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("InactiveNudgedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("JoinedUtc")
                         .HasColumnType("datetime2");
 
@@ -1119,12 +1181,25 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AssigneeStudentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("BlockedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("BlockedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("CompletedUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("DueSoonRemindedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DueTodayRemindedUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("DueUtc")
                         .HasColumnType("datetime2");
@@ -4737,6 +4812,21 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.LeaveRequest", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.Interns.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JuniorHub.Domain.Interns.ProjectActivity", b =>

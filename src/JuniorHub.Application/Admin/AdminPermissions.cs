@@ -35,7 +35,7 @@ public static class AdminPermissions
     [
         new("Dashboard", ["overview", "activity"]),
         new("Student Management", ["students"]),
-        new("Squads", ["squads", "use-cases", "tasks", "sprints", "links"]),
+        new("Squads", ["squads", "use-cases", "tasks", "sprints", "links", "leave-requests"]),
         new("Mentors", ["mentors", "sessions", "mentor-reports"]),
         new("Teachers", ["teachers"]),
         new("Tracks", ["tracks"]),

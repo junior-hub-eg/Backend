@@ -17,6 +17,7 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.Property(x => x.ProjectTitle).HasMaxLength(120);
         builder.Property(x => x.ProjectDescription).HasMaxLength(1000);
         builder.Property(x => x.Seats).HasMaxLength(200);
+        builder.Property(x => x.RiskReasons).HasMaxLength(200);
         builder.Property(x => x.Goals).HasMaxLength(2000);
         builder.Property(x => x.TechStack).HasMaxLength(300);
 
@@ -113,6 +114,20 @@ internal sealed class SquadWorkLinkConfiguration : IEntityTypeConfiguration<Squa
     }
 }
 
+internal sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRequest>
+{
+    public void Configure(EntityTypeBuilder<LeaveRequest> builder)
+    {
+        builder.Property(x => x.Reason).HasMaxLength(LeaveRequest.ReasonMaxLength);
+        builder.Property(x => x.DecisionNote).HasMaxLength(LeaveRequest.NoteMaxLength);
+        builder.Ignore(x => x.Days);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.StudentId, x.StartDate });
+        builder.HasIndex(x => new { x.SquadId, x.Status });
+    }
+}
+
 internal sealed class ProjectActivityConfiguration : IEntityTypeConfiguration<ProjectActivity>
 {
     public void Configure(EntityTypeBuilder<ProjectActivity> builder)
@@ -153,6 +168,7 @@ internal sealed class SquadTaskConfiguration : IEntityTypeConfiguration<SquadTas
         builder.Property(x => x.EvidenceUrl).HasMaxLength(SquadTask.EvidenceUrlMaxLength);
         builder.Property(x => x.EvidenceImagePath).HasMaxLength(300);
         builder.Property(x => x.ReturnComment).HasMaxLength(SquadTask.ReturnCommentMaxLength);
+        builder.Property(x => x.BlockedReason).HasMaxLength(SquadTask.BlockedReasonMaxLength);
         builder.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeStudentId);
     }
 }

@@ -23,7 +23,7 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
     {
         var squads = await db.Squads.AsNoTracking()
             .Where(s => (mentorId == null || s.MonitorId == mentorId) && (onlySquadId == null || s.Id == onlySquadId))
-            .Select(s => new { s.Id, s.Name, s.ProjectTitle, s.ProjectDescription, s.Level, s.ProjectStatus, s.CompletedUtc, s.ProjectRevealedUtc, s.Goals, s.TechStack })
+            .Select(s => new { s.Id, s.Name, s.ProjectTitle, s.ProjectDescription, s.Level, s.ProjectStatus, s.CompletedUtc, s.ProjectRevealedUtc, s.Goals, s.TechStack, s.AtRiskSinceUtc, s.RiskReasons })
             .ToListAsync(cancellationToken);
         if (squads.Count == 0) return [];
         var ids = squads.Select(s => s.Id).ToList();
@@ -42,7 +42,7 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
             .Select(s => new { s.Id, s.SquadId, s.Name, s.StartDate, s.EndDate, s.Status }).ToListAsync(cancellationToken);
         var sprintIds = sprintRows.Select(s => s.Id).ToList();
         var taskRows = await db.SquadTasks.AsNoTracking().Where(t => sprintIds.Contains(t.SprintId)).OrderBy(t => t.SortOrder)
-            .Select(t => new { t.SprintId, t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId, t.UpdatedUtc, t.CompletedUtc, t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description })
+            .Select(t => new { t.SprintId, t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId, t.UpdatedUtc, t.CompletedUtc, t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description, t.BlockedReason, t.BlockedUtc })
             .ToListAsync(cancellationToken);
         var links = await db.SquadWorkLinks.AsNoTracking().Where(l => ids.Contains(l.SquadId))
             .Select(l => new { l.SquadId, Link = new LinkSnapshot(l.Id, l.StudentId, l.Kind, l.Url, l.UpdatedUtc, l.CheckStatus, l.CheckedUtc) })
@@ -90,7 +90,7 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
                 .Select(x => new SprintSnapshot(x.Id, x.Name, x.StartDate, x.EndDate, x.Status,
                     taskRows.Where(t => t.SprintId == x.Id)
                         .Select(t => new TaskSnapshot(t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId, t.UpdatedUtc, t.CompletedUtc,
-                            t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description)).ToList()))
+                            t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description, t.BlockedReason, t.BlockedUtc)).ToList()))
                 .ToList();
 
             var mine = chat.Where(c => c.SquadId == s.Id).ToList();
@@ -110,7 +110,7 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
                 delays.Where(d => d.SquadId == s.Id).Select(d => d.Delay).ToList(),
                 deliverables.Where(d => d.SquadId == s.Id).Select(d => d.Item).ToList(),
                 changes.Where(c => c.SquadId == s.Id).Select(c => c.Change).FirstOrDefault(),
-                snapshot);
+                snapshot, s.AtRiskSinceUtc, s.RiskReasons);
         }).ToList();
     }
 

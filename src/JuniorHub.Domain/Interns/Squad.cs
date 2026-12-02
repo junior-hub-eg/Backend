@@ -50,6 +50,13 @@ public sealed class Squad : Entity
 
     public bool IsProjectRevealed => ProjectRevealedUtc is not null;
 
+    /// <summary>
+    /// Squad at risk (phase D): since when, and why (comma-separated: BehindSchedule, LateTasks, BlockedTasks,
+    /// InactiveMembers). Checked every hour; null when the squad is on track.
+    /// </summary>
+    public DateTime? AtRiskSinceUtc { get; set; }
+    public string? RiskReasons { get; set; }
+
     /// <summary>The seats as role and count, in the order they were written.</summary>
     public IReadOnlyDictionary<SquadRole, int> SeatCounts() => ParseSeats(Seats);
 

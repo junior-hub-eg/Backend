@@ -191,7 +191,7 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
             .Where(t => t.SprintId == sprint.Id)
             .OrderBy(t => t.SortOrder)
             .Select(t => new SprintTaskInfo(t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId,
-                t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description))
+                t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description, t.BlockedReason, t.BlockedUtc))
             .ToListAsync(cancellationToken);
 
         return new SprintInfo(sprint.Id, sprint.Name, sprint.StartDate, sprint.EndDate, tasks);

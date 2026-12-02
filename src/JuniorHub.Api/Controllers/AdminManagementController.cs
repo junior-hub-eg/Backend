@@ -115,6 +115,24 @@ public sealed class AdminManagementController : ControllerBase
         Guid id, [FromBody] UpdateSprintRequest request, [FromServices] UpdateSprintHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Clear a student's Blocked flag on a task (phase D).</summary>
+    [HttpPost("tasks/{id:guid}/unblock")]
+    public async Task<IActionResult> UnblockTask(Guid id, [FromServices] UnblockTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, asAdmin: true, cancellationToken)).ToNoContent(this);
+
+    /// <summary>Every leave request, newest first (phase D).</summary>
+    [HttpGet("leave-requests")]
+    [ProducesResponseType<IReadOnlyList<LeaveRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> LeaveRequests([FromServices] DecideLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ListAsync(asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Approve or reject any leave request, like the squad's monitor.</summary>
+    [HttpPost("leave-requests/{id:guid}/decide")]
+    [ProducesResponseType<LeaveRequestDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DecideLeave(
+        Guid id, [FromBody] DecideLeaveRequest request, [FromServices] DecideLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.DecideAsync(id, request, asAdmin: true, cancellationToken)).ToActionResult(this);
+
     /// <summary>The squad's code and design activity from GitHub and Figma (2 Dec 2026).</summary>
     [HttpGet("squads/{id:guid}/activity")]
     [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]

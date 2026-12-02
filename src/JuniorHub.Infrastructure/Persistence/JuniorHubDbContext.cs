@@ -110,6 +110,7 @@ public sealed class JuniorHubDbContext(DbContextOptions<JuniorHubDbContext> opti
     public DbSet<ProjectUseCase> ProjectUseCases => Set<ProjectUseCase>();
     public DbSet<SquadWorkLink> SquadWorkLinks => Set<SquadWorkLink>();
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<MentorSession> MentorSessions => Set<MentorSession>();
     public DbSet<SquadReview> SquadReviews => Set<SquadReview>();
     public DbSet<Sprint> Sprints => Set<Sprint>();

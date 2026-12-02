@@ -781,6 +781,18 @@ internal sealed partial class DemoSeedBuilder
                 }
             }
 
+            // One answered leave request in each running squad (phase D), from a member who is not the demo student.
+            if (!completed && squad.MonitorId is { } leaveMonitor && team.FirstOrDefault(x => x.StudentId != _seed.DemoStudentId) is { } away)
+            {
+                var start = DateOnly.FromDateTime(linkedAt).AddDays(-6);
+                var leave = new LeaveRequest(squad.Id, away.StudentId, start, start.AddDays(1), "School exams", linkedAt.AddDays(-8))
+                {
+                    Id = SeedIds.For("leave-request", squad.Id.ToString()),
+                };
+                leave.Decide(true, leaveMonitor, "Good luck in your exams!", linkedAt.AddDays(-7));
+                _seed.LeaveRequests.Add(leave);
+            }
+
             if (completed && squad.MonitorId is { } monitorId)
             {
                 _seed.SquadReviews.Add(new SquadReview(squad.Id, monitorId, ReviewDecision.Approved,

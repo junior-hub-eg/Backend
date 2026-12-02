@@ -48,6 +48,12 @@ public interface IInternsRepository
 
     Task<Sprint?> GetActiveSprintEntityAsync(Guid squadId, CancellationToken cancellationToken);
 
+    /// <summary>A task, tracked, wherever its sprint is.</summary>
+    Task<SquadTask?> FindTaskAsync(Guid taskId, CancellationToken cancellationToken);
+
+    /// <summary>The squad of a task's sprint.</summary>
+    Task<Guid?> GetTaskSquadIdAsync(Guid taskId, CancellationToken cancellationToken);
+
     /// <summary>The monitor's reviews of the squad, newest first.</summary>
     Task<IReadOnlyList<SquadReviewInfo>> GetReviewsAsync(Guid squadId, CancellationToken cancellationToken);
 
@@ -114,7 +120,14 @@ public sealed record SquadMemberInfo(Guid StudentId, string FullName, string? Ph
 
 public sealed record SprintInfo(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, IReadOnlyList<SprintTaskInfo> Tasks);
 
-public sealed record SprintTaskInfo(Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId);
+public sealed record SprintTaskInfo(
+    Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeStudentId,
+    DateTime? DueUtc = null, bool ExtensionUsed = false, string? EvidenceUrl = null, string? EvidenceImagePath = null,
+    string? ReturnComment = null, string? Description = null)
+{
+    /// <summary>Past its deadline and not yet sent to Review (see <see cref="SquadTask.IsLate"/>).</summary>
+    public bool IsLate(DateTime nowUtc) => DueUtc is { } due && nowUtc > due && Status is SquadTaskStatus.ToDo or SquadTaskStatus.InProgress;
+}
 
 public sealed record SquadStanding(Guid SquadId, string Name, int TasksDone, int TasksTotal, int Xp);
 

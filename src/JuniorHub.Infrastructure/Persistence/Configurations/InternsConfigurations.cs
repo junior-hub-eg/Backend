@@ -131,6 +131,9 @@ internal sealed class SquadTaskConfiguration : IEntityTypeConfiguration<SquadTas
     {
         builder.Property(x => x.Title).HasMaxLength(150);
         builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.EvidenceUrl).HasMaxLength(SquadTask.EvidenceUrlMaxLength);
+        builder.Property(x => x.EvidenceImagePath).HasMaxLength(300);
+        builder.Property(x => x.ReturnComment).HasMaxLength(SquadTask.ReturnCommentMaxLength);
         builder.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeStudentId);
     }
 }

@@ -59,7 +59,9 @@ public sealed class SubmitWorkHandler(
             return InternsErrors.SubmitNeedsLinks;
         var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
         var mine = sprint?.Tasks.Where(t => t.AssigneeStudentId == currentStudent.Id).ToList() ?? [];
-        if (mine.Count == 0 || mine.Any(t => t.Status != SquadTaskStatus.Done)) return InternsErrors.SubmitTasksOpen;
+        // A task locked as late (2 Dec 2026) counts as late and does not hold the submit back.
+        var lateAt = clock.GetUtcNow().UtcDateTime;
+        if (mine.Count == 0 || mine.Any(t => t.Status != SquadTaskStatus.Done && !t.IsLate(lateAt))) return InternsErrors.SubmitTasksOpen;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);
@@ -140,6 +142,13 @@ public sealed class ReviewProjectHandler(
     TimeProvider clock,
     Certificates.TrackCertificateScanner? certificates = null)
 {
+    public const string RevisionPrefix = "Changes requested: ";
+    private const int RevisionTitleMaxLength = 150;
+    public const int RevisionDays = 3;
+    private const int RevisionDescriptionMaxLength = 1000;
+
+    private static string Truncate(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
     /// <param name="round">The review round (the mentor area's review sheet); by default the next one.</param>
     /// <param name="averageScore">The average of the students' scores of the round, when they were scored.</param>
     /// <param name="submittedUtc">When the last member submitted; by default read from the members.</param>
@@ -168,6 +177,26 @@ public sealed class ReviewProjectHandler(
         {
             squad.ProjectStatus = ProjectStatus.InProgress;
             foreach (var m in members) m.SubmittedUtc = null;
+
+            // Decision of 1 Dec 2026: each member gets a revision task with the feedback, which must be Done before
+            // they submit again (submitting needs every own task Done).
+            if (await interns.GetActiveSprintEntityAsync(squad.Id, cancellationToken) is { } active)
+            {
+                var (_, total) = await interns.CountTasksAsync(active.Id, cancellationToken);
+                foreach (var (m, i) in members.Select((m, i) => (m, i)))
+                    interns.Add(new SquadTask
+                    {
+                        SprintId = active.Id,
+                        AssigneeStudentId = m.StudentId,
+                        Title = Truncate(RevisionPrefix + feedback, RevisionTitleMaxLength),
+                        Description = Truncate(feedback, RevisionDescriptionMaxLength),
+                        StoryPoints = 1,
+                        // Decision of 2 Dec 2026: the revision task is due in three days.
+                        DueUtc = SquadTask.EndOfDay(DateOnly.FromDateTime(now).AddDays(RevisionDays)),
+                        SortOrder = total + i + 1,
+                        UpdatedUtc = now,
+                    });
+            }
         }
         else
         {

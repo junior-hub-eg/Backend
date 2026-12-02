@@ -65,6 +65,26 @@ public sealed class MentorAreaController : ControllerBase
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToNoContent(this);
 
+    /// <summary>Write a task for a member of the squad, with a deadline (by default the sprint's last day).</summary>
+    [HttpPost("squads/{id:guid}/tasks")]
+    public async Task<IActionResult> AddTask(Guid id, [FromBody] MonitorTaskRequest request, [FromServices] AddMonitorTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Approve a task in Review: Done, with the student's XP.</summary>
+    [HttpPost("tasks/{id:guid}/approve")]
+    public async Task<IActionResult> ApproveTask(Guid id, [FromServices] ApproveTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Return a task in Review to In progress with what to change.</summary>
+    [HttpPost("tasks/{id:guid}/return")]
+    public async Task<IActionResult> ReturnTask(Guid id, [FromBody] ReturnTaskRequest request, [FromServices] ReturnTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Give a late task a new deadline, once.</summary>
+    [HttpPost("tasks/{id:guid}/extend")]
+    public async Task<IActionResult> ExtendTask(Guid id, [FromBody] ExtendTaskRequest request, [FromServices] ExtendTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
     [HttpPost("squads/{id:guid}/links/check")]
     [ProducesResponseType<IReadOnlyList<LinkRowDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckLinks(Guid id, [FromServices] CheckSquadLinksHandler handler, CancellationToken cancellationToken) =>

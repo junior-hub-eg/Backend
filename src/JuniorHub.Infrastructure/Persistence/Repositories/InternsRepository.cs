@@ -168,11 +168,20 @@ internal sealed class InternsRepository(JuniorHubDbContext db) : IInternsReposit
         var tasks = await db.SquadTasks.AsNoTracking()
             .Where(t => t.SprintId == sprint.Id)
             .OrderBy(t => t.SortOrder)
-            .Select(t => new SprintTaskInfo(t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId))
+            .Select(t => new SprintTaskInfo(t.Id, t.Title, t.Status, t.StoryPoints, t.AssigneeStudentId,
+                t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.Description))
             .ToListAsync(cancellationToken);
 
         return new SprintInfo(sprint.Id, sprint.Name, sprint.StartDate, sprint.EndDate, tasks);
     }
+
+    public Task<SquadTask?> FindTaskAsync(Guid taskId, CancellationToken cancellationToken) =>
+        db.SquadTasks.SingleOrDefaultAsync(t => t.Id == taskId, cancellationToken);
+
+    public async Task<Guid?> GetTaskSquadIdAsync(Guid taskId, CancellationToken cancellationToken) =>
+        await db.SquadTasks.AsNoTracking().Where(t => t.Id == taskId)
+            .Join(db.Sprints, t => t.SprintId, s => s.Id, (t, s) => (Guid?)s.SquadId)
+            .SingleOrDefaultAsync(cancellationToken);
 
     public Task<SquadTask?> GetActiveTaskAsync(Guid taskId, Guid squadId, CancellationToken cancellationToken) =>
         db.SquadTasks

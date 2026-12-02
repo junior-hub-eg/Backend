@@ -171,6 +171,12 @@ public static class DependencyInjection
         services.AddScoped<GetInternshipAccessHandler>();
         services.AddScoped<JoinSquadHandler>();
         services.AddScoped<CreateTaskHandler>();
+        services.AddScoped<SubmitTaskEvidenceHandler>();
+        services.AddScoped<OpenTaskEvidenceHandler>();
+        services.AddScoped<AddMonitorTaskHandler>();
+        services.AddScoped<ApproveTaskHandler>();
+        services.AddScoped<ReturnTaskHandler>();
+        services.AddScoped<ExtendTaskHandler>();
         services.AddScoped<GetProjectStatusHandler>();
         services.AddScoped<SubmitWorkHandler>();
         services.AddScoped<WithdrawSubmissionHandler>();

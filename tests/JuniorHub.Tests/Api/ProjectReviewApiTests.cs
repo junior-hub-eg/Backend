@@ -20,19 +20,13 @@ public sealed class ProjectReviewApiTests
     private static async Task<string> TokenAsync(HttpClient client, string email) =>
         email == ApiFactory.DemoEmail ? await client.LoginWithTrackAsync(trackCode: "FRONTEND") : await client.LoginForTokenAsync(email);
 
-    /// <summary>A link shared and every own task Done, as a member does before submitting.</summary>
-    private static async Task GetReadyAsync(HttpClient client, string token)
+    /// <summary>A link shared and every own task Done (evidence, then the monitor approves), as a member does before submitting.</summary>
+    private static async Task GetReadyAsync(ApiFactory factory, HttpClient client, string token)
     {
         (await SendAsync(client, HttpMethod.Put, "/api/v1/interns/squad/links", token,
             new { links = new[] { new { kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" } } })).EnsureSuccessStatusCode();
-        var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
-        var mine = board.GetProperty("columns").EnumerateArray().SelectMany(c => c.GetProperty("tasks").EnumerateArray())
-            .Where(t => t.GetProperty("isMine").GetBoolean()).ToList();
-        if (mine.Count == 0)
-            mine = [await (await SendAsync(client, HttpMethod.Post, "/api/v1/interns/tasks", token, new { title = "My part" })).JsonAsync()];
-        foreach (var task in mine.Where(t => t.GetProperty("status").GetString() != "Done"))
-            (await SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{task.GetProperty("id").GetGuid()}", token, new { status = "Done" }))
-                .EnsureSuccessStatusCode();
+        var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, (await InternTaskFlow.SquadAsync(client, token)).MonitorId);
+        await InternTaskFlow.FinishMyTasksAsync(client, token, monitor);
     }
 
     private static async Task<JsonElement> SubmitAsync(HttpClient client, string token)
@@ -65,7 +59,7 @@ public sealed class ProjectReviewApiTests
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
         Assert.Equal("SUBMIT_NEEDS_LINKS", (await early.JsonAsync()).GetProperty("code").GetString());
 
-        foreach (var token in tokens) await GetReadyAsync(client, token);
+        foreach (var token in tokens) await GetReadyAsync(factory, client, token);
         var first = await SubmitAsync(client, tokens[0]);
         Assert.Equal("InProgress", first.GetProperty("status").GetString());
         Assert.Equal(1, first.GetProperty("submitted").GetInt32());
@@ -93,6 +87,17 @@ public sealed class ProjectReviewApiTests
         Assert.Equal(0, seen.GetProperty("submitted").GetInt32());
         Assert.Equal("Add a README with how to run the project.", seen.GetProperty("reviews")[0].GetProperty("feedback").GetString());
 
+        // Decision of 1 Dec 2026: each member gets a revision task with the feedback, to finish before submitting again.
+        var board = await (await client.GetAsync("/api/v1/interns/tasks", tokens[1])).JsonAsync();
+        var revision = board.GetProperty("columns").EnumerateArray().SelectMany(c => c.GetProperty("tasks").EnumerateArray())
+            .Where(t => t.GetProperty("isMine").GetBoolean() && t.GetProperty("status").GetString() != "Done").ToList();
+        Assert.Single(revision);
+        Assert.Contains("Add a README", revision[0].GetProperty("title").GetString());
+        var notYet = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/project/submit", tokens[1]);
+        Assert.Equal(HttpStatusCode.Conflict, notYet.StatusCode);
+        Assert.Equal("SUBMIT_TASKS_OPEN", (await notYet.JsonAsync()).GetProperty("code").GetString());
+
+        foreach (var token in tokens) await GetReadyAsync(factory, client, token);
         foreach (var token in tokens) await SubmitAsync(client, token);
         var xpBefore = (await (await client.GetAsync("/api/v1/hub", tokens[0])).JsonAsync()).GetProperty("totalXp").GetInt32();
         var approved = await (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/review", monitor,
@@ -111,6 +116,72 @@ public sealed class ProjectReviewApiTests
         // A completed project cannot be reviewed again.
         var again = await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/review", monitor, new { decision = "Approved", feedback = "Again" });
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+
+        // Decision of 1 Dec 2026: the next project opens at once, without the new level's lessons first.
+        Assert.True(access.GetProperty("open").GetBoolean());
+        var joined = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/squad/join", tokens[0]);
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        Assert.NotEqual(squadId, (await joined.JsonAsync()).GetProperty("id").GetGuid());
+        Assert.True((await (await client.GetAsync("/api/v1/interns/access", tokens[0])).JsonAsync()).GetProperty("inSquad").GetBoolean());
+    }
+
+    [Fact]
+    public async Task The_admin_edits_the_project_only_while_it_is_in_progress()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var tokens = new List<string>();
+        foreach (var email in Members) tokens.Add(await TokenAsync(client, email));
+        var squadId = (await (await client.GetAsync("/api/v1/interns/squad", tokens[0])).JsonAsync()).GetProperty("id").GetGuid();
+        var admin = await client.AdminTokenAsync();
+
+        // In progress: the project can be edited.
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/squads/{squadId}/project", admin,
+            new { projectTitle = "Class Library App", projectDescription = "Borrow and return the class books." })).StatusCode);
+        var useCase = await (await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/use-cases", admin,
+            new { title = "Borrow a book", actor = "Student" })).JsonAsync();
+
+        foreach (var token in tokens) await GetReadyAsync(factory, client, token);
+        foreach (var token in tokens) await SubmitAsync(client, token);
+
+        // In review: the project, its use cases and the catalog project are locked; the squad name is not.
+        async Task LockedAsync(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("PROJECT_LOCKED", (await response.JsonAsync()).GetProperty("code").GetString());
+        }
+        await LockedAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/squads/{squadId}/project", admin,
+            new { projectTitle = "Something else" }));
+        await LockedAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/admin/squads/{squadId}/use-cases", admin,
+            new { title = "Return a book", actor = "Student" }));
+        await LockedAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/use-cases/{useCase.GetProperty("id").GetGuid()}", admin,
+            new { title = "Borrow two books", actor = "Student" }));
+        await LockedAsync(await SendAsync(client, HttpMethod.Delete, $"/api/v1/admin/use-cases/{useCase.GetProperty("id").GetGuid()}", admin));
+        var renamed = await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/squads/{squadId}/project", admin, new { name = "Book Keepers" });
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        var full = await (await client.GetAsync($"/api/v1/admin/squads/{squadId}/full", admin)).JsonAsync();
+        Assert.Equal("Class Library App", full.GetProperty("projectTitle").GetString());
+    }
+
+    [Fact]
+    public async Task A_squad_the_admin_creates_without_a_monitor_gets_one_at_random()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var admin = await client.AdminTokenAsync();
+        var response = await SendAsync(client, HttpMethod.Post, "/api/v1/admin/squads", admin, new
+        {
+            name = "Night Owls", projectTitle = "Homework Planner", projectDescription = "Plan the week's homework.",
+            level = "Beginner", seats = "Frontend:1,Backend:1",
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var squadId = (await response.JsonAsync()).GetProperty("id").GetGuid();
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JuniorHubDbContext>();
+        var monitorId = await db.Squads.Where(s => s.Id == squadId).Select(s => s.MonitorId).SingleAsync();
+        Assert.NotNull(monitorId);
+        Assert.True(await db.Users.AnyAsync(u => u.Id == monitorId && u.Role == JuniorHub.Domain.Enums.UserRole.Mentor));
     }
 
     [Fact]

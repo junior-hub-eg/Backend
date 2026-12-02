@@ -48,7 +48,33 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> Withdraw([FromServices] WithdrawSubmissionHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
 
-    /// <summary>Write a task for yourself in the active sprint; it starts in To Do.</summary>
+    /// <summary>Send your task to Review with the link to your work and a screenshot (multipart: url, screenshot).</summary>
+    [HttpPost("tasks/{id:guid}/evidence")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendEvidence(Guid id, [FromServices] SubmitTaskEvidenceHandler handler, CancellationToken cancellationToken)
+    {
+        var form = Request.HasFormContentType ? await Request.ReadFormAsync(cancellationToken) : null;
+        var file = form?.Files.GetFile("screenshot");
+        var upload = file is null ? null : new EvidenceUpload(file.FileName, file.Length, file.OpenReadStream);
+        return (await handler.HandleAsync(id, form?["url"].ToString(), upload, cancellationToken)).ToActionResult(this);
+    }
+
+    /// <summary>A task's screenshot, from the signed link the board gives.</summary>
+    [HttpGet("tasks/{id:guid}/evidence-image")]
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    public async Task<IActionResult> EvidenceImage(
+        Guid id, [FromQuery] long exp, [FromQuery] string? sig, [FromServices] OpenTaskEvidenceHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(id, exp, sig, cancellationToken);
+        if (!result.IsSuccess) return result.Error!.ToProblem(HttpContext);
+        Response.Headers["Cache-Control"] = "private, max-age=3600";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(result.Value.Content, result.Value.ContentType);
+    }
+
+    /// <summary>Students no longer write tasks (1 Dec 2026): 403 TASKS_BY_MENTOR.</summary>
     [HttpPost("tasks")]
     [ProducesResponseType<TaskDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateTask(

@@ -31,15 +31,13 @@ public sealed class AdminRewardsApiTests(ApiFactory factory) : IClassFixture<Api
         return db.Users.Single(u => u.Email == ApiFactory.DemoEmail).Id;
     }
 
-    /// <summary>Moves the demo student's "Build the sign-up form" task (seeded in Review) and returns the XP awarded.</summary>
-    private static async Task<int> MoveSignupTaskAsync(HttpClient client, string token, string status)
+    /// <summary>The monitor approves the demo student's "Build the sign-up form" task (seeded in Review); returns the XP awarded.</summary>
+    private static async Task<int> ApproveSignupTaskAsync(ApiFactory factory, HttpClient client, string token)
     {
-        var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
-        var taskId = board.GetProperty("columns").EnumerateArray().SelectMany(c => c.GetProperty("tasks").EnumerateArray())
+        var taskId = (await InternTaskFlow.MyTasksAsync(client, token))
             .Single(t => t.GetProperty("title").GetString() == "Build the sign-up form").GetProperty("id").GetGuid();
-        var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/interns/tasks/{taskId}") { Content = JsonContent.Create(new { status }) };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return (await OkAsync(await client.SendAsync(request))).GetProperty("xpAwarded").GetInt32();
+        var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, (await InternTaskFlow.SquadAsync(client, token)).MonitorId);
+        return (await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{taskId}/approve", monitor))).GetProperty("xpAwarded").GetInt32();
     }
 
     private static Task<HttpResponseMessage> PutRuleAsync(HttpClient client, string admin, string reason, int points, int? dailyLimit = null, bool isActive = true) =>
@@ -73,7 +71,7 @@ public sealed class AdminRewardsApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(35, updated.GetProperty("points").GetInt32());
 
         var student = await client.LoginWithTrackAsync();
-        Assert.Equal(35, await MoveSignupTaskAsync(client, student, "Done"));
+        Assert.Equal(35, await ApproveSignupTaskAsync(own, client, student));
 
         var ledger = await OkAsync(await client.GetAsync($"/api/v1/admin/rewards/ledger?studentId={DemoStudentId(own)}&reason=TaskDone&pageSize=1", admin));
         var newest = ledger.GetProperty("items")[0];
@@ -91,7 +89,7 @@ public sealed class AdminRewardsApiTests(ApiFactory factory) : IClassFixture<Api
 
         var student = await client.LoginWithTrackAsync();
         var before = (await (await client.GetAsync("/api/v1/hub", student)).JsonAsync()).GetProperty("totalXp").GetInt32();
-        Assert.Equal(0, await MoveSignupTaskAsync(client, student, "Done"));
+        Assert.Equal(0, await ApproveSignupTaskAsync(own, client, student));
         var after = (await (await client.GetAsync("/api/v1/hub", student)).JsonAsync()).GetProperty("totalXp").GetInt32();
         Assert.Equal(before, after);
     }
@@ -125,12 +123,16 @@ public sealed class AdminRewardsApiTests(ApiFactory factory) : IClassFixture<Api
             today = 1;
         }
         var student = await client.LoginWithTrackAsync();
-        Assert.Equal(0, await MoveSignupTaskAsync(client, student, "Done"));
+        Assert.Equal(0, await ApproveSignupTaskAsync(own, client, student));
 
-        // One more allowed: the same task, moved back and to Done again, now earns its XP (it was never awarded).
+        // One more allowed: the next approved task earns its XP.
         await OkAsync(await PutRuleAsync(client, admin, "TaskDone", 20, dailyLimit: today + 1));
-        await MoveSignupTaskAsync(client, student, "Review");
-        Assert.Equal(20, await MoveSignupTaskAsync(client, student, "Done"));
+        var (squadId, me, monitorId) = await InternTaskFlow.SquadAsync(client, student);
+        var monitor = await InternTaskFlow.MonitorTokenAsync(own, client, monitorId);
+        var next = (await (await InternTaskFlow.AddTaskAsync(client, monitor, squadId, me, "Polish the form")).JsonAsync()).GetProperty("id").GetGuid();
+        (await InternTaskFlow.EvidenceAsync(client, student, next, "https://github.com/x/y/pull/9")).EnsureSuccessStatusCode();
+        var approved = await OkAsync(await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{next}/approve", monitor));
+        Assert.Equal(20, approved.GetProperty("xpAwarded").GetInt32());
     }
 
     [Fact]

@@ -50,9 +50,10 @@ public sealed class LiveUpdatesApiTests
         var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
         var taskId = board.GetProperty("columns").EnumerateArray().SelectMany(c => c.GetProperty("tasks").EnumerateArray())
             .Single(t => t.GetProperty("title").GetString() == "Build the sign-up form").GetProperty("id").GetGuid();
-        var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/interns/tasks/{taskId}") { Content = JsonContent.Create(new { status = "Done" }) };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(request)).StatusCode);
+        // The monitor approves it (1 Dec 2026).
+        var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, (await InternTaskFlow.SquadAsync(client, token)).MonitorId);
+        Assert.Equal(HttpStatusCode.OK,
+            (await TracksApiTests.SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{taskId}/approve", monitor)).StatusCode);
 
         var update = await squadTask.Task.WaitAsync(Within);
         Assert.Equal(taskId, update.GetProperty("taskId").GetGuid());

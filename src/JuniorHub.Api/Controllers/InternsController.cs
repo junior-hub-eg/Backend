@@ -122,6 +122,31 @@ public sealed class InternsController : ControllerBase
     public async Task<IActionResult> CancelLeave(Guid id, [FromServices] StudentLeaveHandler handler, CancellationToken cancellationToken) =>
         (await handler.CancelAsync(id, cancellationToken)).ToNoContent(this);
 
+    /// <summary>The squad's demo video and who added it (phase E).</summary>
+    [HttpGet("project/demo")]
+    [ProducesResponseType<DemoVideoDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Demo([FromServices] DemoVideoHandler handler, CancellationToken cancellationToken) =>
+        (await handler.GetAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Add or change the squad's demo video (a https link) while the project is in progress; needed before anyone submits.</summary>
+    [HttpPut("project/demo")]
+    [ProducesResponseType<DemoVideoDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetDemo([FromBody] SetDemoVideoRequest request, [FromServices] DemoVideoHandler handler, CancellationToken cancellationToken) =>
+        (await handler.SetAsync(request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Your teammates and your own evaluation of each (optional, anonymous: only the monitor and the admin see them).</summary>
+    [HttpGet("peer-reviews")]
+    [ProducesResponseType<IReadOnlyList<MyPeerReviewDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> PeerReviews([FromServices] StudentPeerReviewHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ListAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Rate a teammate from 1 to 5 on teamwork, communication and delivery, with an optional comment; until you submit.</summary>
+    [HttpPut("peer-reviews/{studentId:guid}")]
+    [ProducesResponseType<MyPeerReviewDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RatePeer(
+        Guid studentId, [FromBody] RatePeerRequest request, [FromServices] StudentPeerReviewHandler handler, CancellationToken cancellationToken) =>
+        (await handler.RateAsync(studentId, request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The squad's code and design activity from GitHub and Figma, with your XP from it today and the daily most.</summary>
     [HttpGet("squad/activity")]
     [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]

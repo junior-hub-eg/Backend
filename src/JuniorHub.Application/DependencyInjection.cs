@@ -192,6 +192,12 @@ public static class DependencyInjection
         services.AddScoped<UnblockTaskHandler>();
         services.AddScoped<StudentLeaveHandler>();
         services.AddScoped<DecideLeaveHandler>();
+        services.AddScoped<DemoVideoHandler>();
+        services.AddScoped<StudentPeerReviewHandler>();
+        services.AddScoped<SubmissionExtrasHandler>();
+        services.AddScoped<StudentPortfolioHandler>();
+        services.AddScoped<PublicPortfolioHandler>();
+        services.AddScoped<SquadsReportHandler>();
         services.AddScoped<GetWorkActivityHandler>();
         services.AddScoped<GetProjectLinksHandler>();
         services.AddScoped<SaveProjectLinksHandler>();

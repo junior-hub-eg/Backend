@@ -120,6 +120,18 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> UnblockTask(Guid id, [FromServices] UnblockTaskHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, asAdmin: true, cancellationToken)).ToNoContent(this);
 
+    /// <summary>The squad's demo video and its members' anonymous peer evaluations, averaged (phase E).</summary>
+    [HttpGet("squads/{id:guid}/submission")]
+    [ProducesResponseType<SubmissionExtrasDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submission(Guid id, [FromServices] SubmissionExtrasHandler handler, CancellationToken cancellationToken) =>
+        (await handler.GetAsync(id, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every squad with its progress, late and blocked tasks, risk, demo, peer evaluations and reviews (phase E).</summary>
+    [HttpGet("reports/squads")]
+    [ProducesResponseType<IReadOnlyList<SquadReportRowDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadsReport([FromServices] SquadsReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
     /// <summary>Every leave request, newest first (phase D).</summary>
     [HttpGet("leave-requests")]
     [ProducesResponseType<IReadOnlyList<LeaveRequestDto>>(StatusCodes.Status200OK)]

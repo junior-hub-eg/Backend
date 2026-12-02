@@ -753,6 +753,44 @@ internal sealed partial class DemoSeedBuilder
         "Well done. You split the work fairly and helped each other when someone was stuck. Add a few more tests next time so changes stay safe.",
     ];
 
+    private static readonly string[] PeerComments =
+    [
+        "Always answered in the chat and helped me when I was stuck.",
+        "Finished every task early and explained the code to us.",
+        "Good ideas for the design. Could share updates more often.",
+        "Kind and patient. Sometimes late with the tasks.",
+    ];
+
+    /// <summary>
+    /// Phase E (3 Dec 2026): the demo video of the squads that submitted or finished, and their members' anonymous peer
+    /// evaluations. Running squads have none yet, so their members can be shown rating.
+    /// </summary>
+    private void AddDemoAndPeerReviews(Squad squad, List<SquadMember> team, DateTime at, int index)
+    {
+        var submitted = squad.ProjectStatus is ProjectStatus.Completed or ProjectStatus.InReview;
+        if (submitted && team.Count > 0)
+        {
+            var status = squad.ProjectStatus;
+            squad.ProjectStatus = ProjectStatus.InProgress;
+            squad.SetDemoVideo($"https://youtu.be/jh-demo-{index + 1:00}", team[0].StudentId, at.AddHours(-3));
+            squad.ProjectStatus = status;
+        }
+
+        if (!submitted) return;
+        foreach (var (reviewer, r) in team.Select((x, i) => (x, i)))
+            foreach (var (mate, m) in team.Select((x, i) => (x, i)).Where(x => x.x.StudentId != reviewer.StudentId))
+            {
+                var review = new PeerReview(squad.Id, reviewer.StudentId, mate.StudentId, at.AddHours(-4))
+                {
+                    Id = SeedIds.For("peer-review", $"{squad.Id}/{reviewer.StudentId}/{mate.StudentId}"),
+                };
+                var seed = index + r + m;
+                review.Rate(3 + seed % 3, 3 + (seed + 1) % 3, 2 + (seed + 2) % 4,
+                    seed % 2 == 0 ? PeerComments[seed % PeerComments.Length] : null, at.AddHours(-4));
+                _seed.PeerReviews.Add(review);
+            }
+    }
+
     /// <summary>
     /// The monitor's approval and the members' work links for the completed projects, and links from most members of the
     /// running squads. The demo student and the last member of each running squad have none, so Paste Your Links can be shown.
@@ -792,6 +830,8 @@ internal sealed partial class DemoSeedBuilder
                 leave.Decide(true, leaveMonitor, "Good luck in your exams!", linkedAt.AddDays(-7));
                 _seed.LeaveRequests.Add(leave);
             }
+
+            AddDemoAndPeerReviews(squad, team, linkedAt, index);
 
             if (completed && squad.MonitorId is { } monitorId)
             {

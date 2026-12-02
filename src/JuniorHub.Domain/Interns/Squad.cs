@@ -57,6 +57,28 @@ public sealed class Squad : Entity
     public DateTime? AtRiskSinceUtc { get; set; }
     public string? RiskReasons { get; set; }
 
+    public const int DemoVideoUrlMaxLength = 500;
+
+    /// <summary>
+    /// The squad's demo video (phase E, 3 Dec 2026): a https link any member adds while the project is in progress. No one
+    /// submits before it is there; the monitor watches it in the review and it shows on the members' portfolios.
+    /// </summary>
+    public string? DemoVideoUrl { get; private set; }
+    public Guid? DemoVideoById { get; private set; }
+    public DateTime? DemoVideoUtc { get; private set; }
+
+    public void SetDemoVideo(string url, Guid studentId, DateTime nowUtc)
+    {
+        if (ProjectStatus != ProjectStatus.InProgress)
+            throw new DomainException("PROJECT_NOT_IN_PROGRESS", "The demo can only change while the project is in progress.");
+        if (!IsValidDemoUrl(url)) throw new DomainException("INVALID_DEMO_URL", "Give a https link to the demo video.");
+        (DemoVideoUrl, DemoVideoById, DemoVideoUtc) = (url.Trim(), studentId, nowUtc);
+    }
+
+    public static bool IsValidDemoUrl(string? url) =>
+        url?.Trim() is { Length: > 0 and <= DemoVideoUrlMaxLength } u
+        && Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host.Contains('.');
+
     /// <summary>The seats as role and count, in the order they were written.</summary>
     public IReadOnlyDictionary<SquadRole, int> SeatCounts() => ParseSeats(Seats);
 

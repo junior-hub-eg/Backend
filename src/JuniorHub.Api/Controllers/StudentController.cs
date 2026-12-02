@@ -35,6 +35,21 @@ public sealed class StudentController : ControllerBase
         [FromBody] SaveStudentAccountsRequest request, [FromServices] SaveStudentAccountsHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Your public portfolio (phase E): off until you turn it on; then anyone with its secret link sees it.</summary>
+    [AllowWithoutTrack]
+    [HttpGet("student/portfolio")]
+    [ProducesResponseType<PortfolioSettingsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Portfolio([FromServices] StudentPortfolioHandler handler, CancellationToken cancellationToken) =>
+        (await handler.GetAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Turn the public portfolio on or off. Its link stays the same when turned back on.</summary>
+    [AllowWithoutTrack]
+    [HttpPut("student/portfolio")]
+    [ProducesResponseType<PortfolioSettingsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetPortfolio(
+        [FromBody] SetPortfolioRequest request, [FromServices] StudentPortfolioHandler handler, CancellationToken cancellationToken) =>
+        (await handler.SetAsync(request, cancellationToken)).ToActionResult(this);
+
     /// <summary>Choose a cartoon avatar: "{character}-{emotion}", e.g. "girl-1-strong" (boy-1..4, girl-1..4; smile, happy, laughs, good, ok, in-love, reading, thinking, listening, texting, strong, surprised, neutral, sad, scared, crying).</summary>
     [AllowWithoutTrack]
     [HttpPut("me/avatar")]

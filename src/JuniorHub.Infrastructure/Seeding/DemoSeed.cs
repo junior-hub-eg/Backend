@@ -58,6 +58,7 @@ internal sealed class DemoSeed
     public List<SquadWorkLink> SquadWorkLinks { get; } = [];
     public List<ProjectActivity> ProjectActivities { get; } = [];
     public List<LeaveRequest> LeaveRequests { get; } = [];
+    public List<PeerReview> PeerReviews { get; } = [];
     public List<SquadReview> SquadReviews { get; } = [];
     public List<MentorSession> MentorSessions { get; } = [];
     public List<JobApplication> JobApplications { get; } = [];
@@ -77,7 +78,7 @@ internal sealed class DemoSeed
             Sprints, SquadTasks, DiscoveryInterviews, DiscoveryInterviews.SelectMany(i => i.Answers),
             DiscoveryInterviews.SelectMany(i => i.Recommendations), StudentTracks, TrackVideoViews, TrackQuizAttempts,
             LessonProgress, LevelExamAttempts, StudentBadges, MentorAssignments, XpTransactions, ActivityEvents,
-            SquadWorkLinks, ProjectActivities, LeaveRequests, SquadReviews, MentorSessions, JobApplications, JobApplications.SelectMany(a => a.Attempts),
+            SquadWorkLinks, ProjectActivities, LeaveRequests, PeerReviews, SquadReviews, MentorSessions, JobApplications, JobApplications.SelectMany(a => a.Attempts),
             JobApplications.SelectMany(a => a.Attempts).Where(t => t.Certificate is not null).Select(t => t.Certificate!),
             ProjectDeliverables, StudentReviews, SquadDelays, SquadChatMessages,
         }.SelectMany(rows => rows);

@@ -68,6 +68,10 @@ internal static class InternTaskFlow
             (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{id}/approve", monitor)).EnsureSuccessStatusCode();
         }
     }
+
+    /// <summary>The squad's demo video (phase E, 3 Dec 2026), needed before anyone submits.</summary>
+    public static async Task AddDemoAsync(HttpClient client, string token, string url = "https://youtu.be/demo-123") =>
+        (await SendAsync(client, HttpMethod.Put, "/api/v1/interns/project/demo", token, new { url })).EnsureSuccessStatusCode();
 }
 
 /// <summary>
@@ -223,6 +227,7 @@ public sealed class TaskWorkflowApiTests
                 (await InternTaskFlow.EvidenceAsync(client, student, taskId, "https://github.com/x/y/pull/5")).EnsureSuccessStatusCode();
             (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{taskId}/approve", monitor)).EnsureSuccessStatusCode();
         }
+        await InternTaskFlow.AddDemoAsync(client, student);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, "/api/v1/interns/project/submit", student)).StatusCode);
     }
 
@@ -236,6 +241,7 @@ public sealed class TaskWorkflowApiTests
         foreach (var email in members.Skip(1)) tokens.Add(await client.LoginForTokenAsync(email));
         var (squadId, _, monitorId) = await InternTaskFlow.SquadAsync(client, tokens[0]);
         var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, monitorId);
+        await InternTaskFlow.AddDemoAsync(client, tokens[0]);
 
         foreach (var token in tokens)
         {

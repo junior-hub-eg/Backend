@@ -61,6 +61,8 @@ public sealed class SubmitWorkHandler(
         // A task locked as late (2 Dec 2026) counts as late and does not hold the submit back.
         var lateAt = clock.GetUtcNow().UtcDateTime;
         if (mine.Count == 0 || mine.Any(t => t.Status != SquadTaskStatus.Done && !t.IsLate(lateAt))) return InternsErrors.SubmitTasksOpen;
+        // Phase E (3 Dec 2026): the squad's demo video comes first.
+        if (squad.DemoVideoUrl is null) return SubmissionErrors.DemoMissing;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);

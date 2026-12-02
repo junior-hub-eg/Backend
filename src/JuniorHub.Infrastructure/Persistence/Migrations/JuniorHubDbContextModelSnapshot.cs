@@ -538,6 +538,53 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.ToTable("LeaveRequests", "jh");
                 });
 
+            modelBuilder.Entity("JuniorHub.Domain.Interns.PeerReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Communication")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Delivery")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RevieweeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Teamwork")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevieweeId");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.HasIndex("SquadId", "RevieweeId");
+
+                    b.HasIndex("SquadId", "ReviewerId", "RevieweeId")
+                        .IsUnique();
+
+                    b.ToTable("PeerReviews", "jh");
+                });
+
             modelBuilder.Entity("JuniorHub.Domain.Interns.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -894,6 +941,16 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("CompletedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DemoVideoById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DemoVideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("DemoVideoUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Goals")
@@ -2600,6 +2657,13 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("PortfolioPublic")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PortfolioSlug")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<Guid?>("SchoolId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2615,6 +2679,10 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ActiveTrackId");
+
+                    b.HasIndex("PortfolioSlug")
+                        .IsUnique()
+                        .HasFilter("[PortfolioSlug] IS NOT NULL");
 
                     b.HasIndex("SchoolId");
 
@@ -4825,6 +4893,27 @@ namespace JuniorHub.Infrastructure.Persistence.Migrations
                     b.HasOne("JuniorHub.Domain.People.Student", null)
                         .WithMany()
                         .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JuniorHub.Domain.Interns.PeerReview", b =>
+                {
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("RevieweeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.People.Student", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JuniorHub.Domain.Interns.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

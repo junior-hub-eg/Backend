@@ -204,6 +204,7 @@ public sealed class ProjectAccessApiTests
         (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/squads/{squadId}/links", admin,
             new { links = new[] { new { studentId = me, kind = "GitHub", url = "https://github.com/junior-hub-eg/demo" } } })).EnsureSuccessStatusCode();
 
+        await InternTaskFlow.AddDemoAsync(client, tokens[0]);
         foreach (var token in tokens)
         {
             await InternTaskFlow.FinishMyTasksAsync(client, token, monitor);

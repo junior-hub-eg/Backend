@@ -18,6 +18,7 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.Property(x => x.ProjectDescription).HasMaxLength(1000);
         builder.Property(x => x.Seats).HasMaxLength(200);
         builder.Property(x => x.RiskReasons).HasMaxLength(200);
+        builder.Property(x => x.DemoVideoUrl).HasMaxLength(Squad.DemoVideoUrlMaxLength);
         builder.Property(x => x.Goals).HasMaxLength(2000);
         builder.Property(x => x.TechStack).HasMaxLength(300);
 
@@ -125,6 +126,20 @@ internal sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<Leave
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(x => new { x.StudentId, x.StartDate });
         builder.HasIndex(x => new { x.SquadId, x.Status });
+    }
+}
+
+internal sealed class PeerReviewConfiguration : IEntityTypeConfiguration<PeerReview>
+{
+    public void Configure(EntityTypeBuilder<PeerReview> builder)
+    {
+        builder.Property(x => x.Comment).HasMaxLength(PeerReview.CommentMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.RevieweeId).OnDelete(DeleteBehavior.NoAction);
+        // One evaluation per reviewer and teammate in a squad; a change updates it.
+        builder.HasIndex(x => new { x.SquadId, x.ReviewerId, x.RevieweeId }).IsUnique();
+        builder.HasIndex(x => new { x.SquadId, x.RevieweeId });
     }
 }
 

@@ -76,6 +76,21 @@ public sealed class Student : Entity
 
     public void SetAccounts(string? githubUsername, string? figmaEmail) => (GithubUsername, FigmaEmail) = (githubUsername, figmaEmail);
 
+    public const int PortfolioSlugLength = 16;
+
+    /// <summary>
+    /// The public portfolio (phase E, 3 Dec 2026): off until the student turns it on. The link holds a random slug, made the
+    /// first time and kept, so turning it back on revives the same link. It never shows the school, class or e-mail.
+    /// </summary>
+    public bool PortfolioPublic { get; private set; }
+    public string? PortfolioSlug { get; private set; }
+
+    public void SetPortfolio(bool isPublic, Func<string> newSlug)
+    {
+        PortfolioPublic = isPublic;
+        if (isPublic) PortfolioSlug ??= newSlug();
+    }
+
     /// <summary>
     /// Creates the XP transaction and adds its points in one step, so TotalXp stays equal to the
     /// sum of transactions (DR-12). "Once per source" is enforced by the unique index (DR-04).

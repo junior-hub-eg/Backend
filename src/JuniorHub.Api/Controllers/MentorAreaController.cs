@@ -90,6 +90,12 @@ public sealed class MentorAreaController : ControllerBase
     public async Task<IActionResult> UnblockTask(Guid id, [FromServices] UnblockTaskHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, asAdmin: false, cancellationToken)).ToNoContent(this);
 
+    /// <summary>The squad's demo video and its members' anonymous peer evaluations, averaged (phase E).</summary>
+    [HttpGet("squads/{id:guid}/submission")]
+    [ProducesResponseType<SubmissionExtrasDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submission(Guid id, [FromServices] SubmissionExtrasHandler handler, CancellationToken cancellationToken) =>
+        (await handler.GetAsync(id, asAdmin: false, cancellationToken)).ToActionResult(this);
+
     /// <summary>The leave requests of your squads' students, newest first (phase D).</summary>
     [HttpGet("leave-requests")]
     [ProducesResponseType<IReadOnlyList<LeaveRequestDto>>(StatusCodes.Status200OK)]

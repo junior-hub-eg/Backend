@@ -58,6 +58,7 @@ public sealed class ProjectReviewApiTests
         Assert.Equal("SUBMIT_TASKS_OPEN", (await early.JsonAsync()).GetProperty("code").GetString());
 
         foreach (var token in tokens) await GetReadyAsync(factory, client, token);
+        await InternTaskFlow.AddDemoAsync(client, tokens[0]);
         var first = await SubmitAsync(client, tokens[0]);
         Assert.Equal("InProgress", first.GetProperty("status").GetString());
         Assert.Equal(1, first.GetProperty("submitted").GetInt32());
@@ -141,6 +142,7 @@ public sealed class ProjectReviewApiTests
             new { title = "Borrow a book", actor = "Student" })).JsonAsync();
 
         foreach (var token in tokens) await GetReadyAsync(factory, client, token);
+        await InternTaskFlow.AddDemoAsync(client, tokens[0]);
         foreach (var token in tokens) await SubmitAsync(client, token);
 
         // In review: the project, its use cases and the catalog project are locked; the squad name is not.

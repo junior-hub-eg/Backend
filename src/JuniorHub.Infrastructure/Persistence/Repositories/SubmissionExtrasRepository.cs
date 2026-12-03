@@ -21,6 +21,10 @@ internal sealed class SubmissionExtrasRepository(JuniorHubDbContext db) : ISubmi
         var rows = await (
             from m in db.SquadMembers.AsNoTracking()
             where m.SquadId == squadId
+            join sq in db.Squads on m.SquadId equals sq.Id
+            // Only the squad's members: someone the admin moved out is not evaluated (3 Dec 2026). When the project is
+            // approved every member "leaves" at that moment, so a finished squad keeps those who saw it through.
+            where m.LeftUtc == null || (sq.CompletedUtc != null && m.LeftUtc >= sq.CompletedUtc)
             join st in db.Students on m.StudentId equals st.Id
             join u in db.Users on st.Id equals u.Id
             orderby m.JoinedUtc

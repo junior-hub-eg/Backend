@@ -88,7 +88,7 @@ public sealed class ImportSquadTasksHandler(
             if (who.Length > 0)
             {
                 member = Match(members, who);
-                if (member is null) errors.Add($"No member of this squad is called \"{who}\".");
+                if (member is null) errors.Add("No member of this squad has this name or e-mail.");
             }
 
             var rowPoints = 1;
@@ -109,7 +109,7 @@ public sealed class ImportSquadTasksHandler(
                     due = day;
                     if (day < today) errors.Add("The deadline has passed.");
                 }
-                else errors.Add($"Write the deadline as 2026-12-10 (\"{dueText}\").");
+                else errors.Add("Write the deadline as 2026-12-10.");
             }
 
             rows.Add(new TaskImportRowDto(line, rowTitle, rowDescription.Length == 0 ? null : rowDescription, member?.StudentId,

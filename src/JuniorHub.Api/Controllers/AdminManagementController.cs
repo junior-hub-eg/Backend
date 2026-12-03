@@ -89,6 +89,15 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> CompleteSprint(Guid id, [FromServices] CompleteSquadSprintHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
+    /// <summary>
+    /// "Finish project": the squad is done early, so no new sprint; the project goes straight to review (3 Dec 2026).
+    /// 409 PROJECT_NOT_IN_PROGRESS when it is already in review or completed.
+    /// </summary>
+    [HttpPost("squads/{id:guid}/finish")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> FinishProject(Guid id, [FromServices] FinishSquadProjectHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
     /// <summary>Edits or reassigns any task (decision of 2 Dec 2026: the admin controls everything in a squad).</summary>
     [HttpPut("tasks/{id:guid}")]
     [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]

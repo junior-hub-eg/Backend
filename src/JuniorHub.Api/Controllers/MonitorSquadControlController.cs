@@ -53,6 +53,13 @@ public sealed class MonitorSquadControlController(MonitorSquadGuard guard) : Con
         GuardedAsync(guard.CheckSquadAsync(id, cancellationToken),
             () => TaskSheetUpload.ImportAsync(this, id, save, handler, cancellationToken));
 
+    /// <summary>"Finish project", as the admin does: no new sprint, the project goes straight to review.</summary>
+    [HttpPost("squads/{id:guid}/finish")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public Task<IActionResult> FinishProject(Guid id, [FromServices] FinishSquadProjectHandler handler, CancellationToken cancellationToken) =>
+        GuardedAsync(guard.CheckSquadAsync(id, cancellationToken),
+            async () => (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this));
+
     [HttpPut("use-cases/{id:guid}")]
     [ProducesResponseType<UseCaseDto>(StatusCodes.Status200OK)]
     public Task<IActionResult> UpdateUseCase(

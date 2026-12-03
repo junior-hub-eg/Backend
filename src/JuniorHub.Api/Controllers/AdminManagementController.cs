@@ -143,6 +143,16 @@ public sealed class AdminManagementController : ControllerBase
     public async Task<IActionResult> SprintReport(Guid id, Guid sprintId, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
         (await handler.SprintAsync(id, sprintId, asAdmin: true, cancellationToken)).ToActionResult(this);
 
+    /// <summary>
+    /// Approves a submitted project (Completed) or sends it back with changes, as the squad's mentor does (3 Dec 2026).
+    /// 409 PROJECT_NOT_IN_REVIEW until every member submitted.
+    /// </summary>
+    [HttpPost("squads/{id:guid}/review")]
+    [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReviewProject(
+        Guid id, [FromBody] ReviewProjectRequest request, [FromServices] AdminReviewProjectHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
     /// <summary>The squad's demo video and its members' anonymous peer evaluations, averaged (phase E).</summary>
     [HttpGet("squads/{id:guid}/submission")]
     [ProducesResponseType<SubmissionExtrasDto>(StatusCodes.Status200OK)]

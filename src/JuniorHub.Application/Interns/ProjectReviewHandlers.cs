@@ -156,10 +156,12 @@ public sealed class ReviewProjectHandler(
     /// <param name="submittedUtc">When the last member submitted; by default read from the members.</param>
     public async Task<Result<ProjectStatusDto>> HandleAsync(
         Guid squadId, ReviewProjectRequest request, CancellationToken cancellationToken, int? round = null, decimal? averageScore = null,
-        DateTime? submittedUtc = null)
+        DateTime? submittedUtc = null, bool asAdmin = false)
     {
         var info = await interns.GetSquadByIdAsync(squadId, cancellationToken);
-        if (info is null || info.Monitor?.Id != currentMentor.Id) return InternsErrors.NotYourSquad;
+        if (info is null || (!asAdmin && info.Monitor?.Id != currentMentor.Id)) return InternsErrors.NotYourSquad;
+        // 3 Dec 2026: the admin may decide too; the review stays the squad's mentor's round.
+        if ((asAdmin ? info.Monitor?.Id : currentMentor.Id) is not { } reviewerId) return InternsErrors.NoMonitorToReview;
         if (request.Decision is not { } decision) return InternsErrors.ReviewInvalid;
         var feedback = request.Feedback?.Trim() ?? "";
         if (feedback.Length is 0 or > SquadReview.FeedbackMaxLength) return InternsErrors.ReviewInvalid;
@@ -168,7 +170,7 @@ public sealed class ReviewProjectHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);
-        interns.Add(new SquadReview(squad.Id, currentMentor.Id, decision, feedback, now)
+        interns.Add(new SquadReview(squad.Id, reviewerId, decision, feedback, now)
         {
             Round = round ?? (await interns.GetReviewsAsync(squad.Id, cancellationToken)).Count + 1,
             AverageScore = averageScore,
@@ -257,3 +259,31 @@ public sealed record MonitoredMemberDto(
     IReadOnlyList<MonitoredTaskDto> Tasks);
 
 public sealed record MonitoredTaskDto(string Title, string Status, int StoryPoints);
+
+/// <summary>
+/// 3 Dec 2026: the admin approves a submitted project, or sends it back with changes, as the squad's mentor does. The
+/// students and the mentor are told the admin decided.
+/// </summary>
+public sealed class AdminReviewProjectHandler(ReviewProjectHandler review, IInternsRepository interns, Platform.NotificationService notifications)
+{
+    public async Task<Result<ProjectStatusDto>> HandleAsync(Guid squadId, ReviewProjectRequest request, CancellationToken cancellationToken)
+    {
+        var info = await interns.GetSquadByIdAsync(squadId, cancellationToken);
+        if (info is null) return InternsErrors.NotYourSquad;
+        var members = info.Members.Select(m => m.StudentId).ToList();
+        var result = await review.HandleAsync(squadId, request, cancellationToken, asAdmin: true);
+        if (!result.IsSuccess) return result;
+
+        var approved = request.Decision == ReviewDecision.Approved;
+        foreach (var studentId in members)
+            await notifications.SendAsync(studentId, NotificationType.ProjectReviewed, "/learner/internship", info.Name,
+                approved ? $"الأدمن وافق على مشروع {info.ProjectTitle}." : $"الأدمن طلب تعديلات على مشروع {info.ProjectTitle}.",
+                approved ? $"The admin approved {info.ProjectTitle}." : $"The admin asked for changes to {info.ProjectTitle}.", cancellationToken);
+        if (info.Monitor?.Id is { } monitorId)
+            await notifications.SendAsync(monitorId, NotificationType.ProjectReviewed, $"/mentor/squads/{squadId}", info.Name,
+                approved ? $"الأدمن وافق على مشروع {info.ProjectTitle} لفريق {info.Name}." : $"الأدمن طلب تعديلات على مشروع {info.ProjectTitle} لفريق {info.Name}.",
+                approved ? $"The admin approved {info.ProjectTitle} of {info.Name}." : $"The admin asked for changes to {info.ProjectTitle} of {info.Name}.",
+                cancellationToken);
+        return result;
+    }
+}

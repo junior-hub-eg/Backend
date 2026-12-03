@@ -53,7 +53,7 @@ public sealed class MentorSquadControlApiTests
             new { title = "Return a book", actor = "Student", description = "A student returns a book.", role = "Backend" }))).GetProperty("title").GetString());
 
         (await InternTaskFlow.AddTaskAsync(client, monitor, squadId, me, "Draft the shelves page")).EnsureSuccessStatusCode();
-        var full = await OkAsync(await client.GetAsync($"/api/v1/admin/squads/{squadId}/full", await client.AdminTokenAsync()));
+        var full = await OkAsync(await client.GetAsync($"/api/v1/monitor/squads/{squadId}/full", monitor));
         var taskId = full.GetProperty("tasks").EnumerateArray().Single(t => t.GetProperty("title").GetString() == "Draft the shelves page").GetProperty("id").GetGuid();
         var edited = await OkAsync(await SendAsync(client, HttpMethod.Put, $"/api/v1/monitor/tasks/{taskId}", monitor, new { title = "Build the shelves page", storyPoints = 5 }));
         Assert.Contains(edited.GetProperty("tasks").EnumerateArray(), t => t.GetProperty("title").GetString() == "Build the shelves page");
@@ -72,6 +72,7 @@ public sealed class MentorSquadControlApiTests
                      (HttpMethod.Put, $"/api/v1/monitor/sprints/{sprint.GetProperty("id").GetGuid()}", new { name = "Taken" }),
                      (HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/sprints/complete", null),
                      (HttpMethod.Get, $"/api/v1/monitor/squads/{squadId}/links", null),
+                     (HttpMethod.Get, $"/api/v1/monitor/squads/{squadId}/full", null),
                      (HttpMethod.Delete, $"/api/v1/monitor/squads/{squadId}/students/{me}", null),
                  })
         {

@@ -23,6 +23,13 @@ public sealed class MonitorSquadControlController(MonitorSquadGuard guard) : Con
     private async Task<IActionResult> GuardedAsync(Task<Error?> check, Func<Task<IActionResult>> action) =>
         await check is { } refused ? refused.ToProblem(HttpContext) : await action();
 
+    /// <summary>The squad as the admin sees it (sprints, tasks and use cases with their ids), for the mentor's edit forms.</summary>
+    [HttpGet("squads/{id:guid}/full")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Full(Guid id, [FromServices] GetAdminSquadDetailHandler handler, CancellationToken cancellationToken) =>
+        GuardedAsync(guard.CheckSquadAsync(id, cancellationToken),
+            async () => (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this));
+
     /// <summary>Edits the squad's name, project title and description (null keeps a field).</summary>
     [HttpPut("squads/{id:guid}/project")]
     [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]

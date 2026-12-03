@@ -25,6 +25,8 @@ public interface IAdminSquadsRepository
     /// <summary>Tracked.</summary>
     Task<Sprint?> FindSprintAsync(Guid sprintId, CancellationToken cancellationToken);
     Task<bool> StudentExistsAsync(Guid studentId, CancellationToken cancellationToken);
+    /// <summary>The squad's current members, with their e-mails, for a task sheet.</summary>
+    Task<IReadOnlyList<SheetMember>> GetSheetMembersAsync(Guid squadId, CancellationToken cancellationToken);
     void Add(object entity);
     void Remove(object entity);
 }

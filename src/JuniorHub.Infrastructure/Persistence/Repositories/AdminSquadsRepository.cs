@@ -101,6 +101,15 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSign
     public Task<Sprint?> FindActiveSprintAsync(Guid squadId, CancellationToken cancellationToken) =>
         db.Sprints.Include(p => p.Tasks).FirstOrDefaultAsync(p => p.SquadId == squadId && p.Status == SprintStatus.Active, cancellationToken);
 
+    public async Task<IReadOnlyList<SheetMember>> GetSheetMembersAsync(Guid squadId, CancellationToken cancellationToken) =>
+        await (
+            from m in db.SquadMembers.AsNoTracking()
+            where m.SquadId == squadId && m.LeftUtc == null
+            join u in db.Users on m.StudentId equals u.Id
+            orderby m.JoinedUtc
+            select new SheetMember(m.StudentId, u.FullName, u.Email, m.Role))
+            .ToListAsync(cancellationToken);
+
     public Task<int> CountSprintsAsync(Guid squadId, CancellationToken cancellationToken) =>
         db.Sprints.CountAsync(p => p.SquadId == squadId, cancellationToken);
 

@@ -140,25 +140,27 @@ public sealed class SearchMentorAreaHandler(ICurrentMentor currentMentor, IMento
 }
 
 /// <summary>One monitored squad in full (M3).</summary>
-public sealed class GetMentorSquadDetailHandler(ICurrentMentor currentMentor, IMentorAreaRepository repo, TimeProvider clock)
+public sealed class GetMentorSquadDetailHandler(ICurrentMentor currentMentor, IMentorAreaRepository repo, TimeProvider clock, Chat.IChatLinkSigner signer)
 {
     public async Task<Result<SquadDetailDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken)
     {
         var found = await MentorAreaAccess.SquadAsync(repo, currentMentor.Id, squadId, cancellationToken);
         if (found.Value is not { } squad) return found.Error!;
         var scores = await MentorAreaAccess.RoundScoresAsync(repo, squadId, cancellationToken);
-        return MentorAreaViews.Detail(squad, scores, clock.GetUtcNow().UtcDateTime, SchoolCalendar.Today(clock));
+        var now = clock.GetUtcNow().UtcDateTime;
+        return MentorAreaViews.Detail(squad, scores, now, SchoolCalendar.Today(clock), id => Interns.TaskViews.EvidenceImageUrl(id, signer, now));
     }
 }
 
 /// <summary>The admin reads any squad as its monitor sees it: sprints, board, members, links, reviews and delays.</summary>
-public sealed class GetAdminSquadMonitorViewHandler(IMentorAreaRepository repo, TimeProvider clock)
+public sealed class GetAdminSquadMonitorViewHandler(IMentorAreaRepository repo, TimeProvider clock, Chat.IChatLinkSigner signer)
 {
     public async Task<Result<SquadDetailDto>> HandleAsync(Guid squadId, CancellationToken cancellationToken)
     {
         if (await repo.GetSquadAsync(squadId, cancellationToken) is not { } squad) return MentorAreaErrors.SquadNotFound;
         var scores = await MentorAreaAccess.RoundScoresAsync(repo, squadId, cancellationToken);
-        return MentorAreaViews.Detail(squad, scores, clock.GetUtcNow().UtcDateTime, SchoolCalendar.Today(clock));
+        var now = clock.GetUtcNow().UtcDateTime;
+        return MentorAreaViews.Detail(squad, scores, now, SchoolCalendar.Today(clock), id => Interns.TaskViews.EvidenceImageUrl(id, signer, now));
     }
 }
 

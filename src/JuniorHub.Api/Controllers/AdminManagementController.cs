@@ -1,5 +1,6 @@
 using JuniorHub.Api.Http;
 using JuniorHub.Application.Admin;
+using JuniorHub.Application.Interns;
 using JuniorHub.Application.MentorArea;
 using JuniorHub.Application.Mentorship;
 using JuniorHub.Application.Platform;
@@ -66,6 +67,126 @@ public sealed class AdminManagementController : ControllerBase
     [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AddTask(
         Guid id, [FromBody] AddSquadTaskRequest request, [FromServices] AddSquadTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>
+    /// Closes the squad's active sprint today and starts the next one (Sprint 02, …) for 14 days. Tasks not done yet
+    /// move to the new sprint. 409 NO_ACTIVE_SPRINT without an active sprint, SQUAD_COMPLETED for a finished project.
+    /// </summary>
+    [HttpPost("squads/{id:guid}/sprints/complete")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CompleteSprint(Guid id, [FromServices] CompleteSquadSprintHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Edits or reassigns any task (decision of 2 Dec 2026: the admin controls everything in a squad).</summary>
+    [HttpPut("tasks/{id:guid}")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateTask(
+        Guid id, [FromBody] UpdateAdminTaskRequest request, [FromServices] UpdateAdminTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    [HttpDelete("tasks/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteTask(Guid id, [FromServices] DeleteAdminTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToNoContent(this);
+
+    /// <summary>Approves a task in Review, like the monitor (Done, with the TaskDone XP).</summary>
+    [HttpPost("tasks/{id:guid}/approve")]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApproveTask(Guid id, [FromServices] ApproveTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken, asAdmin: true)).ToActionResult(this);
+
+    [HttpPost("tasks/{id:guid}/return")]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReturnTask(
+        Guid id, [FromBody] ReturnTaskRequest request, [FromServices] ReturnTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken, asAdmin: true)).ToActionResult(this);
+
+    [HttpPost("tasks/{id:guid}/extend")]
+    [ProducesResponseType<MoveTaskResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExtendTask(
+        Guid id, [FromBody] ExtendTaskRequest request, [FromServices] ExtendTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken, asAdmin: true)).ToActionResult(this);
+
+    /// <summary>Renames a sprint or changes its dates.</summary>
+    [HttpPut("sprints/{id:guid}")]
+    [ProducesResponseType<AdminSquadFullDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateSprint(
+        Guid id, [FromBody] UpdateSprintRequest request, [FromServices] UpdateSprintHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Clear a student's Blocked flag on a task (phase D).</summary>
+    [HttpPost("tasks/{id:guid}/unblock")]
+    public async Task<IActionResult> UnblockTask(Guid id, [FromServices] UnblockTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, asAdmin: true, cancellationToken)).ToNoContent(this);
+
+    /// <summary>The project clock: a segment per sprint, filled by its tasks done (phase F).</summary>
+    [HttpGet("squads/{id:guid}/clock")]
+    [ProducesResponseType<ProjectClockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Clock(Guid id, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ClockAsync(id, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>One sprint of the clock: what each member did, its delays and reviews (phase F).</summary>
+    [HttpGet("squads/{id:guid}/sprints/{sprintId:guid}")]
+    [ProducesResponseType<SprintReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SprintReport(Guid id, Guid sprintId, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.SprintAsync(id, sprintId, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad's demo video and its members' anonymous peer evaluations, averaged (phase E).</summary>
+    [HttpGet("squads/{id:guid}/submission")]
+    [ProducesResponseType<SubmissionExtrasDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submission(Guid id, [FromServices] SubmissionExtrasHandler handler, CancellationToken cancellationToken) =>
+        (await handler.GetAsync(id, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every squad with its progress, late and blocked tasks, risk, demo, peer evaluations and reviews (phase E).</summary>
+    [HttpGet("reports/squads")]
+    [ProducesResponseType<IReadOnlyList<SquadReportRowDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadsReport([FromServices] SquadsReportHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every leave request, newest first (phase D).</summary>
+    [HttpGet("leave-requests")]
+    [ProducesResponseType<IReadOnlyList<LeaveRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> LeaveRequests([FromServices] DecideLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ListAsync(asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Approve or reject any leave request, like the squad's monitor.</summary>
+    [HttpPost("leave-requests/{id:guid}/decide")]
+    [ProducesResponseType<LeaveRequestDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DecideLeave(
+        Guid id, [FromBody] DecideLeaveRequest request, [FromServices] DecideLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.DecideAsync(id, request, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad's code and design activity from GitHub and Figma (2 Dec 2026).</summary>
+    [HttpGet("squads/{id:guid}/activity")]
+    [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadActivity(Guid id, [FromServices] GetWorkActivityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ForSquadAsync(id, asAdmin: true, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad's project links for each member, with their GitHub and Figma accounts and access (2 Dec 2026).</summary>
+    [HttpGet("squads/{id:guid}/links")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ProjectLinks(Guid id, [FromServices] GetProjectLinksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Replaces the squad's links (each for one member). GitHub links send the member a repository invite.</summary>
+    [HttpPut("squads/{id:guid}/links")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SaveProjectLinks(
+        Guid id, [FromBody] SaveProjectLinksRequest request, [FromServices] SaveProjectLinksHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Sends the squad's GitHub invites again.</summary>
+    [HttpPost("squads/{id:guid}/links/sync")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SyncProjectLinks(Guid id, [FromServices] SyncProjectAccessHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Marks a link (the Figma file) as shared with its member, or not. 409 ACCESS_BY_INVITE for GitHub.</summary>
+    [HttpPut("links/{id:guid}/access")]
+    [ProducesResponseType<AdminSquadLinksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> MarkLinkAccess(
+        Guid id, [FromBody] MarkLinkAccessRequest request, [FromServices] MarkLinkAccessHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
     /// <summary>Moves the student to another squad (squadId), or out of their squad (squadId null).</summary>

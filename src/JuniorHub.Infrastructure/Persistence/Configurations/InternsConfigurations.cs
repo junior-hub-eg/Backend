@@ -17,6 +17,8 @@ internal sealed class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.Property(x => x.ProjectTitle).HasMaxLength(120);
         builder.Property(x => x.ProjectDescription).HasMaxLength(1000);
         builder.Property(x => x.Seats).HasMaxLength(200);
+        builder.Property(x => x.RiskReasons).HasMaxLength(200);
+        builder.Property(x => x.DemoVideoUrl).HasMaxLength(Squad.DemoVideoUrlMaxLength);
         builder.Property(x => x.Goals).HasMaxLength(2000);
         builder.Property(x => x.TechStack).HasMaxLength(300);
 
@@ -103,12 +105,59 @@ internal sealed class SquadWorkLinkConfiguration : IEntityTypeConfiguration<Squa
 {
     public void Configure(EntityTypeBuilder<SquadWorkLink> builder)
     {
+        builder.Property(x => x.AccessNote).HasMaxLength(SquadWorkLink.AccessNoteMaxLength);
         builder.Property(x => x.Url).HasMaxLength(SquadWorkLink.UrlMaxLength);
         builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
         builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
 
         // Any number of links per member and kind (decision of 21 Oct 2026).
         builder.HasIndex(x => new { x.SquadId, x.StudentId });
+    }
+}
+
+internal sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRequest>
+{
+    public void Configure(EntityTypeBuilder<LeaveRequest> builder)
+    {
+        builder.Property(x => x.Reason).HasMaxLength(LeaveRequest.ReasonMaxLength);
+        builder.Property(x => x.DecisionNote).HasMaxLength(LeaveRequest.NoteMaxLength);
+        builder.Ignore(x => x.Days);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(x => new { x.StudentId, x.StartDate });
+        builder.HasIndex(x => new { x.SquadId, x.Status });
+    }
+}
+
+internal sealed class PeerReviewConfiguration : IEntityTypeConfiguration<PeerReview>
+{
+    public void Configure(EntityTypeBuilder<PeerReview> builder)
+    {
+        builder.Property(x => x.Comment).HasMaxLength(PeerReview.CommentMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.RevieweeId).OnDelete(DeleteBehavior.NoAction);
+        // One evaluation per reviewer and teammate in a squad; a change updates it.
+        builder.HasIndex(x => new { x.SquadId, x.ReviewerId, x.RevieweeId }).IsUnique();
+        builder.HasIndex(x => new { x.SquadId, x.RevieweeId });
+    }
+}
+
+internal sealed class ProjectActivityConfiguration : IEntityTypeConfiguration<ProjectActivity>
+{
+    public void Configure(EntityTypeBuilder<ProjectActivity> builder)
+    {
+        builder.Property(x => x.ExternalId).HasMaxLength(ProjectActivity.ExternalIdMaxLength);
+        builder.Property(x => x.Title).HasMaxLength(ProjectActivity.TitleMaxLength);
+        builder.Property(x => x.Url).HasMaxLength(ProjectActivity.UrlMaxLength);
+        builder.Property(x => x.Actor).HasMaxLength(ProjectActivity.ActorMaxLength);
+        builder.HasOne<Squad>().WithMany().HasForeignKey(x => x.SquadId);
+        builder.HasOne<Student>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.NoAction);
+
+        // A webhook sent again counts once.
+        builder.HasIndex(x => new { x.SquadId, x.Source, x.ExternalId }).IsUnique();
+        builder.HasIndex(x => new { x.SquadId, x.CreatedUtc });
+        builder.HasIndex(x => new { x.StudentId, x.CreatedUtc });
     }
 }
 
@@ -131,6 +180,10 @@ internal sealed class SquadTaskConfiguration : IEntityTypeConfiguration<SquadTas
     {
         builder.Property(x => x.Title).HasMaxLength(150);
         builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.EvidenceUrl).HasMaxLength(SquadTask.EvidenceUrlMaxLength);
+        builder.Property(x => x.EvidenceImagePath).HasMaxLength(300);
+        builder.Property(x => x.ReturnComment).HasMaxLength(SquadTask.ReturnCommentMaxLength);
+        builder.Property(x => x.BlockedReason).HasMaxLength(SquadTask.BlockedReasonMaxLength);
         builder.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeStudentId);
     }
 }

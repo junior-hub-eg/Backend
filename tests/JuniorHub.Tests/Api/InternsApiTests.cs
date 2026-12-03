@@ -104,16 +104,11 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
         var taskId = AllTasks(board).Single(t => t.GetProperty("title").GetString() == "Build the sign-up form").GetProperty("id").GetGuid();
 
-        async Task<JsonElement> Move(string status)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/interns/tasks/{taskId}") { Content = JsonContent.Create(new { status }) };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            var response = await client.SendAsync(request);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            return await response.JsonAsync();
-        }
-
-        var done = await Move("Done");
+        // Decision of 1 Dec 2026: the monitor approves the task in Review; Done awards the XP.
+        var monitor = await InternTaskFlow.MonitorTokenAsync(own, client, (await InternTaskFlow.SquadAsync(client, token)).MonitorId);
+        var approved = await TracksApiTests.SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{taskId}/approve", monitor);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        var done = await approved.JsonAsync();
         Assert.Equal("Done", done.GetProperty("status").GetString());
         Assert.Equal(20, done.GetProperty("xpAwarded").GetInt32());
         Assert.Equal(75.0m, done.GetProperty("sprint").GetProperty("progressPercent").GetDecimal());
@@ -123,9 +118,11 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         var hub = await (await client.GetAsync("/api/v1/hub", token)).JsonAsync();
         Assert.Equal(60, hub.GetProperty("totalXp").GetInt32());
 
-        // Back to Review and Done again: no second award.
-        Assert.Equal(62.5m, (await Move("Review")).GetProperty("sprint").GetProperty("progressPercent").GetDecimal());
-        Assert.Equal(0, (await Move("Done")).GetProperty("xpAwarded").GetInt32());
+        // An approved task stays Done: the student cannot move it, and it is not approved twice.
+        var back = await TracksApiTests.SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{taskId}", token, new { status = "Review" });
+        Assert.Equal("TASK_ALREADY_DONE", (await back.JsonAsync()).GetProperty("code").GetString());
+        var again = await TracksApiTests.SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{taskId}/approve", monitor);
+        Assert.Equal("TASK_NOT_IN_REVIEW", (await again.JsonAsync()).GetProperty("code").GetString());
         hub = await (await client.GetAsync("/api/v1/hub", token)).JsonAsync();
         Assert.Equal(60, hub.GetProperty("totalXp").GetInt32());
     }
@@ -144,9 +141,16 @@ public sealed class InternsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
     [Fact]
     public async Task A_task_cannot_be_dropped_on_its_own_column()
     {
-        var reviewTask = await TaskIdAsync("Build the sign-up form");
+        await using var own = new ApiFactory();
+        var client = own.CreateApiClient();
+        var token = await client.LoginWithTrackAsync();
+        var board = await (await client.GetAsync("/api/v1/interns/tasks", token)).JsonAsync();
+        var taskId = AllTasks(board).Single(t => t.GetProperty("title").GetString() == "Build the sign-up form").GetProperty("id").GetGuid();
+        // Taken back from Review to In progress, then dropped on In progress again.
+        Assert.Equal(HttpStatusCode.OK,
+            (await TracksApiTests.SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{taskId}", token, new { status = "InProgress" })).StatusCode);
 
-        var response = await MoveAsync(reviewTask, "Review");
+        var response = await TracksApiTests.SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{taskId}", token, new { status = "InProgress" });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("INVALID_TRANSITION", (await response.JsonAsync()).GetProperty("code").GetString());

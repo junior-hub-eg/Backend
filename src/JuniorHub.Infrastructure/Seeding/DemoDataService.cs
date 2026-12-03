@@ -278,6 +278,9 @@ internal sealed class DemoDataService(
         var sprints = await db.Sprints.Where(x => x.SquadId == squadId).ToListAsync(cancellationToken);
         var sprintIds = sprints.Select(x => x.Id).ToList();
         db.SquadTasks.RemoveRange(await db.SquadTasks.Where(t => sprintIds.Contains(t.SprintId)).ToListAsync(cancellationToken));
+        db.LeaveRequests.RemoveRange(await db.LeaveRequests.Where(l => l.SquadId == squadId).ToListAsync(cancellationToken));
+        db.PeerReviews.RemoveRange(await db.PeerReviews.Where(r => r.SquadId == squadId).ToListAsync(cancellationToken));
+        db.ProjectActivities.RemoveRange(await db.ProjectActivities.Where(a => a.SquadId == squadId).ToListAsync(cancellationToken));
         db.SquadWorkLinks.RemoveRange(await db.SquadWorkLinks.Where(l => l.SquadId == squadId).ToListAsync(cancellationToken));
         db.SquadReviews.RemoveRange(await db.SquadReviews.Where(r => r.SquadId == squadId).ToListAsync(cancellationToken));
         db.Sprints.RemoveRange(sprints);

@@ -1,11 +1,13 @@
 using JuniorHub.Application.Admin;
+using JuniorHub.Application.Chat;
+using JuniorHub.Application.Interns;
 using JuniorHub.Domain.Enums;
 using JuniorHub.Domain.Interns;
 using Microsoft.EntityFrameworkCore;
 
 namespace JuniorHub.Infrastructure.Persistence.Repositories;
 
-internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquadsRepository
+internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSigner signer, TimeProvider clock) : IAdminSquadsRepository
 {
     public async Task<AdminSquadFullDto?> GetSquadDetailAsync(Guid squadId, CancellationToken cancellationToken)
     {
@@ -13,7 +15,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
             .Select(s => new
             {
                 s.Id, s.Name, s.ProjectTitle, s.ProjectDescription, s.Level, s.ProjectStatus, s.Seats, s.MonitorId,
-                s.ProjectRevealedUtc, s.CompletedUtc,
+                s.ProjectRevealedUtc, s.CompletedUtc, s.AtRiskSinceUtc, s.RiskReasons,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
@@ -32,7 +34,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
             .ToListAsync(cancellationToken);
         var sprintIds = sprints.Select(p => p.Id).ToList();
         var tasks = await db.SquadTasks.AsNoTracking().Where(t => sprintIds.Contains(t.SprintId))
-            .Select(t => new { t.Id, t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints, t.Title, t.Description, t.SortOrder, t.UpdatedUtc, t.CompletedUtc })
+            .Select(t => new { t.Id, t.SprintId, t.AssigneeStudentId, t.Status, t.StoryPoints, t.Title, t.Description, t.SortOrder, t.UpdatedUtc, t.CompletedUtc, t.DueUtc, t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath, t.ReturnComment, t.BlockedReason, t.BlockedUtc })
             .ToListAsync(cancellationToken);
 
         AdminPersonDto? monitor = null;
@@ -46,9 +48,19 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
         var activeTasks = tasks.Where(t => t.SprintId == activeSprint?.Id).ToList();
         var boardSprint = activeSprint ?? sprints.LastOrDefault();
         var names = members.ToDictionary(m => m.StudentId, m => m.FullName);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(now);
         var board = tasks.Where(t => t.SprintId == boardSprint?.Id).OrderBy(t => t.SortOrder)
-            .Select(t => new AdminSquadTaskDto(t.Id, t.Title, t.Description, t.Status, t.StoryPoints, t.AssigneeStudentId,
-                t.AssigneeStudentId is { } a && names.TryGetValue(a, out var n) ? n : null, t.UpdatedUtc, t.CompletedUtc))
+            .Select(t =>
+            {
+                DateOnly? due = t.DueUtc is { } d ? DateOnly.FromDateTime(d) : null;
+                var late = t.DueUtc is { } dueUtc && now > dueUtc && t.Status is SquadTaskStatus.ToDo or SquadTaskStatus.InProgress;
+                return new AdminSquadTaskDto(t.Id, t.Title, t.Description, t.Status, t.StoryPoints, t.AssigneeStudentId,
+                    t.AssigneeStudentId is { } a && names.TryGetValue(a, out var n) ? n : null, t.UpdatedUtc, t.CompletedUtc,
+                    due, due is { } day ? day.DayNumber - today.DayNumber : null, late, late && !t.ExtensionUsed, t.ExtensionUsed,
+                    t.EvidenceUrl, t.EvidenceImagePath is null ? null : TaskViews.EvidenceImageUrl(t.Id, signer, now), t.ReturnComment,
+                    t.BlockedReason, t.BlockedUtc);
+            })
             .ToList();
         var progress = squad.ProjectStatus == ProjectStatus.Completed
             ? 100m
@@ -77,7 +89,7 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
                     Sprint.CalculateProgressPercent(done, sprintTasks.Count));
             }).ToList(),
             useCases.Select(UseCaseDto.From).ToList(),
-            squad.ProjectRevealedUtc, squad.CompletedUtc, board);
+            squad.ProjectRevealedUtc, squad.CompletedUtc, board, squad.AtRiskSinceUtc, SquadRisk.Parse(squad.RiskReasons));
     }
 
     public Task<Squad?> FindSquadAsync(Guid squadId, CancellationToken cancellationToken) =>
@@ -88,6 +100,9 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
 
     public Task<Sprint?> FindActiveSprintAsync(Guid squadId, CancellationToken cancellationToken) =>
         db.Sprints.Include(p => p.Tasks).FirstOrDefaultAsync(p => p.SquadId == squadId && p.Status == SprintStatus.Active, cancellationToken);
+
+    public Task<int> CountSprintsAsync(Guid squadId, CancellationToken cancellationToken) =>
+        db.Sprints.CountAsync(p => p.SquadId == squadId, cancellationToken);
 
     public Task<ProjectUseCase?> FindUseCaseAsync(Guid useCaseId, CancellationToken cancellationToken) =>
         db.ProjectUseCases.SingleOrDefaultAsync(u => u.Id == useCaseId, cancellationToken);
@@ -105,4 +120,10 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db) : IAdminSquad
     public void Add(object entity) => db.Add(entity);
 
     public void Remove(object entity) => db.Remove(entity);
+
+    public Task<SquadTask?> FindTaskAsync(Guid taskId, CancellationToken cancellationToken) =>
+        db.SquadTasks.SingleOrDefaultAsync(t => t.Id == taskId, cancellationToken);
+
+    public Task<Sprint?> FindSprintAsync(Guid sprintId, CancellationToken cancellationToken) =>
+        db.Sprints.SingleOrDefaultAsync(p => p.Id == sprintId, cancellationToken);
 }

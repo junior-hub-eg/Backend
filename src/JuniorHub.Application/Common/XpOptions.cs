@@ -25,4 +25,16 @@ public sealed class XpOptions
 
     /// <summary>Per right answer of a grammar topic's Quick Check (25 Oct 2026).</summary>
     public int GrammarQuickCheckAnswer { get; init; } = 4;
+
+    /// <summary>A commit pushed to the squad's repository (2 Dec 2026); at most <see cref="CommitPushedDailyLimit"/> a day.</summary>
+    public int CommitPushed { get; init; } = 3;
+    public int CommitPushedDailyLimit { get; init; } = 10;
+
+    /// <summary>A pull request merged (2 Dec 2026).</summary>
+    public int PullRequestMerged { get; init; } = 15;
+    public int PullRequestMergedDailyLimit { get; init; } = 3;
+
+    /// <summary>A version saved in the squad's Figma file (2 Dec 2026).</summary>
+    public int FigmaVersionSaved { get; init; } = 5;
+    public int FigmaVersionSavedDailyLimit { get; init; } = 4;
 }

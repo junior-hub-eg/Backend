@@ -56,6 +56,17 @@ internal static class LevelProgress
             "Course", first.m.Title);
     }
 
+    /// <summary>
+    /// Decision of 1 Dec 2026: an approved project moves the student up a level and opens the next project at once,
+    /// without that level's lessons first. True while the student's last completed project was below their level.
+    /// </summary>
+    public static async Task<bool> UnlockedByProjectAsync(IInternsRepository interns, Guid studentId, string? level, CancellationToken cancellationToken)
+    {
+        if (level is null || !Enum.TryParse<TrackLevel>(level, out var current)) return false;
+        if (await interns.GetLastCompletedSquadIdAsync(studentId, cancellationToken) is not { } lastId) return false;
+        return await interns.GetSquadByIdAsync(lastId, cancellationToken) is { } last && last.Level < current;
+    }
+
     public static SquadRole RoleFor(string trackCode) => trackCode.ToUpperInvariant() switch
     {
         "FRONTEND" => SquadRole.Frontend,
@@ -90,7 +101,9 @@ public sealed class GetInternshipAccessHandler(
             var review = (await interns.GetReviewsAsync(done.Id, cancellationToken)).FirstOrDefault(r => r.Decision == ReviewDecision.Approved);
             last = new LastProjectDto(done.Name, done.ProjectTitle, done.Level.ToString(), review?.Feedback, review?.MonitorName, review?.CreatedUtc);
         }
-        return new InternshipAccessDto(inSquad, inSquad || level?.Complete == true, level, last, squad?.IsProjectRevealed ?? false);
+        var open = inSquad || level?.Complete == true
+            || await LevelProgress.UnlockedByProjectAsync(interns, student.Id, level?.Level, cancellationToken);
+        return new InternshipAccessDto(inSquad, open, level, last, squad?.IsProjectRevealed ?? false);
     }
 }
 
@@ -119,7 +132,9 @@ public sealed class JoinSquadHandler(
         if (await interns.GetSquadAsync(student.Id, cancellationToken) is not null) return InternsErrors.AlreadyInSquad;
 
         var progress = await LevelProgress.ForAsync(learning, access, student.Id, student.ActiveTrackId, cancellationToken);
-        if (progress is not { Complete: true }) return InternsErrors.LevelNotComplete;
+        if (progress is null) return InternsErrors.LevelNotComplete;
+        if (!progress.Complete && !await LevelProgress.UnlockedByProjectAsync(interns, student.Id, progress.Level, cancellationToken))
+            return InternsErrors.LevelNotComplete;
         var level = Enum.Parse<TrackLevel>(progress.Level);
         var role = LevelProgress.RoleFor(progress.TrackCode);
         var schoolId = student.SchoolId ?? await interns.GetAnySchoolIdAsync(cancellationToken);
@@ -184,47 +199,14 @@ public sealed class JoinSquadHandler(
     }
 }
 
-/// <summary>A student writes a task for themselves in the active sprint; it starts in To Do.</summary>
-public sealed class CreateTaskHandler(ICurrentStudent currentStudent, IInternsRepository interns, IUnitOfWork unitOfWork, ILiveUpdates live, TimeProvider clock)
+/// <summary>Decision of 1 Dec 2026: students no longer write tasks; the admin and the squad's monitor do.</summary>
+public sealed class CreateTaskHandler
 {
-    public const int TitleMaxLength = 200;
+    public static readonly Error TasksByMentor = new(
+        "TASKS_BY_MENTOR", "Tasks are written by your monitor or the admin.", ErrorType.Forbidden);
 
-    public async Task<Result<TaskDto>> HandleAsync(CreateTaskRequest request, CancellationToken cancellationToken)
-    {
-        var title = request.Title?.Trim() ?? "";
-        if (title.Length is 0 or > TitleMaxLength)
-            return Error.Validation(new Dictionary<string, string[]> { ["title"] = [$"Write the task in 1 to {TitleMaxLength} characters."] });
-        var points = request.StoryPoints ?? 1;
-        if (points is < 1 or > 13) return Error.Validation(new Dictionary<string, string[]> { ["storyPoints"] = ["Story points are 1 to 13."] });
-
-        var squad = await interns.GetSquadAsync(currentStudent.Id, cancellationToken);
-        if (squad is null) return InternsErrors.NoSquad;
-        if (!squad.IsProjectRevealed) return InternsErrors.ProjectNotReady;
-        var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
-        if (sprint is null) return InternsErrors.NoActiveSprint;
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        var task = new SquadTask
-        {
-            SprintId = sprint.Id,
-            AssigneeStudentId = currentStudent.Id,
-            Title = title,
-            StoryPoints = points,
-            SortOrder = sprint.Tasks.Count + 1,
-            UpdatedUtc = now,
-        };
-        interns.Add(task);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var (done, total) = await interns.CountTasksAsync(sprint.Id, cancellationToken);
-        await live.TaskUpdatedAsync(squad.Id,
-            new TaskUpdatedEvent(task.Id, task.Status.ToString(), task.AssigneeStudentId,
-                new SprintProgressDto(Sprint.CalculateProgressPercent(done, total), done, total)), cancellationToken);
-
-        var me = squad.Members.Single(m => m.StudentId == currentStudent.Id);
-        return new TaskDto(task.Id, task.Title, task.Status.ToString(), task.StoryPoints,
-            new TaskAssigneeDto(me.StudentId, Names.FirstName(me.FullName), me.PhotoUrl, me.Role.ToString()), true);
-    }
+    public Task<Result<TaskDto>> HandleAsync(CreateTaskRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<TaskDto>>(TasksByMentor);
 }
 
 public sealed record CreateTaskRequest(string? Title, int? StoryPoints);

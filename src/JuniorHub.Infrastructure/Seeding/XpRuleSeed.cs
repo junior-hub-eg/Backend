@@ -16,7 +16,11 @@ public static class XpRuleSeed
         var existing = await db.XpRules.Select(r => r.Reason).ToListAsync(cancellationToken);
         var missing = XpDefaults.RuledReasons.Where(r => !existing.Contains(r)).ToList();
         foreach (var reason in missing)
-            db.XpRules.Add(new XpRule { Reason = reason, Points = XpDefaults.For(options, reason), IsActive = true, UpdatedUtc = nowUtc });
+            db.XpRules.Add(new XpRule
+            {
+                Reason = reason, Points = XpDefaults.For(options, reason), DailyLimit = XpDefaults.DailyLimitFor(options, reason),
+                IsActive = true, UpdatedUtc = nowUtc,
+            });
         if (missing.Count > 0) await db.SaveChangesAsync(cancellationToken);
         return missing.Count;
     }

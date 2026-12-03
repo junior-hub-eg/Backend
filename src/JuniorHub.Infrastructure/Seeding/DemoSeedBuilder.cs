@@ -753,6 +753,44 @@ internal sealed partial class DemoSeedBuilder
         "Well done. You split the work fairly and helped each other when someone was stuck. Add a few more tests next time so changes stay safe.",
     ];
 
+    private static readonly string[] PeerComments =
+    [
+        "Always answered in the chat and helped me when I was stuck.",
+        "Finished every task early and explained the code to us.",
+        "Good ideas for the design. Could share updates more often.",
+        "Kind and patient. Sometimes late with the tasks.",
+    ];
+
+    /// <summary>
+    /// Phase E (3 Dec 2026): the demo video of the squads that submitted or finished, and their members' anonymous peer
+    /// evaluations. Running squads have none yet, so their members can be shown rating.
+    /// </summary>
+    private void AddDemoAndPeerReviews(Squad squad, List<SquadMember> team, DateTime at, int index)
+    {
+        var submitted = squad.ProjectStatus is ProjectStatus.Completed or ProjectStatus.InReview;
+        if (submitted && team.Count > 0)
+        {
+            var status = squad.ProjectStatus;
+            squad.ProjectStatus = ProjectStatus.InProgress;
+            squad.SetDemoVideo($"https://youtu.be/jh-demo-{index + 1:00}", team[0].StudentId, at.AddHours(-3));
+            squad.ProjectStatus = status;
+        }
+
+        if (!submitted) return;
+        foreach (var (reviewer, r) in team.Select((x, i) => (x, i)))
+            foreach (var (mate, m) in team.Select((x, i) => (x, i)).Where(x => x.x.StudentId != reviewer.StudentId))
+            {
+                var review = new PeerReview(squad.Id, reviewer.StudentId, mate.StudentId, at.AddHours(-4))
+                {
+                    Id = SeedIds.For("peer-review", $"{squad.Id}/{reviewer.StudentId}/{mate.StudentId}"),
+                };
+                var seed = index + r + m;
+                review.Rate(3 + seed % 3, 3 + (seed + 1) % 3, 2 + (seed + 2) % 4,
+                    seed % 2 == 0 ? PeerComments[seed % PeerComments.Length] : null, at.AddHours(-4));
+                _seed.PeerReviews.Add(review);
+            }
+    }
+
     /// <summary>
     /// The monitor's approval and the members' work links for the completed projects, and links from most members of the
     /// running squads. The demo student and the last member of each running squad have none, so Paste Your Links can be shown.
@@ -772,12 +810,28 @@ internal sealed partial class DemoSeedBuilder
                     && (member.StudentId == _seed.DemoStudentId || m == team.Count - 1)) continue;
                 foreach (var kind in SquadWorkLink.For(member.Role))
                 {
-                    _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, WorkLink(squad, member.Role, kind), linkedAt)
+                    var url = WorkLink(squad, member.Role, kind);
+                    _seed.SquadWorkLinks.Add(new SquadWorkLink(squad.Id, member.StudentId, kind, url, linkedAt)
                     {
                         Id = SeedIds.For("work-link", $"{squad.Id}/{member.StudentId}/{kind}"),
                     });
+                    AddWorkActivity(squad, member.StudentId, kind, url, linkedAt);
                 }
             }
+
+            // One answered leave request in each running squad (phase D), from a member who is not the demo student.
+            if (!completed && squad.MonitorId is { } leaveMonitor && team.FirstOrDefault(x => x.StudentId != _seed.DemoStudentId) is { } away)
+            {
+                var start = DateOnly.FromDateTime(linkedAt).AddDays(-6);
+                var leave = new LeaveRequest(squad.Id, away.StudentId, start, start.AddDays(1), "School exams", linkedAt.AddDays(-8))
+                {
+                    Id = SeedIds.For("leave-request", squad.Id.ToString()),
+                };
+                leave.Decide(true, leaveMonitor, "Good luck in your exams!", linkedAt.AddDays(-7));
+                _seed.LeaveRequests.Add(leave);
+            }
+
+            AddDemoAndPeerReviews(squad, team, linkedAt, index);
 
             if (completed && squad.MonitorId is { } monitorId)
             {
@@ -787,6 +841,30 @@ internal sealed partial class DemoSeedBuilder
                     Id = SeedIds.For("squad-review", squad.Id.ToString()),
                 });
             }
+        }
+    }
+
+    /// <summary>
+    /// What the GitHub and Figma webhooks would have reported on the links (2 Dec 2026): two commits on a repository, a
+    /// saved version of a design. No XP, so each student's total stays the sum of their XP transactions.
+    /// </summary>
+    private void AddWorkActivity(Squad squad, Guid studentId, WorkLinkKind kind, string url, DateTime linkedAt)
+    {
+        string[] titles = kind switch
+        {
+            WorkLinkKind.GitHub => ["Set up the project structure", "Add the first screens"],
+            WorkLinkKind.Figma => ["First wireframes"],
+            _ => [],
+        };
+        foreach (var (title, i) in titles.Select((x, i) => (x, i)))
+        {
+            var id = SeedIds.For("work-activity", $"{squad.Id}/{studentId}/{kind}/{i}");
+            var at = linkedAt.AddHours(2 + i * 5);
+            _seed.ProjectActivities.Add(kind == WorkLinkKind.GitHub
+                ? new ProjectActivity(squad.Id, studentId, WorkActivitySource.GitHub, WorkActivityKind.Commit, id.ToString("N"), title,
+                    $"{url}/commit/{id:N}", null, at, at) { Id = id }
+                : new ProjectActivity(squad.Id, studentId, WorkActivitySource.Figma, WorkActivityKind.FigmaVersion, $"version:{id:N}", title,
+                    url, null, at, at) { Id = id });
         }
     }
 

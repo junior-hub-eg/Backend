@@ -89,6 +89,12 @@ public sealed class MonitorController : ControllerBase
     public async Task<IActionResult> Squad(Guid id, [FromServices] GetMonitoredSquadHandler handler, CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
 
+    /// <summary>One of your squads' code and design activity from GitHub and Figma (2 Dec 2026).</summary>
+    [HttpGet("squads/{id:guid}/activity")]
+    [ProducesResponseType<SquadWorkActivityDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SquadActivity(Guid id, [FromServices] GetWorkActivityHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ForSquadAsync(id, asAdmin: false, cancellationToken)).ToActionResult(this);
+
     /// <summary>Approve the submitted project or request changes.</summary>
     [HttpPost("squads/{id:guid}/review")]
     [ProducesResponseType<ProjectStatusDto>(StatusCodes.Status200OK)]

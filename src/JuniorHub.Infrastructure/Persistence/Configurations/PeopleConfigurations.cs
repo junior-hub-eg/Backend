@@ -35,6 +35,10 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
     {
         builder.Property(x => x.ClassName).HasMaxLength(10);
         builder.Property(x => x.PhotoUrl).HasMaxLength(500);
+        builder.Property(x => x.GithubUsername).HasMaxLength(Student.GithubUsernameMaxLength);
+        builder.Property(x => x.PortfolioSlug).HasMaxLength(Student.PortfolioSlugLength);
+        builder.HasIndex(x => x.PortfolioSlug).IsUnique().HasFilter($"[{nameof(Student.PortfolioSlug)}] IS NOT NULL");
+        builder.Property(x => x.FigmaEmail).HasMaxLength(Student.FigmaEmailMaxLength);
 
         // Student.Id is the same value as User.Id.
         builder.HasOne(x => x.User).WithOne().HasForeignKey<Student>(x => x.Id);

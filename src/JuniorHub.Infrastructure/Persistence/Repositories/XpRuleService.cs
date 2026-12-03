@@ -17,11 +17,10 @@ internal sealed class XpRuleService(JuniorHubDbContext db, IOptions<XpOptions> x
 
     public async Task<int> PointsAsync(Guid studentId, XpReason reason, CancellationToken cancellationToken)
     {
-        _rules ??= await db.XpRules.AsNoTracking().ToDictionaryAsync(r => r.Reason, cancellationToken);
-        if (!_rules.TryGetValue(reason, out var rule)) return XpDefaults.For(xp.Value, reason);
-        if (!rule.IsActive || rule.Points <= 0) return 0;
+        var (points, dailyLimit) = await RuleAsync(reason, cancellationToken);
+        if (points <= 0) return 0;
 
-        if (rule.DailyLimit is { } limit)
+        if (dailyLimit is { } limit)
         {
             var dayStart = SchoolCalendar.ToUtc(SchoolCalendar.Today(clock), TimeOnly.MinValue);
             var saved = await db.XpTransactions.CountAsync(t => t.StudentId == studentId && t.Reason == reason && t.CreatedUtc >= dayStart, cancellationToken);
@@ -29,7 +28,14 @@ internal sealed class XpRuleService(JuniorHubDbContext db, IOptions<XpOptions> x
                 .Count(e => e.State == EntityState.Added && e.Entity.StudentId == studentId && e.Entity.Reason == reason);
             if (saved + pending >= limit) return 0;
         }
-        return rule.Points;
+        return points;
+    }
+
+    public async Task<(int Points, int? DailyLimit)> RuleAsync(XpReason reason, CancellationToken cancellationToken)
+    {
+        _rules ??= await db.XpRules.AsNoTracking().ToDictionaryAsync(r => r.Reason, cancellationToken);
+        if (!_rules.TryGetValue(reason, out var rule)) return (XpDefaults.For(xp.Value, reason), XpDefaults.DailyLimitFor(xp.Value, reason));
+        return (rule.IsActive ? Math.Max(rule.Points, 0) : 0, rule.DailyLimit);
     }
 
     public async Task<int> RulePointsAsync(XpReason reason, CancellationToken cancellationToken)

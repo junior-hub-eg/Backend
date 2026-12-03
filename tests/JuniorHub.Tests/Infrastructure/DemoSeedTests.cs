@@ -298,6 +298,7 @@ public sealed class DemoSeedTests : IDisposable
             "[Status] = N'Active'" => row.GetType().GetProperty("Status")!.GetValue(row)!.ToString() == "Active",
             "[EndedUtc] IS NULL" => row.GetType().GetProperty("EndedUtc")!.GetValue(row) is null,
             "[LeftUtc] IS NULL" => row.GetType().GetProperty("LeftUtc")!.GetValue(row) is null,
+            "[PortfolioSlug] IS NOT NULL" => row.GetType().GetProperty("PortfolioSlug")!.GetValue(row) is not null,
             _ => throw new InvalidOperationException($"Add the filter {filter} to {nameof(MatchesFilter)}."),
         };
     }

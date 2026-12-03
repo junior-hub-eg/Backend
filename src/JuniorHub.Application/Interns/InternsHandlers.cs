@@ -58,7 +58,7 @@ public sealed class GetSprintHandler(ICurrentStudent currentStudent, IInternsRep
 }
 
 /// <summary>FR-INT-03: the active sprint's tasks grouped by status, marking the student's own (US-33).</summary>
-public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepository interns)
+public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepository interns, Chat.IChatLinkSigner signer, TimeProvider clock)
 {
     public async Task<Result<TaskBoardResponse>> HandleAsync(CancellationToken cancellationToken)
     {
@@ -69,11 +69,12 @@ public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepo
         if (sprint is null) return InternsErrors.NoActiveSprint;
 
         var members = squad.Members.ToDictionary(m => m.StudentId);
-        TaskDto ToDto(SprintTaskInfo t) => new(t.Id, t.Title, t.Status.ToString(), t.StoryPoints,
+        var now = clock.GetUtcNow().UtcDateTime;
+        TaskDto ToDto(SprintTaskInfo t) => TaskViews.From(t,
             t.AssigneeStudentId is { } id && members.TryGetValue(id, out var m)
                 ? new TaskAssigneeDto(m.StudentId, Names.FirstName(m.FullName), m.PhotoUrl, m.Role.ToString())
                 : null,
-            t.AssigneeStudentId == currentStudent.Id);
+            t.AssigneeStudentId == currentStudent.Id, now, signer);
 
         return new TaskBoardResponse(sprint.Id, Enum.GetValues<SquadTaskStatus>()
             .Select(status => new TaskColumnDto(status.ToString(), sprint.Tasks.Where(t => t.Status == status).Select(ToDto).ToList()))
@@ -89,9 +90,7 @@ public sealed class GetTasksHandler(ICurrentStudent currentStudent, IInternsRepo
 public sealed class MoveTaskHandler(
     ICurrentStudent currentStudent,
     IInternsRepository interns,
-    IStudentRepository students,
     IUnitOfWork unitOfWork,
-    IXpRules xpRules,
     ILiveUpdates live,
     TimeProvider clock)
 {
@@ -104,21 +103,16 @@ public sealed class MoveTaskHandler(
         if (task is null) return InternsErrors.TaskNotFound;
         if (task.AssigneeStudentId != currentStudent.Id) return InternsErrors.NotTaskOwner;
 
+        // Decisions of 1–2 Dec 2026: the student moves between To Do and In progress (or takes a task back from Review);
+        // Review needs evidence, Done is the monitor's, and a late task is locked.
         var now = clock.GetUtcNow().UtcDateTime;
-        var wasDone = task.Status == SquadTaskStatus.Done;
-        var becameDone = task.MoveTo(request.Status, currentStudent.Id, now);
-
-        var xpAwarded = 0;
-        if (becameDone && !await interns.HasXpAsync(currentStudent.Id, XpReason.TaskDone, task.Id, cancellationToken))
-        {
-            var student = await students.GetWithUserAndSchoolAsync(currentStudent.Id, cancellationToken);
-            if (student is null) return StudentErrors.NotFound;
-
-            xpAwarded = await xpRules.PointsAsync(student.Id, XpReason.TaskDone, cancellationToken);
-            if (xpAwarded > 0) interns.AddXp(student.AwardXp(XpReason.TaskDone, task.Id, xpAwarded, now));
-            interns.AddActivity(new ActivityEvent(student.Id, student.SchoolId, ActivityType.TaskDone,
-                $"Finished the task {task.Title}", task.Id, now));
-        }
+        if (task.Status == SquadTaskStatus.Done) return TaskErrors.AlreadyDone;
+        if (task.IsLate(now)) return TaskErrors.Late;
+        if (request.Status == SquadTaskStatus.Review) return TaskErrors.NeedsEvidence;
+        if (request.Status == SquadTaskStatus.Done) return TaskErrors.DoneByMentor;
+        var wasDone = false;
+        task.MoveTo(request.Status, currentStudent.Id, now);
+        const int xpAwarded = 0;
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -218,7 +212,6 @@ public static class InternsErrors
         "PROJECT_NOT_IN_PROGRESS", "Your project is with the monitor or already completed.", ErrorType.Conflict);
     public static readonly Error ProjectNotInReview = new(
         "PROJECT_NOT_IN_REVIEW", "This project is not waiting for a review: every member must submit first.", ErrorType.Conflict);
-    public static readonly Error SubmitNeedsLinks = new("SUBMIT_NEEDS_LINKS", "Share at least one link to your work before you submit.", ErrorType.Conflict);
     public static readonly Error SubmitTasksOpen = new(
         "SUBMIT_TASKS_OPEN", "Move every task of yours to Done before you submit (and write at least one).", ErrorType.Conflict);
     public static readonly Error NotYourSquad = new("NOT_YOUR_SQUAD", "You do not monitor this squad.", ErrorType.NotFound);
@@ -265,7 +258,15 @@ public sealed record SprintResponse(
 /// <summary>Columns in board order: ToDo, InProgress, Review, Done.</summary>
 public sealed record TaskBoardResponse(Guid SprintId, IReadOnlyList<TaskColumnDto> Columns);
 public sealed record TaskColumnDto(string Status, IReadOnlyList<TaskDto> Tasks);
-public sealed record TaskDto(Guid Id, string Title, string Status, int StoryPoints, TaskAssigneeDto? Assignee, bool IsMine);
+/// <param name="DueDate">The deadline (2 Dec 2026); DaysLeft counts from today (negative once late).</param>
+/// <param name="IsLate">Past the deadline and not yet sent to Review: the student cannot move it.</param>
+/// <param name="CanExtend">Late and not extended yet: the monitor may extend it once.</param>
+/// <param name="Extended">The monitor used the one extension.</param>
+public sealed record TaskDto(
+    Guid Id, string Title, string Status, int StoryPoints, TaskAssigneeDto? Assignee, bool IsMine,
+    string? Description = null, DateOnly? DueDate = null, int? DaysLeft = null, bool IsLate = false, bool CanExtend = false,
+    bool Extended = false, string? EvidenceUrl = null, string? EvidenceImageUrl = null, string? ReturnComment = null,
+    string? BlockedReason = null, DateTime? BlockedUtc = null);
 public sealed record TaskAssigneeDto(Guid StudentId, string FirstName, string? PhotoUrl, string Role);
 
 public sealed record MoveTaskRequest(SquadTaskStatus Status);

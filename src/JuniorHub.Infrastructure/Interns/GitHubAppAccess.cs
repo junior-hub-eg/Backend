@@ -33,13 +33,19 @@ public sealed class GitHubOptions
 
 /// <summary>
 /// The Figma webhooks of the Junior Hub team (Figma__WebhookPasscode): Figma sends the passcode chosen when the webhook was
-/// created in every delivery.
+/// created in every delivery. Webhooks need a paid Figma plan; on the free plan the server reads the files instead with a
+/// personal access token (Figma__AccessToken, "File content" and "Comments" read scopes) every PollMinutes.
 /// </summary>
 public sealed class FigmaOptions
 {
     public const string SectionName = "Figma";
 
     public string? WebhookPasscode { get; set; }
+
+    public string? AccessToken { get; set; }
+
+    /// <summary>How often the files are read; at least 5 minutes, 15 by default.</summary>
+    public int PollMinutes { get; set; } = 15;
 }
 
 /// <summary>Checks that a webhook delivery really comes from GitHub or Figma.</summary>

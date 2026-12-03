@@ -70,6 +70,7 @@ public static class DependencyInjection
         services.Configure<JuniorHub.Infrastructure.Interns.GitHubOptions>(configuration.GetSection(JuniorHub.Infrastructure.Interns.GitHubOptions.SectionName));
         services.Configure<JuniorHub.Infrastructure.Interns.FigmaOptions>(configuration.GetSection(JuniorHub.Infrastructure.Interns.FigmaOptions.SectionName));
         services.AddHttpClient<JuniorHub.Application.Interns.IGitHubAccess, JuniorHub.Infrastructure.Interns.GitHubAppAccess>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<JuniorHub.Application.Interns.IFigmaApi, JuniorHub.Infrastructure.Interns.FigmaApiClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<IAdminOwner, AdminOwner>();
         services.AddScoped<CatalogDataService>();
 

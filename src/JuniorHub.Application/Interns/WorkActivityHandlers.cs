@@ -29,6 +29,9 @@ public interface IWorkActivityRepository
     /// <summary>Links of this kind whose address contains the text (lower case), with the squad they belong to.</summary>
     Task<IReadOnlyList<SquadWorkLink>> FindLinksAsync(WorkLinkKind kind, string lowerText, CancellationToken cancellationToken);
 
+    /// <summary>The Figma links of squads whose project is not finished (for the scheduled Figma read).</summary>
+    Task<IReadOnlyList<string>> ActiveFigmaUrlsAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlySet<string>> ExistingIdsAsync(Guid squadId, WorkActivitySource source, IReadOnlyList<string> externalIds, CancellationToken cancellationToken);
     void Add(ProjectActivity activity);
     Task<IReadOnlyList<WorkActivityRow>> RecentAsync(Guid squadId, int take, CancellationToken cancellationToken);

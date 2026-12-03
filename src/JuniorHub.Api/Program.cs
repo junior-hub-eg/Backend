@@ -124,6 +124,7 @@ if (builder.Environment.IsProduction() && !string.IsNullOrEmpty(builder.Configur
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.AnnouncementDispatchService>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.CertificateScanService>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.InternWatchService>();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<JuniorHub.Api.Live.FigmaPollService>();
 // Scheduled report emails (26 Oct 2026); ReportEmails:Enabled=false turns them off, tests send them themselves.
 if (!builder.Environment.IsEnvironment("Testing") && builder.Configuration.GetValue("ReportEmails:Enabled", true))
     builder.Services.AddHostedService<JuniorHub.Api.Live.ReportEmailService>();

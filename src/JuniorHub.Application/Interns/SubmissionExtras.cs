@@ -179,7 +179,10 @@ public sealed class SubmissionExtrasHandler(ICurrentMentor currentMentor, IInter
         if (squad is null || (!asAdmin && squad.MonitorId != currentMentor.Id)) return SubmissionErrors.SquadNotFound;
 
         var people = await repo.GetSquadPeopleAsync(squadId, cancellationToken);
-        var reviews = await repo.GetPeerReviewsAsync(squadId, cancellationToken);
+        var ids = people.Select(p => p.StudentId).ToHashSet();
+        // Reviews by or about someone no longer in the squad are left out with them.
+        var reviews = (await repo.GetPeerReviewsAsync(squadId, cancellationToken))
+            .Where(r => ids.Contains(r.ReviewerId) && ids.Contains(r.RevieweeId)).ToList();
         var summaries = people.Select(p =>
         {
             var given = reviews.Where(r => r.RevieweeId == p.StudentId).ToList();

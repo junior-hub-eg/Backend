@@ -141,6 +141,53 @@ public sealed class SubmissionExtrasApiTests
             new { teamwork = 4, communication = 4, delivery = 4 })).StatusCode);
     }
 
+    /// <summary>
+    /// 3 Dec 2026: a student the admin moved out of the squad is not listed in its peer evaluation, while a finished
+    /// project keeps every member who saw it through (they all "leave" when it is approved).
+    /// </summary>
+    [Fact]
+    public async Task The_peer_evaluation_lists_only_current_members_and_a_finished_project_keeps_them_all()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var tokens = await TokensAsync(client);
+        var (squadId, _, monitorId) = await InternTaskFlow.SquadAsync(client, tokens[0]);
+        var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, monitorId);
+        var admin = await client.AdminTokenAsync();
+        var path = $"/api/v1/admin/squads/{squadId}/submission";
+
+        var members = await MembersAsync(client, tokens[0]);
+        var before = await (await client.GetAsync(path, admin)).JsonAsync();
+        Assert.Equal(members.Count, before.GetProperty("reviewersTotal").GetInt32());
+
+        var leaver = members.First(m => !m.GetProperty("isMe").GetBoolean()).GetProperty("studentId").GetGuid();
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{leaver}/move-squad", admin, new { squadId = (Guid?)null }))
+            .EnsureSuccessStatusCode();
+
+        var after = await (await client.GetAsync(path, admin)).JsonAsync();
+        Assert.Equal(members.Count - 1, after.GetProperty("reviewersTotal").GetInt32());
+        var listed = after.GetProperty("peerReviews").EnumerateArray().Select(p => p.GetProperty("studentId").GetGuid()).ToList();
+        Assert.DoesNotContain(leaver, listed);
+        Assert.Equal(members.Count - 1, listed.Count);
+
+        // The rest finish the project; once it is approved, they are all still listed.
+        await InternTaskFlow.AddDemoAsync(client, tokens[0]);
+        var stayed = new List<string>();
+        foreach (var token in tokens)
+        {
+            if ((await client.GetAsync("/api/v1/interns/squad", token)).StatusCode != HttpStatusCode.OK) continue;
+            stayed.Add(token);
+            await InternTaskFlow.FinishMyTasksAsync(client, token, monitor);
+            (await SendAsync(client, HttpMethod.Post, "/api/v1/interns/project/submit", token)).EnsureSuccessStatusCode();
+        }
+        (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/squads/{squadId}/review", monitor,
+            new { decision = "Approved", feedback = "Well done." })).EnsureSuccessStatusCode();
+
+        var done = await (await client.GetAsync(path, admin)).JsonAsync();
+        Assert.Equal(stayed.Count, done.GetProperty("reviewersTotal").GetInt32());
+        Assert.DoesNotContain(leaver, done.GetProperty("peerReviews").EnumerateArray().Select(p => p.GetProperty("studentId").GetGuid()));
+    }
+
     [Fact]
     public async Task The_portfolio_is_private_until_the_student_publishes_it_behind_a_secret_link()
     {

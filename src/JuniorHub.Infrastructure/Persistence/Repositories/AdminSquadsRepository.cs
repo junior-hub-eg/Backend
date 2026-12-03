@@ -20,14 +20,17 @@ internal sealed class AdminSquadsRepository(JuniorHubDbContext db, IChatLinkSign
             .SingleOrDefaultAsync(cancellationToken);
         if (squad is null) return null;
 
-        var members = await (
+        // The current members; once the project is completed, the members who did it (3 Dec 2026), once each.
+        var completedUtc = squad.CompletedUtc;
+        var members = (await (
             from m in db.SquadMembers.AsNoTracking()
-            where m.SquadId == squadId && m.LeftUtc == null
+            where m.SquadId == squadId && (m.LeftUtc == null || (completedUtc != null && m.LeftUtc >= completedUtc))
             join st in db.Students on m.StudentId equals st.Id
             join u in db.Users on st.Id equals u.Id
             orderby m.JoinedUtc
             select new { m.StudentId, u.FullName, st.PhotoUrl, m.Role, m.JoinedUtc, m.SubmittedUtc, st.TotalXp, st.LastActiveDate })
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+            .GroupBy(m => m.StudentId).Select(g => g.OrderByDescending(m => m.JoinedUtc).First()).OrderBy(m => m.JoinedUtc).ToList();
 
         var sprints = await db.Sprints.AsNoTracking().Where(p => p.SquadId == squadId).OrderBy(p => p.StartDate)
             .Select(p => new { p.Id, p.Name, p.StartDate, p.EndDate, p.Status })

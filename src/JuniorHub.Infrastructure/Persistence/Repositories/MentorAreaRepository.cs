@@ -82,9 +82,11 @@ internal sealed class MentorAreaRepository(JuniorHubDbContext db) : IMentorAreaR
 
         return squads.Select(s =>
         {
-            var all = memberRows.Where(m => m.SquadId == s.Id).ToList();
-            var current = all.Where(m => m.LeftUtc == null).ToList();
-            var members = (current.Count > 0 ? current : all)
+            // The current members; after completion, the members who did the project (not those who left before the
+            // end), once each with their last role (3 Dec 2026).
+            var members = memberRows.Where(m => m.SquadId == s.Id
+                    && (m.LeftUtc == null || (s.CompletedUtc is { } done && m.LeftUtc >= done)))
+                .GroupBy(m => m.StudentId).Select(g => g.OrderByDescending(m => m.JoinedUtc).First()).OrderBy(m => m.JoinedUtc)
                 .Select(m => new MemberSnapshot(m.StudentId, m.FullName, m.PhotoUrl, m.Role, m.JoinedUtc, m.SubmittedUtc, m.LastLoginUtc)).ToList();
             var sprints = sprintRows.Where(x => x.SquadId == s.Id).OrderBy(x => x.StartDate)
                 .Select(x => new SprintSnapshot(x.Id, x.Name, x.StartDate, x.EndDate, x.Status,

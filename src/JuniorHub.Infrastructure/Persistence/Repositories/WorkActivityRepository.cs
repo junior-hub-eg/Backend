@@ -12,6 +12,16 @@ internal sealed class WorkActivityRepository(JuniorHubDbContext db) : IWorkActiv
             .Where(l => l.Kind == kind && l.Url.ToLower().Contains(lowerText))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<string>> ActiveFigmaUrlsAsync(CancellationToken cancellationToken) =>
+        await (
+            from l in db.SquadWorkLinks.AsNoTracking()
+            where l.Kind == WorkLinkKind.Figma
+            join s in db.Squads on l.SquadId equals s.Id
+            where s.ProjectStatus != ProjectStatus.Completed
+            select l.Url)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlySet<string>> ExistingIdsAsync(
         Guid squadId, WorkActivitySource source, IReadOnlyList<string> externalIds, CancellationToken cancellationToken) =>
         (await db.ProjectActivities.AsNoTracking()

@@ -183,6 +183,7 @@ public static class DependencyInjection
         services.AddScoped<GetMonitoredSquadsHandler>();
         services.AddScoped<GetMonitoredSquadHandler>();
         services.AddScoped<ReviewProjectHandler>();
+        services.AddScoped<AdminReviewProjectHandler>();
         services.AddScoped<GetWorkLinksHandler>();
         services.AddScoped<SaveWorkLinksHandler>();
         services.AddScoped<ProjectAccessSync>();

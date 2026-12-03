@@ -212,6 +212,8 @@ public static class InternsErrors
         "PROJECT_NOT_IN_PROGRESS", "Your project is with the monitor or already completed.", ErrorType.Conflict);
     public static readonly Error ProjectNotInReview = new(
         "PROJECT_NOT_IN_REVIEW", "This project is not waiting for a review: every member must submit first.", ErrorType.Conflict);
+    public static readonly Error NoMonitorToReview = new(
+        "SQUAD_HAS_NO_MONITOR", "Give this squad a mentor before reviewing its project.", ErrorType.Conflict);
     public static readonly Error SubmitTasksOpen = new(
         "SUBMIT_TASKS_OPEN", "Move every task of yours to Done before you submit (and write at least one).", ErrorType.Conflict);
     public static readonly Error NotYourSquad = new("NOT_YOUR_SQUAD", "You do not monitor this squad.", ErrorType.NotFound);

@@ -123,6 +123,42 @@ public sealed class ProjectClockApiTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/interns/squads/{squadId}/sprints/{Guid.NewGuid()}", student)).StatusCode);
     }
 
+    /// <summary>
+    /// 3 Dec 2026: the sprint lists the squad's members with their current role. A student who left is not listed in a
+    /// sprint they did nothing in, and one who came back in another role is listed once, in the new role.
+    /// </summary>
+    [Fact]
+    public async Task A_sprint_lists_current_members_once_with_their_current_role()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateApiClient();
+        var student = await client.LoginWithTrackAsync(trackCode: "FRONTEND");
+        var (squadId, me, _) = await InternTaskFlow.SquadAsync(client, student);
+        var admin = await client.AdminTokenAsync();
+        var mates = (await (await client.GetAsync("/api/v1/interns/squad", student)).JsonAsync()).GetProperty("members").EnumerateArray()
+            .Where(m => !m.GetProperty("isMe").GetBoolean()).Select(m => m.GetProperty("studentId").GetGuid()).ToList();
+        var switcher = mates[0];
+        // A student from another squad joins, does nothing here and leaves.
+        var otherSquad = (await (await client.GetAsync("/api/v1/admin/squads", admin)).JsonAsync()).EnumerateArray()
+            .Select(x => x.GetProperty("id").GetGuid()).First(id => id != squadId);
+        var leaver = (await (await client.GetAsync($"/api/v1/admin/squads/{otherSquad}/full", admin)).JsonAsync())
+            .GetProperty("members").EnumerateArray().First().GetProperty("studentId").GetGuid();
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{leaver}/move-squad", admin, new { squadId, role = "Backend" })).EnsureSuccessStatusCode();
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{leaver}/move-squad", admin, new { squadId = (Guid?)null })).EnsureSuccessStatusCode();
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{switcher}/move-squad", admin, new { squadId = (Guid?)null })).EnsureSuccessStatusCode();
+        (await SendAsync(client, HttpMethod.Put, $"/api/v1/admin/students/{switcher}/move-squad", admin, new { squadId, role = "Testing" })).EnsureSuccessStatusCode();
+
+        var clock = await (await client.GetAsync($"/api/v1/admin/squads/{squadId}/clock", admin)).JsonAsync();
+        var sprintId = clock.GetProperty("sprints").EnumerateArray().Last().GetProperty("id").GetGuid();
+        var report = await (await client.GetAsync($"/api/v1/admin/squads/{squadId}/sprints/{sprintId}", admin)).JsonAsync();
+        var members = report.GetProperty("members").EnumerateArray().ToList();
+
+        Assert.DoesNotContain(members, m => m.GetProperty("studentId").GetGuid() == leaver);
+        var switched = Assert.Single(members, m => m.GetProperty("studentId").GetGuid() == switcher);
+        Assert.Equal("Testing", switched.GetProperty("role").GetString());
+        Assert.Contains(members, m => m.GetProperty("studentId").GetGuid() == me);
+    }
+
     [Fact]
     public async Task Only_the_squad_its_monitor_and_the_admin_see_the_clock()
     {

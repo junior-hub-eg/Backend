@@ -188,6 +188,7 @@ public static class DependencyInjection
         services.AddScoped<ProjectAccessSync>();
         services.AddScoped<RecordWorkActivityHandler>();
         services.AddScoped<InternWatchJob>();
+        services.AddScoped<FigmaPollJob>();
         services.AddScoped<BlockTaskHandler>();
         services.AddScoped<UnblockTaskHandler>();
         services.AddScoped<StudentLeaveHandler>();

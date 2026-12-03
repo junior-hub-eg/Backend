@@ -70,6 +70,17 @@ public sealed class AdminManagementController : ControllerBase
         (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
 
     /// <summary>
+    /// Adds the active sprint's tasks from an Excel (.xlsx) or CSV sheet (form field "file"): Title, Description,
+    /// Assignee (e-mail or name), Story points, Deadline. Without save=true the sheet is only read and shown; nothing is
+    /// saved while any row is wrong.
+    /// </summary>
+    [HttpPost("squads/{id:guid}/tasks/import")]
+    [RequestSizeLimit(TaskSheetUpload.MaxBytes)]
+    [ProducesResponseType<TaskImportDto>(StatusCodes.Status200OK)]
+    public Task<IActionResult> ImportTasks(Guid id, [FromQuery] bool save, [FromServices] ImportSquadTasksHandler handler, CancellationToken cancellationToken) =>
+        TaskSheetUpload.ImportAsync(this, id, save, handler, cancellationToken);
+
+    /// <summary>
     /// Closes the squad's active sprint today and starts the next one (Sprint 02, …) for 14 days. Tasks not done yet
     /// move to the new sprint. 409 NO_ACTIVE_SPRINT without an active sprint, SQUAD_COMPLETED for a finished project.
     /// </summary>

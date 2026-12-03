@@ -45,6 +45,14 @@ public sealed class MonitorSquadControlController(MonitorSquadGuard guard) : Con
         GuardedAsync(guard.CheckSquadAsync(id, cancellationToken),
             async () => (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this));
 
+    /// <summary>Adds the active sprint's tasks from an Excel or CSV sheet, as the admin does (save=false only reads it).</summary>
+    [HttpPost("squads/{id:guid}/tasks/import")]
+    [RequestSizeLimit(TaskSheetUpload.MaxBytes)]
+    [ProducesResponseType<TaskImportDto>(StatusCodes.Status200OK)]
+    public Task<IActionResult> ImportTasks(Guid id, [FromQuery] bool save, [FromServices] ImportSquadTasksHandler handler, CancellationToken cancellationToken) =>
+        GuardedAsync(guard.CheckSquadAsync(id, cancellationToken),
+            () => TaskSheetUpload.ImportAsync(this, id, save, handler, cancellationToken));
+
     [HttpPut("use-cases/{id:guid}")]
     [ProducesResponseType<UseCaseDto>(StatusCodes.Status200OK)]
     public Task<IActionResult> UpdateUseCase(

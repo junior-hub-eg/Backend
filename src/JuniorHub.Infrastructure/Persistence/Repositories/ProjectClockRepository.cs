@@ -65,15 +65,14 @@ internal sealed class ProjectClockRepository(JuniorHubDbContext db) : IProjectCl
         DateTime? from = isFirst ? null : sprint.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         DateTime? until = isLast ? null : sprints[index + 1].StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
+        var completedUtc = await db.Squads.AsNoTracking().Where(s => s.Id == squadId).Select(s => s.CompletedUtc).SingleOrDefaultAsync(cancellationToken);
         var people = await (
             from m in db.SquadMembers.AsNoTracking()
             where m.SquadId == squadId
             join st in db.Students on m.StudentId equals st.Id
             join u in db.Users on st.Id equals u.Id
-            orderby m.JoinedUtc
-            select new { m.StudentId, u.FullName, st.PhotoUrl, m.Role })
+            select new { m.StudentId, u.FullName, st.PhotoUrl, m.Role, m.JoinedUtc, m.LeftUtc })
             .ToListAsync(cancellationToken);
-        var members = people.DistinctBy(p => p.StudentId).ToList();
 
         var tasks = await db.SquadTasks.AsNoTracking().Where(t => t.SprintId == sprintId)
             .OrderBy(t => t.SortOrder)
@@ -120,6 +119,21 @@ internal sealed class ProjectClockRepository(JuniorHubDbContext db) : IProjectCl
         var delays = await db.SquadDelays.AsNoTracking().CountAsync(d => d.SquadId == squadId && d.SprintId == sprintId, cancellationToken);
 
         bool IsLate(SquadTaskStatus status, DateTime? due) => status != SquadTaskStatus.Done && due is { } d && d < nowUtc;
+
+        // 3 Dec 2026: each student once, in their latest role. A current member is listed (on a finished project everyone
+        // "left" when it was approved); someone who left is listed only in a sprint that ended while they were in the
+        // squad, or one they finished a task, pushed work or earned XP in.
+        bool Stays(DateTime? left) => left is null || (completedUtc is { } done && left >= done);
+        var members = people.GroupBy(p => p.StudentId)
+            .Select(g => g.OrderByDescending(p => p.JoinedUtc).First())
+            .Where(p =>
+                (Stays(p.LeftUtc) && (until is null || p.JoinedUtc < until))
+                || (until is { } end && p.JoinedUtc < end && p.LeftUtc >= end)
+                || tasks.Any(t => t.AssigneeStudentId == p.StudentId && t.Status == SquadTaskStatus.Done)
+                || activity.Any(a => a.StudentId == p.StudentId)
+                || xp.Any(x => x.StudentId == p.StudentId))
+            .OrderBy(p => people.Where(q => q.StudentId == p.StudentId).Min(q => q.JoinedUtc))
+            .ToList();
 
         var rows = members.Select(p =>
         {

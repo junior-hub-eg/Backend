@@ -55,11 +55,14 @@ public sealed class SubmitWorkHandler(
         var squad = (await interns.GetSquadEntityAsync(info.Id, cancellationToken))!;
         if (squad.ProjectStatus != ProjectStatus.InProgress) return InternsErrors.ProjectNotInProgress;
 
-        if (!(await interns.GetWorkLinksAsync(squad.Id, cancellationToken)).Any(l => l.StudentId == currentStudent.Id))
-            return InternsErrors.SubmitNeedsLinks;
+        // Since 2 Dec 2026 the admin writes the project's links, so they no longer block a submit.
         var sprint = await interns.GetActiveSprintAsync(squad.Id, cancellationToken);
         var mine = sprint?.Tasks.Where(t => t.AssigneeStudentId == currentStudent.Id).ToList() ?? [];
-        if (mine.Count == 0 || mine.Any(t => t.Status != SquadTaskStatus.Done)) return InternsErrors.SubmitTasksOpen;
+        // A task locked as late (2 Dec 2026) counts as late and does not hold the submit back.
+        var lateAt = clock.GetUtcNow().UtcDateTime;
+        if (mine.Count == 0 || mine.Any(t => t.Status != SquadTaskStatus.Done && !t.IsLate(lateAt))) return InternsErrors.SubmitTasksOpen;
+        // Phase E (3 Dec 2026): the squad's demo video comes first.
+        if (squad.DemoVideoUrl is null) return SubmissionErrors.DemoMissing;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var members = await interns.GetCurrentMembersAsync(squad.Id, cancellationToken);
@@ -138,8 +141,16 @@ public sealed class ReviewProjectHandler(
     IUnitOfWork unitOfWork,
     IXpRules xpRules,
     TimeProvider clock,
-    Certificates.TrackCertificateScanner? certificates = null)
+    Certificates.TrackCertificateScanner? certificates = null,
+    ProjectAccessSync? access = null)
 {
+    public const string RevisionPrefix = "Changes requested: ";
+    private const int RevisionTitleMaxLength = 150;
+    public const int RevisionDays = 3;
+    private const int RevisionDescriptionMaxLength = 1000;
+
+    private static string Truncate(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
     /// <param name="round">The review round (the mentor area's review sheet); by default the next one.</param>
     /// <param name="averageScore">The average of the students' scores of the round, when they were scored.</param>
     /// <param name="submittedUtc">When the last member submitted; by default read from the members.</param>
@@ -168,6 +179,26 @@ public sealed class ReviewProjectHandler(
         {
             squad.ProjectStatus = ProjectStatus.InProgress;
             foreach (var m in members) m.SubmittedUtc = null;
+
+            // Decision of 1 Dec 2026: each member gets a revision task with the feedback, which must be Done before
+            // they submit again (submitting needs every own task Done).
+            if (await interns.GetActiveSprintEntityAsync(squad.Id, cancellationToken) is { } active)
+            {
+                var (_, total) = await interns.CountTasksAsync(active.Id, cancellationToken);
+                foreach (var (m, i) in members.Select((m, i) => (m, i)))
+                    interns.Add(new SquadTask
+                    {
+                        SprintId = active.Id,
+                        AssigneeStudentId = m.StudentId,
+                        Title = Truncate(RevisionPrefix + feedback, RevisionTitleMaxLength),
+                        Description = Truncate(feedback, RevisionDescriptionMaxLength),
+                        StoryPoints = 1,
+                        // Decision of 2 Dec 2026: the revision task is due in three days.
+                        DueUtc = SquadTask.EndOfDay(DateOnly.FromDateTime(now).AddDays(RevisionDays)),
+                        SortOrder = total + i + 1,
+                        UpdatedUtc = now,
+                    });
+            }
         }
         else
         {
@@ -192,6 +223,12 @@ public sealed class ReviewProjectHandler(
             }
         }
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        // Decision of 2 Dec 2026: after the project the students keep read-only access to its repositories.
+        if (decision == ReviewDecision.Approved && access is not null)
+        {
+            await access.SyncAsync(await interns.GetWorkLinksAsync(squad.Id, cancellationToken), RepoPermission.Read, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
         // An approved project makes a capstone certificate wait for the admin's approval, for each member.
         if (decision == ReviewDecision.Approved && certificates is not null)
             foreach (var member in members) await certificates.TryScanAsync(member.StudentId, cancellationToken);

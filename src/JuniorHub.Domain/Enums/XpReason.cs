@@ -21,4 +21,11 @@ public enum XpReason
 
     /// <summary>The XP bonus of a badge the student earned (admin rewards, 26 Oct 2026). Points come from the badge.</summary>
     BadgeBonus,
+
+    /// <summary>A commit pushed to the squad's repository (GitHub webhook, 2 Dec 2026).</summary>
+    CommitPushed,
+    /// <summary>A pull request merged on the squad's repository (GitHub webhook, 2 Dec 2026).</summary>
+    PullRequestMerged,
+    /// <summary>A version saved in the squad's Figma file (Figma webhook, 2 Dec 2026).</summary>
+    FigmaVersionSaved,
 }

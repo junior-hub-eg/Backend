@@ -65,4 +65,16 @@ public enum NotificationType
     AssignmentPublished,
     SubmissionReceived,
     StudentQuestionAsked,
+
+    // The internship watch (phase D, 1 Dec 2026)
+    TaskDueTomorrow,
+    TaskDueToday,
+    TaskBlocked,
+    TaskUnblocked,
+    InactiveNudge,
+    MemberInactive,
+    SquadAtRisk,
+    LeaveRequested,
+    LeaveApproved,
+    LeaveRejected,
 }

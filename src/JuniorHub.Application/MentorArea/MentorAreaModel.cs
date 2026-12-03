@@ -32,7 +32,9 @@ public sealed record SquadSnapshot(
     IReadOnlyList<DelaySnapshot> Delays,
     IReadOnlyList<DeliverableSnapshot> Deliverables,
     DateChangeSnapshot? PendingDateChange,
-    ChatSnapshot Chat);
+    ChatSnapshot Chat,
+    DateTime? AtRiskSinceUtc = null,
+    string? RiskReasons = null);
 
 /// <param name="LastSeenUtc">The student's last sign-in.</param>
 public sealed record MemberSnapshot(
@@ -40,7 +42,10 @@ public sealed record MemberSnapshot(
 
 public sealed record SprintSnapshot(Guid Id, string Name, DateOnly StartDate, DateOnly EndDate, SprintStatus Status, IReadOnlyList<TaskSnapshot> Tasks);
 
-public sealed record TaskSnapshot(Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeId, DateTime UpdatedUtc, DateTime? CompletedUtc);
+public sealed record TaskSnapshot(
+    Guid Id, string Title, SquadTaskStatus Status, int StoryPoints, Guid? AssigneeId, DateTime UpdatedUtc, DateTime? CompletedUtc,
+    DateTime? DueUtc = null, bool ExtensionUsed = false, string? EvidenceUrl = null, string? EvidenceImagePath = null,
+    string? ReturnComment = null, string? Description = null, string? BlockedReason = null, DateTime? BlockedUtc = null);
 
 public sealed record LinkSnapshot(Guid Id, Guid StudentId, WorkLinkKind Kind, string Url, DateTime UpdatedUtc, LinkCheckStatus CheckStatus, DateTime? CheckedUtc);
 

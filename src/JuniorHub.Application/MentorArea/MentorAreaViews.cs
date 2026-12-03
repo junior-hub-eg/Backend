@@ -18,10 +18,12 @@ internal static class MentorAreaViews
             MentorAreaRules.SubmittedUtc(squad), MentorAreaRules.ReviewDueUtc(squad), squad.CompletedUtc,
             squad.Members.Count, squad.Members.Count(m => m.SubmittedUtc is not null),
             squad.Members.Count(m => MentorAreaRules.Warning(squad, m, nowUtc, today) is not null),
-            squad.Members.Select(m => new PersonRefDto(m.StudentId, m.FullName, m.PhotoUrl)).ToList());
+            squad.Members.Select(m => new PersonRefDto(m.StudentId, m.FullName, m.PhotoUrl)).ToList(),
+            current ? squad.AtRiskSinceUtc : null, current ? Interns.SquadRisk.Parse(squad.RiskReasons) : []);
     }
 
-    public static SquadDetailDto Detail(SquadSnapshot squad, IReadOnlyDictionary<int, decimal?> roundScores, DateTime nowUtc, DateOnly today)
+    public static SquadDetailDto Detail(
+        SquadSnapshot squad, IReadOnlyDictionary<int, decimal?> roundScores, DateTime nowUtc, DateOnly today, Func<Guid, string>? evidenceImageUrl = null)
     {
         var tasks = squad.Sprints.SelectMany(s => s.Tasks).ToList();
         var names = squad.Members.ToDictionary(m => m.StudentId);
@@ -41,8 +43,13 @@ internal static class MentorAreaViews
         var board = tasks.Select(t =>
         {
             var who = t.AssigneeId is { } id ? names.GetValueOrDefault(id) : null;
+            DateOnly? due = t.DueUtc is { } d ? DateOnly.FromDateTime(d) : null;
+            var late = t.DueUtc is { } dueUtc && nowUtc > dueUtc && t.Status is SquadTaskStatus.ToDo or SquadTaskStatus.InProgress;
             return new BoardTaskDto(t.Id, squad.Sprints.First(s => s.Tasks.Contains(t)).Id, t.Title, t.Status.ToString(), t.StoryPoints,
-                t.AssigneeId, who?.FullName, who?.PhotoUrl, who?.Role.ToString());
+                t.AssigneeId, who?.FullName, who?.PhotoUrl, who?.Role.ToString(),
+                t.Description, due, due is { } day ? day.DayNumber - DateOnly.FromDateTime(nowUtc).DayNumber : null, late, late && !t.ExtensionUsed,
+                t.ExtensionUsed, t.EvidenceUrl, t.EvidenceImagePath is not null && evidenceImageUrl is not null ? evidenceImageUrl(t.Id) : null,
+                t.ReturnComment, t.BlockedReason, t.BlockedUtc);
         }).ToList();
 
         var links = squad.Links.OrderByDescending(l => l.UpdatedUtc).Select(l =>

@@ -12,6 +12,9 @@ public interface IXpRules
 
     /// <summary>The rule's points without a student's daily limit, to show what an action is worth (0 when inactive).</summary>
     Task<int> RulePointsAsync(XpReason reason, CancellationToken cancellationToken);
+
+    /// <summary>The rule's points and daily limit (0 points when inactive), to show a student's daily cap.</summary>
+    Task<(int Points, int? DailyLimit)> RuleAsync(XpReason reason, CancellationToken cancellationToken);
 }
 
 /// <summary>The built-in amounts (the Xp settings): the seed of the rulebook and the fallback when a rule row is missing.</summary>
@@ -33,6 +36,21 @@ public static class XpDefaults
         XpReason.VideoLinkChecked => options.VideoLinkAnswer,
         XpReason.GrammarSentenceRight => options.GrammarSentence,
         XpReason.GrammarQuickCheck => options.GrammarQuickCheckAnswer,
+        XpReason.CommitPushed => options.CommitPushed,
+        XpReason.PullRequestMerged => options.PullRequestMerged,
+        XpReason.FigmaVersionSaved => options.FigmaVersionSaved,
         _ => 0,
+    };
+
+    /// <summary>
+    /// The built-in daily limit (2 Dec 2026): the code and design activity from the webhooks is capped per day so XP
+    /// cannot be farmed with tiny commits. Null means no limit.
+    /// </summary>
+    public static int? DailyLimitFor(XpOptions options, XpReason reason) => reason switch
+    {
+        XpReason.CommitPushed => options.CommitPushedDailyLimit,
+        XpReason.PullRequestMerged => options.PullRequestMergedDailyLimit,
+        XpReason.FigmaVersionSaved => options.FigmaVersionSavedDailyLimit,
+        _ => null,
     };
 }

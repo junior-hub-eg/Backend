@@ -65,6 +65,62 @@ public sealed class MentorAreaController : ControllerBase
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(id, request, cancellationToken)).ToNoContent(this);
 
+    /// <summary>Write a task for a member of the squad, with a deadline (by default the sprint's last day).</summary>
+    [HttpPost("squads/{id:guid}/tasks")]
+    public async Task<IActionResult> AddTask(Guid id, [FromBody] MonitorTaskRequest request, [FromServices] AddMonitorTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Approve a task in Review: Done, with the student's XP.</summary>
+    [HttpPost("tasks/{id:guid}/approve")]
+    public async Task<IActionResult> ApproveTask(Guid id, [FromServices] ApproveTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Return a task in Review to In progress with what to change.</summary>
+    [HttpPost("tasks/{id:guid}/return")]
+    public async Task<IActionResult> ReturnTask(Guid id, [FromBody] ReturnTaskRequest request, [FromServices] ReturnTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Give a late task a new deadline, once.</summary>
+    [HttpPost("tasks/{id:guid}/extend")]
+    public async Task<IActionResult> ExtendTask(Guid id, [FromBody] ExtendTaskRequest request, [FromServices] ExtendTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, request, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Clear a student's Blocked flag on a task (phase D); the student is told.</summary>
+    [HttpPost("tasks/{id:guid}/unblock")]
+    public async Task<IActionResult> UnblockTask(Guid id, [FromServices] UnblockTaskHandler handler, CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(id, asAdmin: false, cancellationToken)).ToNoContent(this);
+
+    /// <summary>The project clock: a segment per sprint, filled by its tasks done (phase F).</summary>
+    [HttpGet("squads/{id:guid}/clock")]
+    [ProducesResponseType<ProjectClockDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Clock(Guid id, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ClockAsync(id, asAdmin: false, cancellationToken)).ToActionResult(this);
+
+    /// <summary>One sprint of the clock: what each member did, its delays and reviews (phase F).</summary>
+    [HttpGet("squads/{id:guid}/sprints/{sprintId:guid}")]
+    [ProducesResponseType<SprintReportDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SprintReport(Guid id, Guid sprintId, [FromServices] StaffClockHandler handler, CancellationToken cancellationToken) =>
+        (await handler.SprintAsync(id, sprintId, asAdmin: false, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The squad's demo video and its members' anonymous peer evaluations, averaged (phase E).</summary>
+    [HttpGet("squads/{id:guid}/submission")]
+    [ProducesResponseType<SubmissionExtrasDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Submission(Guid id, [FromServices] SubmissionExtrasHandler handler, CancellationToken cancellationToken) =>
+        (await handler.GetAsync(id, asAdmin: false, cancellationToken)).ToActionResult(this);
+
+    /// <summary>The leave requests of your squads' students, newest first (phase D).</summary>
+    [HttpGet("leave-requests")]
+    [ProducesResponseType<IReadOnlyList<LeaveRequestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> LeaveRequests([FromServices] DecideLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.ListAsync(asAdmin: false, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Approve (the student's deadlines move later) or reject a leave request.</summary>
+    [HttpPost("leave-requests/{id:guid}/decide")]
+    [ProducesResponseType<LeaveRequestDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DecideLeave(
+        Guid id, [FromBody] DecideLeaveRequest request, [FromServices] DecideLeaveHandler handler, CancellationToken cancellationToken) =>
+        (await handler.DecideAsync(id, request, asAdmin: false, cancellationToken)).ToActionResult(this);
+
     [HttpPost("squads/{id:guid}/links/check")]
     [ProducesResponseType<IReadOnlyList<LinkRowDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckLinks(Guid id, [FromServices] CheckSquadLinksHandler handler, CancellationToken cancellationToken) =>

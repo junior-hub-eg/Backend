@@ -86,7 +86,7 @@ public sealed class MatchmakingApiTests
     }
 
     [Fact]
-    public async Task Students_write_their_own_tasks_and_drag_them_across_the_board()
+    public async Task The_monitor_writes_the_tasks_and_the_student_drags_them_across_the_board()
     {
         // A one-seat project, so the squad is full and its project revealed as soon as the student joins.
         await using var factory = new CatalogApiFactory((SquadRole.Backend, 1));
@@ -94,20 +94,25 @@ public sealed class MatchmakingApiTests
         var token = await NewStudentAsync(client, "builder@example.com", "BACKEND");
         await CoursesApiTests.FinishFirstCourseAsync(factory, client, token, "backend");
         await JoinAsync(client, token);
+        var (squadId, me, monitorId) = await InternTaskFlow.SquadAsync(client, token);
+        var monitor = await InternTaskFlow.MonitorTokenAsync(factory, client, monitorId);
 
-        var created = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/tasks", token, new { title = "Design the database", storyPoints = 3 });
+        // Decision of 1 Dec 2026: the student cannot write tasks; the monitor does.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await SendAsync(client, HttpMethod.Post, "/api/v1/interns/tasks", token, new { title = "Design the database", storyPoints = 3 })).StatusCode);
+        var created = await InternTaskFlow.AddTaskAsync(client, monitor, squadId, me, "Design the database");
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
-        var task = await created.JsonAsync();
+        var id = (await created.JsonAsync()).GetProperty("id").GetGuid();
+        var task = (await InternTaskFlow.MyTasksAsync(client, token)).Single(t => t.GetProperty("id").GetGuid() == id);
         Assert.Equal("ToDo", task.GetProperty("status").GetString());
-        Assert.True(task.GetProperty("isMine").GetBoolean());
-        var id = task.GetProperty("id").GetGuid();
 
-        // To Do straight to Review, then Done (20 XP once).
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{id}", token, new { status = "Review" })).StatusCode);
-        var done = await (await SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{id}", token, new { status = "Done" })).JsonAsync();
+        // To Do to In progress, to Review with the evidence, then Done by the monitor (20 XP once).
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Patch, $"/api/v1/interns/tasks/{id}", token, new { status = "InProgress" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await InternTaskFlow.EvidenceAsync(client, token, id, "https://github.com/x/db/pull/1")).StatusCode);
+        var done = await (await SendAsync(client, HttpMethod.Post, $"/api/v1/monitor/tasks/{id}/approve", monitor)).JsonAsync();
         Assert.Equal(20, done.GetProperty("xpAwarded").GetInt32());
 
-        var empty = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/tasks", token, new { title = "  " });
+        var empty = await InternTaskFlow.AddTaskAsync(client, monitor, squadId, me, "  ");
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
     }
 }

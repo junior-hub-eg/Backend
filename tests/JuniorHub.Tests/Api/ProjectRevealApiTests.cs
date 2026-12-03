@@ -117,8 +117,9 @@ public sealed class ProjectRevealApiTests
             Assert.Equal(HttpStatusCode.Conflict, closed.StatusCode);
             Assert.Equal("PROJECT_NOT_READY", (await closed.JsonAsync()).GetProperty("code").GetString());
         }
+        // Students never write tasks (1 Dec 2026), revealed or not.
         var write = await SendAsync(client, HttpMethod.Post, "/api/v1/interns/tasks", designer, new { title = "Too early" });
-        Assert.Equal("PROJECT_NOT_READY", (await write.JsonAsync()).GetProperty("code").GetString());
+        Assert.Equal("TASKS_BY_MENTOR", (await write.JsonAsync()).GetProperty("code").GetString());
 
         // The last seat: the same project for both, with its first sprint.
         var full = await JoinAsync(client, builder);

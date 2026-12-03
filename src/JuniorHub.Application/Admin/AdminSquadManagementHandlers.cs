@@ -248,7 +248,8 @@ public sealed class CreateAdminSquadHandler(
     IInternsRepository interns,
     IProjectsRepository projects,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    Mentorship.IMentorshipRepository mentorship)
 {
     public async Task<Result<AdminSquadDto>> HandleAsync(
         CreateAdminSquadRequest request,
@@ -295,6 +296,11 @@ public sealed class CreateAdminSquadHandler(
                 return AdminSquadManagementErrors.InvalidMonitor;
         }
 
+        // Decision of 1 Dec 2026: without a chosen monitor, one is picked at random from the active mentors.
+        var chosenMonitor = request.MonitorId;
+        if (chosenMonitor is null && await mentorship.GetMentorsAsync(null, cancellationToken) is { Count: > 0 } mentors)
+            chosenMonitor = mentors[Random.Shared.Next(mentors.Count)].Id;
+
         var seats = AdminSquadSeats.Normalize(request.Seats);
         var now = clock.GetUtcNow().UtcDateTime;
         var hasSeats = AdminSquadSeats.Parse(seats).Count > 0;
@@ -308,7 +314,7 @@ public sealed class CreateAdminSquadHandler(
             ProjectTitle = request.ProjectTitle!.Trim(),
             ProjectDescription = request.ProjectDescription!.Trim(),
             Level = request.Level,
-            MonitorId = request.MonitorId,
+            MonitorId = chosenMonitor,
             Seats = seats,
             ProjectStatus = ProjectStatus.InProgress,
             ProjectRevealedUtc = hasSeats ? null : now
@@ -386,6 +392,12 @@ public sealed class UpdateAdminSquadHandler(
             (squad.Level != request.Level ||
              !string.Equals(squad.Seats, seats, StringComparison.Ordinal)))
             return AdminSquadManagementErrors.SquadNotEditable;
+
+        if (ProjectLock.IsLocked(squad) &&
+            (request.ProjectId is { } newProject && newProject != squad.ProjectId ||
+             !string.Equals(squad.ProjectTitle, request.ProjectTitle!.Trim(), StringComparison.Ordinal) ||
+             !string.Equals(squad.ProjectDescription, request.ProjectDescription!.Trim(), StringComparison.Ordinal)))
+            return ProjectLock.Locked;
 
         if (!AdminSquadSeats.CanFit(seats, currentMembers))
             return AdminSquadManagementErrors.SeatsDoNotFitMembers;
